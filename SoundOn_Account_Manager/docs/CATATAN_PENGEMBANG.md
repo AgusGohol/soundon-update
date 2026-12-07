@@ -43,6 +43,9 @@ Untuk Claude (atau pengembang lain) yang melanjutkan aplikasi ini di sesi baru.
   (dipanggil `persist()`). Tambah/hapus/impor akun selalu lewat `ALL_ACCOUNTS`. Sinkron, Ulangi, dan Studio
   unggah hanya memakai `soundon_list`. Akun tanpa 'distributor' = SoundOn. Distributor lain: input manual
   (`edit()`; pendapatan bulanan = transaksi remark 'MANUAL'). Daftar distributor di `distributors.py`.
+- Cover (4.1.0): `cover_mode` 'Otomatis' (bawaan, juga nilai lama 'AI SoundOn') = `cover_art.ensure(job)` membuat
+  PNG 3000x3000 tanpa teks (Python murni, tanpa Pillow) lalu diunggah sebagai file; 'AI SoundOn (premium)' = tombol
+  Generate AI cover SoundOn (khusus premium); 'File' = gambar pengguna.
 - Hanya halaman aktif yang hidup (batas handle Windows); halaman lain dihancurkan saat pindah menu.
 
 ## Berkas utama

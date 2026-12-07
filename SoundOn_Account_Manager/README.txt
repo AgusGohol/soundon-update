@@ -1,4 +1,4 @@
-Dashboard Distributor (SoundOn Account Manager) 4.0.0
+Dashboard Distributor (SoundOn Account Manager) 4.1.0
 
 Mulai: klik run_app.bat.
 Instal kebutuhan pertama kali: install_dependencies.bat.

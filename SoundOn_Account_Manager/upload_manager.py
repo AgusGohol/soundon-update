@@ -7,6 +7,7 @@ Folder pantau (upload_folder.py) memasukkan lagu ke antrean otomatis.
 import json
 import os
 import queue
+import subprocess
 import threading
 import time
 import uuid
@@ -42,12 +43,13 @@ def validate(job, account_ids):
     for key in ('title', 'artist'):
         if not job.get(key, '').strip():
             raise ValueError('Judul lagu dan nama artis wajib diisi.')
-    for key in (('audio',) if job.get('cover_mode')=='AI SoundOn' else ('audio','cover')):
+    no_file=job.get('cover_mode') in ('Otomatis','AI SoundOn','AI SoundOn (premium)')
+    for key in (('audio',) if no_file else ('audio','cover')):
         if not Path(job.get(key, '')).is_file():
             raise ValueError('File ' + key + ' tidak ditemukan.')
     if Path(job['audio']).suffix.lower() not in {'.wav', '.flac', '.mp3', '.aiff', '.aif'}:
         raise ValueError('Pilih file audio, bukan folder atau arsip.')
-    if job.get('cover_mode')!='AI SoundOn' and Path(job['cover']).suffix.lower() not in {'.jpg', '.jpeg', '.png'}:
+    if not no_file and Path(job['cover']).suffix.lower() not in {'.jpg', '.jpeg', '.png'}:
         raise ValueError('Cover harus berupa JPG atau PNG.')
     if job.get('release_date'):
         date.fromisoformat(job['release_date'])
@@ -103,7 +105,7 @@ class UploadManager:
             if job.get('status') == 'Memproses':
                 job['status'] = 'Terputus — periksa browser sebelum melanjutkan'
         self.window = tk.Toplevel(root)
-        self.window.title('SoundOn 4.0.0 — Studio unggah')
+        self.window.title('SoundOn 4.1.0 — Studio unggah')
         self.window.geometry('1120x740');self.window.minsize(920,600)
         self.window.configure(bg=BG)
         self.window.protocol('WM_DELETE_WINDOW', self.close)
@@ -290,7 +292,9 @@ class UploadManager:
             if key in ('audio','cover'):
                 def pick(key=key):
                     path=filedialog.askopenfilename(parent=dialog)
-                    if path:variables[key].set(path)
+                    if path:
+                        variables[key].set(path)
+                        if key=='cover' and 'cover_mode' in variables:variables['cover_mode'].set('File')
                 ttk.Button(metadata,text='Pilih',command=pick).grid(row=row,column=2,padx=4)
         selections=[('instrumental','Instrumental',('Yes','No')),('previously_released','Previously released?',('No, I want to distribute a new release','Yes, I want to move my music from another distributor to SoundOn')),('time_mode','Time synchronization',('Local release','Global release')),('ownership','Bagian ditulis/dikomposisi oleh Anda',('100%','0%','Other')),('publisher','Sudah memiliki publisher?',('Yes','No')),('pro','Terdaftar PRO/CMO?',('Yes','No')),('cml','Commercial Music Licensing',('On','Off')),('capcut','CapCut monetization',('On','Off'))]
         for row,(key,label,values) in enumerate(selections):
@@ -302,13 +306,24 @@ class UploadManager:
             ttk.Label(options,text=label).grid(row=row,column=0,sticky='w',pady=7)
             ttk.Entry(options,textvariable=variables[key],width=58).grid(row=row,column=1,sticky='ew',pady=7)
         ttk.Label(options,text='Pilih hak/penerbit/PRO sesuai kondisi lagu. On pada CML/CapCut mengaktifkan opsi beserta ketentuannya di SoundOn. Baca ketentuan sebelum memilih.\nPlatform mengikuti pilihan draf SoundOn; TikTok pre-release dilewati dan YouTube Content ID dinonaktifkan. Add-on berbayar tidak ditambahkan.\nAlur otomatis awal: rilis baru, Local release, ownership 100%/0%, publisher/PRO No. Kondisi lain perlu pengisian manual.',wraplength=730,justify='left').grid(row=10,column=0,columnspan=2,pady=14,sticky='w')
-        for row,key,label,opts in [(14,'cover_mode','Sumber cover',('File','AI SoundOn')),(16,'cover_style','Gaya cover AI',('3D Animation','Illustration Art','2D Animation','Masterpiece Art','Photographic Style','Cinematic Style','Silhouette Art','Pixel Art'))]:
-            variables[key]=tk.StringVar(value=data.get(key,'File' if key=='cover_mode' else '3D Animation'))
+        for row,key,label,opts in [(14,'cover_mode','Sumber cover',('Otomatis','File','AI SoundOn (premium)')),(16,'cover_style','Gaya cover AI',('3D Animation','Illustration Art','2D Animation','Masterpiece Art','Photographic Style','Cinematic Style','Silhouette Art','Pixel Art'))]:
+            variables[key]=tk.StringVar(value=data.get(key,('File' if data.get('cover') else 'Otomatis') if key=='cover_mode' else '3D Animation'))
             ttk.Label(metadata,text=label).grid(row=row,column=0,sticky='w',pady=4)
             ttk.Combobox(metadata,textvariable=variables[key],values=opts,state='readonly',width=52).grid(row=row,column=1,sticky='ew',pady=4)
+        def preview_cover():
+            import cover_art
+            if not variables['title'].get().strip():
+                messagebox.showinfo('Isi judul dulu','Cover otomatis dibuat dari judul dan artis.',parent=dialog);return
+            path=cover_art.ensure({'title':variables['title'].get(),'artist':variables['artist'].get()})
+            try:
+                if os.name=='nt':os.startfile(path)
+                else:subprocess.Popen(['xdg-open',path])
+            except OSError as ex:messagebox.showerror('Gagal membuka',str(ex),parent=dialog)
+        ttk.Button(metadata,text='Pratinjau cover otomatis',command=preview_cover).grid(row=14,column=2,padx=4)
         variables['cover_prompt']=tk.StringVar(value='')
         ttk.Label(metadata,text='Cover AI dibuat tanpa prompt.').grid(row=15,column=0,columnspan=2,sticky='w')
-        ttk.Label(metadata,text='Mode AI SoundOn tidak memerlukan file cover. Prompt AI selalu dikosongkan. Hasil pertama dipasang otomatis dan dapat diperiksa di Review.',wraplength=720).grid(row=17,column=0,columnspan=3,pady=8,sticky='w')
+        ttk.Label(metadata,text='Otomatis = aplikasi membuat cover 3000x3000 sendiri (tanpa teks, beda tiap judul) lalu mengunggahnya; tidak perlu premium. '
+                  'File = pakai gambarmu. AI SoundOn (premium) = tombol Generate AI cover SoundOn, hanya untuk akun premium.',wraplength=720).grid(row=17,column=0,columnspan=3,pady=8,sticky='w')
         credit_specs=[('lyrics_language','Lyrics language'),('lyricist','Lyricist (nama lengkap)'),('contributor','Contributor / pelaku'),('contributor_role','Peran contributor, contoh Vocalist'),('producer','Production contributor'),('producer_role','Peran produksi, contoh Producer')]
         for row,(key,label) in enumerate(credit_specs):
             ttk.Label(credits,text=label).grid(row=row,column=0,sticky='w',pady=6)

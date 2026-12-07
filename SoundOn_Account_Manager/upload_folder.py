@@ -5,7 +5,7 @@ Struktur (dibuat otomatis):
         masuk/<nama akun atau ID akun>/
             data.txt                 opsional: data untuk SEMUA lagu di folder akun ini
             Judul Lagu.wav           satu file audio = satu lagu (judul = nama file)
-            Judul Lagu.jpg           cover (opsional bila cover AI SoundOn)
+            Judul Lagu.jpg           cover (opsional; tanpa gambar = cover dibuat otomatis)
             Judul Lagu.txt           opsional: data khusus lagu ini (format sama dengan data.txt)
             Judul Lagu.lirik.txt     opsional: lirik
         diproses/   file lagu yang sudah masuk antrean (dipakai saat unggah)
@@ -58,7 +58,7 @@ produser: Nama Produser
 peran_produser: Producer
 eksplisit: Non-Explicit
 instrumental: tidak
-cover: file            # file = pakai gambar dengan nama sama, ai = cover AI SoundOn
+cover: file            # file = gambar dengan nama sama (bila tidak ada: otomatis), otomatis = dibuat aplikasi
 # cml: ya / capcut: ya   (monetisasi; bawaan aktif)
 # tanggal_rilis: 2026-12-01   (kosong = hari ini + jumlah hari di Studio)
 """
@@ -124,7 +124,7 @@ def normalize(data):
             v = d[key].lower()
             d[key] = 'Yes' if v in YES else 'No' if v in NO else d[key]
     if 'cover_mode' in d:
-        d['cover_mode'] = 'AI SoundOn' if d['cover_mode'].lower() in ('ai', 'ai soundon', 'otomatis') else 'File'
+        d['cover_mode'] = 'Otomatis' if d['cover_mode'].lower() in ('ai', 'ai soundon', 'otomatis', 'auto') else 'File'
     if 'explicit' in d:
         v = d['explicit'].lower().replace(' ', '-')
         d['explicit'] = {'eksplisit': 'Explicit', 'explicit': 'Explicit', 'tidak-eksplisit': 'Non-Explicit',
@@ -244,10 +244,8 @@ def scan(accounts, template_for, validators, seen, date_offset=7):
                        draft_url='', added=datetime.now().strftime('%Y-%m-%d %H:%M:%S'))
             job.pop('submit_clicked', None)
             job.pop('submitted_at', None)
-            if job['cover_mode'] != 'AI SoundOn' and cover is None:
-                _fail(related, acc_dir.name, 'Cover tidak ada. Tambahkan %s.jpg/.png atau tulis "cover: ai" di data.txt.' % stem)
-                logs.append('Folder pantau: %s tanpa cover; dipindah ke gagal.' % audio.name)
-                continue
+            if job['cover_mode'] == 'File' and cover is None:
+                job['cover_mode'] = 'Otomatis'        # tanpa gambar: cover dibuat aplikasi
             # Pindahkan dulu ke "diproses" agar jalur file di antrean tetap.
             dest = PROCESSED / acc_dir.name
             job['audio'] = str(_move(audio, dest))

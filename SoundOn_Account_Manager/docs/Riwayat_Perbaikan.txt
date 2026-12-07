@@ -350,3 +350,9 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
 - Akun distributor lain: profil Chrome terpisah (tombol Buka membuka situs distributornya), data diisi lewat Data (Streams, Pendengar, Saldo, dan Pendapatan bulanan yang ikut masuk rekap Penghasilan). Belum ada distributor yang menyediakan API publik untuk artis, jadi belum bisa realtime.
 - Akun bisa dipindah ke distributor lain lewat ⋯ > Pindahkan ke distributor lain. Inventaris HP menghitung HP semua distributor.
 - Pengaturan > Distributor: ubah alamat situs tiap distributor, tambah distributor. Akun lama otomatis tercatat sebagai SoundOn.
+
+4.1.0: Cover art otomatis tanpa premium.
+- "Generate AI cover" SoundOn kini khusus akun premium. Sumber cover baru "Otomatis": aplikasi menggambar cover sendiri (3000x3000 PNG, abstrak tanpa teks, berbeda untuk tiap judul + artis), lalu mengunggahnya ke kolom Cover art sebagai file biasa.
+- Otomatis menjadi bawaan untuk tombol Unggah per akun dan lagu baru di Studio. Antrean lama yang memakai "AI SoundOn" ikut memakai cover otomatis. Pilihan "AI SoundOn (premium)" tetap ada untuk akun premium.
+- Folder pantau: lagu tanpa gambar cover tidak lagi dipindah ke gagal; cover dibuat otomatis.
+- Studio > Edit: tombol "Pratinjau cover otomatis". Memilih file cover mengubah sumber cover ke File. Cover tersimpan di SoundOnAccounts\covers.

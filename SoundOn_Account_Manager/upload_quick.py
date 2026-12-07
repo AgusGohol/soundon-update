@@ -56,7 +56,7 @@ def build_job(account, artist, audio, d):
     lyrics_file = Path(audio).with_suffix('.txt')
     job = {
         'account_id': account['id'], 'title': clean_title(audio), 'artist': name, 'audio': str(audio),
-        'cover': '', 'cover_mode': 'AI SoundOn', 'cover_style': d.get('cover_style', '3D Animation'), 'cover_prompt': '',
+        'cover': '', 'cover_mode': 'Otomatis', 'cover_style': d.get('cover_style', '3D Animation'), 'cover_prompt': '',
         'language': d['language'], 'genre': d['genre'], 'songwriter': credit('songwriter'),
         'instrumental': 'Yes' if d.get('instrumental') else 'No',
         'previously_released': 'No, I want to distribute a new release', 'time_mode': 'Local release',
@@ -105,7 +105,7 @@ def edit_defaults(parent, on_saved=None, first_time=False):
     body.pack(fill='both')
     tk.Label(body, text='Pengaturan unggah', bg=PANEL, fg=WHITE, font=(FONT, 14, 'bold')).pack(anchor='w')
     tk.Label(body, text=('Diisi sekali, dipakai untuk semua akun. ' if first_time else '') +
-             'Judul = nama file, artis = artis akun, cover = AI SoundOn.',
+             'Judul = nama file, artis = artis akun, cover dibuat otomatis oleh aplikasi.',
              bg=PANEL, fg=DIM, font=(FONT, 9)).pack(anchor='w', pady=(2, 12))
     grid = tk.Frame(body, bg=PANEL)
     grid.pack(fill='x')

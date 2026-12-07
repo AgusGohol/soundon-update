@@ -3,6 +3,7 @@
 run() berhenti di Review. submit() (hanya bila pengguna mengaktifkan "Submit otomatis")
 menekan Submit rilis satu kali, dengan pemeriksaan ketat sebelum dan sesudahnya."""
 import re
+import cover_art
 import time
 from pathlib import Path
 from urllib.parse import urlparse
@@ -577,8 +578,13 @@ class Flow:
         self.add_person('Production and additional contributors',j['producer'],j['producer_role'])
         self.add_person('Songwriters',j['songwriter'])
         if j['instrumental']=='No':self.add_person('Lyricists',j['lyricist'])
-        if j.get('cover_mode')=='AI SoundOn':self.ai_cover()
-        else:self.upload('cover','Cover art','image')
+        if j.get('cover_mode')=='AI SoundOn (premium)':self.ai_cover()
+        else:
+            if j.get('cover_mode') in ('Otomatis','AI SoundOn'):
+                # Generate AI cover SoundOn kini khusus premium: cover dibuat aplikasi lalu diunggah sebagai file.
+                j['cover']=cover_art.ensure(j)
+                self.log('Cover otomatis dibuat aplikasi: '+Path(j['cover']).name)
+            self.upload('cover','Cover art','image')
         self.log('Memilih Track distribution → Previously released?: '+j['previously_released'])
         self.radio('Previously released?',j['previously_released'])
         if j.get('upc') or j.get('isrc'):
