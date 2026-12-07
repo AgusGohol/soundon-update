@@ -372,3 +372,7 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
 4.1.4: Cover art — area unggah di jendela "Upload your cover art" dikenali.
 - Bot sebelumnya menganggap baris judul jendela sebagai jendelanya, sehingga area unggah (ikon awan, "Upload your cover art") tidak terlihat dan bot berhenti dengan "0 input". Kini jendela dikenali dari judul + daftar syarat (Cover art requirements), lalu area unggah diklik dan file cover dipilih lewat pemilih file (tanpa jendela Buka Windows).
 - Bila jendela cover masih terbuka setelah file dipilih, nama tombolnya dicatat di Aktivitas.
+
+4.1.5: Cover art — tombol Submit di jendela "Upload your cover art" ditekan.
+- Setelah gambar dipilih, jendela cover menampilkan gambar, slider, dan tombol Cancel / Submit di bagian bawah jendela. Bot kini menekan Submit (sekali, setelah tombolnya aktif), lalu menunggu gambar cover tampil di formulir dan melanjutkan ke Track distribution.
+- Tombol hanya dicari di dalam jendela cover; Submit rilis tetap mengikuti pengaturan "Submit otomatis".

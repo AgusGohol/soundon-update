@@ -697,7 +697,7 @@ class Flow:
                     continue
         if not done:
             raise NeedsAttention('Cover art: area unggah ditemukan tetapi pemilih file tidak terbuka (%s). Kirim tangkapan layar bagian Cover art.'%info.get('text','')[:80])
-        self.log('Cover art: file dipasang, menunggu pratinjau…')
+        self.log('Cover art: file dipilih; menekan Submit di jendela cover lalu menunggu gambar tampil di formulir.')
         self.confirm_crop()
         deadline=time.monotonic()+90;pressed=False
         while not self.cover_present(key):
@@ -710,7 +710,7 @@ class Flow:
                         names=[x.strip() for x in d.last.locator('button').all_inner_texts() if x.strip()]
                         self.log('Jendela cover masih terbuka; tombol yang terlihat: '+(', '.join(names) or '(tidak ada)'))
                 except Exception:pass
-                raise NeedsAttention('Cover art: file dikirim tetapi pratinjau belum muncul. Periksa bagian Cover art di browser.')
+                raise NeedsAttention('Cover art: gambar belum tampil di formulir setelah 90 detik. Periksa jendela cover di browser.')
             self.cancelled.wait(0.5)
         self.files_done.add('cover');self.log('Cover art terpasang.')
 
@@ -779,14 +779,31 @@ class Flow:
         raise NeedsAttention('Jendela "Upload your cover art" terbuka tetapi file belum bisa dipilih (%d input). Kirim tangkapan layar jendela itu.'%info['inputs'])
 
     def confirm_cover_dialog(self):
-        """Jendela cover masih terbuka setelah file dipilih: tekan tombol konfirmasinya sekali."""
-        pattern=re.compile(r'^\s*(Confirm|OK|Ok|Save|Apply|Done|Crop|Submit|Upload|Continue|Use this|Konfirmasi|Simpan|Terapkan|Selesai|Gunakan|Unggah|Kirim|Lanjut)\s*$')
-        d=self.page.locator('[data-soundon-cover-dialog]')
-        if not d.count() or not d.last.is_visible():return False
-        b=d.last.get_by_role('button',name=pattern)
-        vis=[b.nth(k) for k in range(b.count()) if b.nth(k).is_visible() and b.nth(k).is_enabled()]
-        if len(vis)!=1:return False
-        self.log('Jendela cover: menekan '+vis[0].inner_text().strip());vis[0].click(timeout=5000);return True
+        """Jendela cover masih terbuka setelah file dipilih: tekan tombolnya (Submit/Confirm/...) sekali.
+        Tombol dicari dari jendela cover naik ke induknya (footer jendela sering di luar badan jendela),
+        tidak pernah sampai ke formulir halaman (berisi Track distribution)."""
+        key='b'+str(int(time.time()*1000))
+        found=self.page.evaluate(r"""(key)=>{
+            const vis=e=>e.getClientRects().length>0&&getComputedStyle(e).visibility!=='hidden';
+            const words=/^\s*(submit|confirm|ok|save|apply|done|crop|upload|continue|use this|konfirmasi|simpan|terapkan|selesai|gunakan|unggah|kirim|lanjut)\s*$/i;
+            const d=Array.from(document.querySelectorAll('[data-soundon-cover-dialog]')).filter(vis).pop();
+            if(!d)return 0;
+            for(let p=d,k=0;p&&k<5;p=p.parentElement,k++){
+                if(/track distribution|previously released/i.test(p.innerText||''))break;
+                const bs=Array.from(p.querySelectorAll('button,[role=button]')).filter(b=>vis(b)&&words.test(b.innerText||'')
+                    &&!b.disabled&&b.getAttribute('aria-disabled')!=='true'&&!/disabled/i.test(String(b.className||'')));
+                if(bs.length===1){bs[0].setAttribute('data-soundon-cover-ok',key);return 1;}
+                if(bs.length>1){
+                    const sub=bs.filter(b=>/^\s*submit\s*$/i.test(b.innerText||''));
+                    if(sub.length===1){sub[0].setAttribute('data-soundon-cover-ok',key);return 1;}
+                    return bs.length;
+                }
+            }
+            return 0;
+        }""",key)
+        if found!=1:return False
+        btn=self.page.locator('[data-soundon-cover-ok="'+key+'"]').first
+        self.log('Jendela cover: menekan '+btn.inner_text().strip());btn.click(timeout=5000);return True
 
     def confirm_crop(self):
         """Bila SoundOn membuka dialog potong/konfirmasi gambar, tekan tombol konfirmasinya (satu kali)."""
