@@ -364,3 +364,7 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
 
 4.1.2: Cover art — kotak unggah "+" dikenali.
 - Bagian Cover art SoundOn berisi kotak bergaris putus dengan tanda + (tanpa tulisan) dan tombol Generate AI cover yang terkunci; ada 2 input gambar sehingga bot berhenti. Kini bot memakai input milik kotak + (bukan milik Generate AI cover), atau mengklik kotak + lalu memilih file cover.
+
+4.1.3: Cover art — jendela "Upload your cover art".
+- Klik kotak + di Cover art membuka jendela "Upload your cover art". Bot kini mengunggah file di dalam jendela itu (input gambarnya, atau klik area "Upload your cover art" lalu pilih file), menekan tombol konfirmasi jendela bila ada (sekali), lalu menunggu pratinjau cover di formulir.
+- Pengaman: input gambar milik Generate AI cover tidak pernah dipakai, walau hanya itu satu-satunya input di bagian Cover art.

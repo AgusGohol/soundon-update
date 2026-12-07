@@ -669,19 +669,18 @@ class Flow:
         done=False
         if info.get('good')==1:
             self.set_file(self.page.locator('[data-soundon-cover-good="'+key+'-0"]'),path,'Cover art');done=True
-        elif info['inputs']==1:
-            self.set_file(self.page.locator('[data-soundon-cover-input="'+key+'-0"]'),path,'Cover art');done=True
         if not done and info.get('box'):
             box=self.page.locator('[data-soundon-cover-box="'+key+'"]').first
             self.check()
             try:
                 box.scroll_into_view_if_needed(timeout=5000)
-                with self.page.expect_file_chooser(timeout=8000) as pending:
+                with self.page.expect_file_chooser(timeout=6000) as pending:
                     box.click(timeout=5000)
                 pending.value.set_files(path,timeout=30000);done=True
                 self.log('Cover art: kotak + diklik, file dipilih.')
             except Exception:
-                self.log('Cover art: klik kotak + tidak membuka pemilih file; mencoba area lain.')
+                done=self.cover_dialog_upload(path)
+                if not done:self.log('Cover art: klik kotak + tidak membuka pemilih file; mencoba area lain.')
         if not done:
             for n in range(info['clicks']):
                 target=self.page.locator('[data-soundon-cover-click="'+key+'-'+str(n)+'"]')
@@ -700,13 +699,68 @@ class Flow:
             raise NeedsAttention('Cover art: area unggah ditemukan tetapi pemilih file tidak terbuka (%s). Kirim tangkapan layar bagian Cover art.'%info.get('text','')[:80])
         self.log('Cover art: file dipasang, menunggu pratinjau…')
         self.confirm_crop()
-        deadline=time.monotonic()+90
+        deadline=time.monotonic()+90;pressed=False
         while not self.cover_present(key):
             self.check()
+            if not pressed:pressed=self.confirm_cover_dialog()
             if time.monotonic()>deadline:
                 raise NeedsAttention('Cover art: file dikirim tetapi pratinjau belum muncul. Periksa bagian Cover art di browser.')
             self.cancelled.wait(0.5)
         self.files_done.add('cover');self.log('Cover art terpasang.')
+
+    COVER_DIALOG_JS=r"""(key)=>{
+        const vis=e=>e.getClientRects().length>0&&getComputedStyle(e).visibility!=='hidden';
+        const isAudio=i=>/audio|wav|mp3|flac|aif/i.test(i.getAttribute('accept')||'');
+        const boxes=Array.from(document.querySelectorAll('[role=dialog],[class*=modal],[class*=Modal],[class*=dialog],[class*=Dialog],[class*=drawer]'))
+            .filter(d=>vis(d)&&/upload your cover art|cover art requirements|unggah (gambar )?sampul/i.test(d.innerText||''));
+        if(!boxes.length)return {found:false};
+        // Jendela terkecil yang memuat teksnya (bukan pembungkus luar).
+        boxes.sort((a,b)=>a.querySelectorAll('*').length-b.querySelectorAll('*').length);
+        const d=boxes[0];d.setAttribute('data-soundon-cover-dialog',key);
+        const inputs=Array.from(d.querySelectorAll('input[type=file]')).filter(i=>!isAudio(i));
+        inputs.forEach((i,n)=>i.setAttribute('data-soundon-cover-dinput',key+'-'+n));
+        const zones=Array.from(d.querySelectorAll('*')).filter(e=>{
+            if(!vis(e))return false;const r=e.getBoundingClientRect();
+            return r.width>=100&&r.height>=100&&/upload your cover art|upload|unggah|drag|drop/i.test(e.innerText||'')
+                &&!/requirements|cannot contain/i.test(e.innerText||'');
+        }).sort((a,b)=>a.getBoundingClientRect().width*a.getBoundingClientRect().height-b.getBoundingClientRect().width*b.getBoundingClientRect().height);
+        if(zones.length)zones[0].setAttribute('data-soundon-cover-zone',key);
+        return {found:true,inputs:inputs.length,zone:zones.length>0};
+    }"""
+
+    def cover_dialog_upload(self,path):
+        """Kotak + membuka jendela "Upload your cover art": unggah file di dalam jendela itu."""
+        key='d'+str(int(time.time()*1000));info={'found':False}
+        deadline=time.monotonic()+8
+        while time.monotonic()<deadline:
+            self.check()
+            info=self.page.evaluate(self.COVER_DIALOG_JS,key)
+            if info.get('found'):break
+            self.cancelled.wait(0.4)
+        if not info.get('found'):return False
+        self.log('Jendela "Upload your cover art" terbuka: %d input gambar, %s.'%(info['inputs'],'area unggah ada' if info.get('zone') else 'tanpa area unggah'))
+        if info['inputs']==1:
+            self.set_file(self.page.locator('[data-soundon-cover-dinput="'+key+'-0"]'),path,'Cover art');return True
+        if info.get('zone'):
+            zone=self.page.locator('[data-soundon-cover-zone="'+key+'"]').first
+            try:
+                with self.page.expect_file_chooser(timeout=8000) as pending:
+                    zone.click(timeout=5000)
+                pending.value.set_files(path,timeout=30000)
+                self.log('Cover art: area "Upload your cover art" diklik, file dipilih.');return True
+            except Exception:
+                pass
+        raise NeedsAttention('Jendela "Upload your cover art" terbuka tetapi file belum bisa dipilih (%d input). Kirim tangkapan layar jendela itu.'%info['inputs'])
+
+    def confirm_cover_dialog(self):
+        """Jendela cover masih terbuka setelah file dipilih: tekan tombol konfirmasinya sekali."""
+        pattern=re.compile(r'^\s*(Confirm|OK|Ok|Save|Apply|Done|Crop|Submit|Upload|Continue|Use this|Konfirmasi|Simpan|Terapkan|Selesai|Gunakan|Unggah|Kirim|Lanjut)\s*$')
+        d=self.page.locator('[data-soundon-cover-dialog]')
+        if not d.count() or not d.last.is_visible():return False
+        b=d.last.get_by_role('button',name=pattern)
+        vis=[b.nth(k) for k in range(b.count()) if b.nth(k).is_visible() and b.nth(k).is_enabled()]
+        if len(vis)!=1:return False
+        self.log('Jendela cover: menekan '+vis[0].inner_text().strip());vis[0].click(timeout=5000);return True
 
     def confirm_crop(self):
         """Bila SoundOn membuka dialog potong/konfirmasi gambar, tekan tombol konfirmasinya (satu kali)."""
