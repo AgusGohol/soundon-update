@@ -616,8 +616,25 @@ class Flow:
                 if(!inputs.length&&!clicks.length)continue;
                 p.setAttribute('data-soundon-cover',key);
                 inputs.forEach((i,n)=>i.setAttribute('data-soundon-cover-input',key+'-'+n));
+                // Input milik kotak unggah (bukan milik Generate AI cover): induk pertama yang
+                // berukuran nyata tidak memuat teks Generate AI / Upgrade.
+                const good=inputs.filter(i=>{
+                    for(let a=i.parentElement,d=0;a&&a!==p&&d<6;a=a.parentElement,d++){
+                        const r=a.getBoundingClientRect();
+                        if(r.width>=80&&r.height>=80)return !/generate ai|upgrade|premium/i.test(a.innerText||'');
+                    }
+                    return false;
+                });
+                good.forEach((i,n)=>i.setAttribute('data-soundon-cover-good',key+'-'+n));
+                // Kotak unggah persegi (tanda +), terkecil, tanpa teks AI dan tanpa gambar.
+                const boxes=Array.from(p.querySelectorAll('*')).filter(e=>{
+                    if(!vis(e))return false;const r=e.getBoundingClientRect();
+                    return r.width>=100&&r.height>=100&&Math.abs(r.width-r.height)<=r.width*0.25
+                        &&!/generate ai|upgrade|premium/i.test(e.innerText||'')&&!e.querySelector('img')&&e.tagName!=='IMG';
+                }).sort((a,b)=>a.getBoundingClientRect().width*a.getBoundingClientRect().height-b.getBoundingClientRect().width*b.getBoundingClientRect().height);
+                if(boxes.length)boxes[0].setAttribute('data-soundon-cover-box',key);
                 clicks.forEach((c,n)=>c.setAttribute('data-soundon-cover-click',key+'-'+n));
-                return {inputs:inputs.length,clicks:clicks.length,text:(p.innerText||'').replace(/\s+/g,' ').slice(0,160),
+                return {inputs:inputs.length,clicks:clicks.length,good:good.length,box:boxes.length>0,text:(p.innerText||'').replace(/\s+/g,' ').slice(0,160),
                         accepts:inputs.map(i=>i.getAttribute('accept')||'')};
             }
         }
@@ -641,17 +658,31 @@ class Flow:
         if 'cover' in self.files_done:return
         key='c'+str(int(time.time()*1000))
         info=self.page.evaluate(self.COVER_SECTION_JS,key)
-        if not info.get('inputs') and not info.get('clicks'):
+        if not info.get('inputs') and not info.get('clicks') and not info.get('box'):
             self.log('Cover art: bagian tidak dikenali. Judul ditemukan: %s; input file di halaman: %s'%(info.get('heads'),info.get('all')))
             raise NeedsAttention('Cover art: bagian unggah gambar belum dikenali. Gulir ke Cover art, kirim tangkapan layarnya.')
-        self.log('Cover art ditemukan: %d input gambar, %d area unggah.'%(info['inputs'],info['clicks']))
+        self.log('Cover art ditemukan: %d input gambar (%d milik kotak unggah), %s, %d area teks.'%(
+            info['inputs'],info.get('good',0),'kotak + ada' if info.get('box') else 'tanpa kotak +',info['clicks']))
         if self.cover_present(key):
             existing=self.page.get_by_text(Path(path).name,exact=True).count()
             self.files_done.add('cover');self.log('Cover sudah terpasang'+(' (file yang sama)' if existing else '')+'; tidak diunggah ulang.');return
         done=False
-        if info['inputs']==1:
+        if info.get('good')==1:
+            self.set_file(self.page.locator('[data-soundon-cover-good="'+key+'-0"]'),path,'Cover art');done=True
+        elif info['inputs']==1:
             self.set_file(self.page.locator('[data-soundon-cover-input="'+key+'-0"]'),path,'Cover art');done=True
-        else:
+        if not done and info.get('box'):
+            box=self.page.locator('[data-soundon-cover-box="'+key+'"]').first
+            self.check()
+            try:
+                box.scroll_into_view_if_needed(timeout=5000)
+                with self.page.expect_file_chooser(timeout=8000) as pending:
+                    box.click(timeout=5000)
+                pending.value.set_files(path,timeout=30000);done=True
+                self.log('Cover art: kotak + diklik, file dipilih.')
+            except Exception:
+                self.log('Cover art: klik kotak + tidak membuka pemilih file; mencoba area lain.')
+        if not done:
             for n in range(info['clicks']):
                 target=self.page.locator('[data-soundon-cover-click="'+key+'-'+str(n)+'"]')
                 if not target.count() or not target.first.is_visible():continue

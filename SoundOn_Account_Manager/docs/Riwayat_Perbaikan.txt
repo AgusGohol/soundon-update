@@ -361,3 +361,6 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
 - Bot berhenti dengan "Cover art: tidak dapat mengenali kolom" karena kolom gambar SoundOn baru dibuat saat area unggah diklik. Kini bot mencari bagian Cover art di formulir (bukan menu langkah di kiri, tidak pernah bagian Audio), memakai input gambar bila ada, atau mengklik area Upload lalu memilih file lewat pemilih file.
 - Dialog potong/konfirmasi gambar (Confirm/OK/Simpan) ditekan sekali; bot menunggu pratinjau cover muncul sebelum lanjut.
 - Bila cover sudah terpasang, tidak diunggah ulang. Bila area unggah meminta Upgrade/Premium atau tidak dikenali, bot berhenti dengan pesan jelas dan mencatat detailnya di Aktivitas.
+
+4.1.2: Cover art — kotak unggah "+" dikenali.
+- Bagian Cover art SoundOn berisi kotak bergaris putus dengan tanda + (tanpa tulisan) dan tombol Generate AI cover yang terkunci; ada 2 input gambar sehingga bot berhenti. Kini bot memakai input milik kotak + (bukan milik Generate AI cover), atau mengklik kotak + lalu memilih file cover.
