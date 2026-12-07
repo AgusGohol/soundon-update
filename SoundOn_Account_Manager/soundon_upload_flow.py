@@ -584,12 +584,115 @@ class Flow:
                 # Generate AI cover SoundOn kini khusus premium: cover dibuat aplikasi lalu diunggah sebagai file.
                 j['cover']=cover_art.ensure(j)
                 self.log('Cover otomatis dibuat aplikasi: '+Path(j['cover']).name)
-            self.upload('cover','Cover art','image')
+            self.upload_cover(j['cover'])
         self.log('Memilih Track distribution → Previously released?: '+j['previously_released'])
         self.radio('Previously released?',j['previously_released'])
         if j.get('upc') or j.get('isrc'):
             raise NeedsAttention('UPC/ISRC lama memerlukan formulir tambahan yang belum terlihat. Lengkapi di browser.')
         self.prepare_clip()
+
+    # Bagian Cover art: cari dari judul "Cover art" naik ke induk sampai menemukan kolom
+    # gambar / area unggah, tanpa pernah menyentuh bagian Audio file.
+    COVER_SECTION_JS=r"""(key)=>{
+        const norm=s=>(s||'').replace(/[*＊]/g,'').replace(/\((?:Optional|Opsional)\)/gi,'').replace(/\s+/g,' ').trim().toLowerCase();
+        const names=['cover art','sampul','sampul album','gambar sampul','cover'];
+        const vis=e=>e.getClientRects().length>0&&getComputedStyle(e).visibility!=='hidden';
+        const own=e=>norm(Array.from(e.childNodes).filter(x=>x.nodeType===3).map(x=>x.textContent).join(' '));
+        const heads=Array.from(document.querySelectorAll('body *')).filter(e=>vis(e)&&(names.includes(own(e))||names.includes(norm(e.innerText)))
+            &&!Array.from(e.children).some(c=>vis(c)&&names.includes(norm(c.innerText))));
+        // Judul di menu langkah kiri (Track information > Cover art) bukan bagian formulir.
+        const isAudio=i=>/audio|wav|mp3|flac|aif/i.test(i.getAttribute('accept')||'');
+        for(const h of heads){
+            if(h.closest('nav,aside,[class*=step],[class*=Step],[class*=menu],[class*=Menu],[class*=anchor],[class*=Anchor]'))continue;
+            for(let p=h.parentElement,d=0;p&&d<7;p=p.parentElement,d++){
+                const txt=norm(p.innerText);
+                if(/audio file|track distribution|previously released|songwriters|primary artists/.test(txt))break;   // terlalu luas
+                const inputs=Array.from(p.querySelectorAll('input[type=file]')).filter(i=>!isAudio(i));
+                const clicks=Array.from(p.querySelectorAll('button,[role=button],[class*=upload],[class*=Upload],label,div,span'))
+                    .filter(e=>vis(e)&&!/generate ai|ai cover|upgrade|premium/i.test(e.innerText||'')
+                        &&(/(^|\s)(upload|unggah|browse|select|choose|pilih|click|klik|drag|drop|tarik|add|tambah)(\s|$)/i.test(e.innerText||'')
+                           ||/upload/i.test(String(e.className||''))))
+                    .filter(e=>!Array.from(e.children).some(c=>vis(c)&&/(upload|unggah|browse|select|choose|pilih|click|drag|drop|add|tambah)/i.test(c.innerText||'')));
+                if(!inputs.length&&!clicks.length)continue;
+                p.setAttribute('data-soundon-cover',key);
+                inputs.forEach((i,n)=>i.setAttribute('data-soundon-cover-input',key+'-'+n));
+                clicks.forEach((c,n)=>c.setAttribute('data-soundon-cover-click',key+'-'+n));
+                return {inputs:inputs.length,clicks:clicks.length,text:(p.innerText||'').replace(/\s+/g,' ').slice(0,160),
+                        accepts:inputs.map(i=>i.getAttribute('accept')||'')};
+            }
+        }
+        return {inputs:0,clicks:0,text:'',heads:heads.length,
+                all:Array.from(document.querySelectorAll('input[type=file]')).map(i=>i.getAttribute('accept')||'(kosong)')};
+    }"""
+
+    def cover_present(self,key):
+        return self.page.evaluate(r"""(key)=>{
+            const p=document.querySelector('[data-soundon-cover="'+key+'"]');if(!p)return false;
+            return Array.from(p.querySelectorAll('*')).some(n=>{
+                const r=n.getBoundingClientRect();if(r.width<60||r.height<60)return false;
+                if(n.tagName==='IMG')return n.complete&&n.naturalWidth>0;
+                return n.tagName==='CANVAS'||getComputedStyle(n).backgroundImage.startsWith('url(');
+            });
+        }""",key)
+
+    def upload_cover(self,path):
+        """Unggah file cover ke bagian Cover art (dipakai mode Otomatis dan File)."""
+        self.check()
+        if 'cover' in self.files_done:return
+        key='c'+str(int(time.time()*1000))
+        info=self.page.evaluate(self.COVER_SECTION_JS,key)
+        if not info.get('inputs') and not info.get('clicks'):
+            self.log('Cover art: bagian tidak dikenali. Judul ditemukan: %s; input file di halaman: %s'%(info.get('heads'),info.get('all')))
+            raise NeedsAttention('Cover art: bagian unggah gambar belum dikenali. Gulir ke Cover art, kirim tangkapan layarnya.')
+        self.log('Cover art ditemukan: %d input gambar, %d area unggah.'%(info['inputs'],info['clicks']))
+        if self.cover_present(key):
+            existing=self.page.get_by_text(Path(path).name,exact=True).count()
+            self.files_done.add('cover');self.log('Cover sudah terpasang'+(' (file yang sama)' if existing else '')+'; tidak diunggah ulang.');return
+        done=False
+        if info['inputs']==1:
+            self.set_file(self.page.locator('[data-soundon-cover-input="'+key+'-0"]'),path,'Cover art');done=True
+        else:
+            for n in range(info['clicks']):
+                target=self.page.locator('[data-soundon-cover-click="'+key+'-'+str(n)+'"]')
+                if not target.count() or not target.first.is_visible():continue
+                self.check()
+                try:
+                    with self.page.expect_file_chooser(timeout=6000) as pending:
+                        target.first.click(timeout=5000)
+                    pending.value.set_files(path,timeout=30000);done=True;break
+                except Exception:
+                    if re.search(r'Upgrade|Premium',self.page.locator('body').inner_text()[-3000:]) and \
+                       self.page.get_by_role('dialog').count():
+                        raise NeedsAttention('Unggah cover file juga meminta Upgrade/Premium di akun ini. Periksa browser.')
+                    continue
+        if not done:
+            raise NeedsAttention('Cover art: area unggah ditemukan tetapi pemilih file tidak terbuka (%s). Kirim tangkapan layar bagian Cover art.'%info.get('text','')[:80])
+        self.log('Cover art: file dipasang, menunggu pratinjau…')
+        self.confirm_crop()
+        deadline=time.monotonic()+90
+        while not self.cover_present(key):
+            self.check()
+            if time.monotonic()>deadline:
+                raise NeedsAttention('Cover art: file dikirim tetapi pratinjau belum muncul. Periksa bagian Cover art di browser.')
+            self.cancelled.wait(0.5)
+        self.files_done.add('cover');self.log('Cover art terpasang.')
+
+    def confirm_crop(self):
+        """Bila SoundOn membuka dialog potong/konfirmasi gambar, tekan tombol konfirmasinya (satu kali)."""
+        pattern=re.compile(r'^\s*(Confirm|OK|Ok|Save|Apply|Done|Crop|Use this|Konfirmasi|Simpan|Terapkan|Selesai|Gunakan)\s*$')
+        deadline=time.monotonic()+8
+        while time.monotonic()<deadline:
+            self.check()
+            ds=self.page.get_by_role('dialog')
+            for i in range(ds.count()):
+                d=ds.nth(i)
+                if not d.is_visible():continue
+                if re.search(r'Upgrade|Premium|Generate AI',d.inner_text()):continue
+                b=d.get_by_role('button',name=pattern)
+                vis=[b.nth(k) for k in range(b.count()) if b.nth(k).is_visible()]
+                if len(vis)==1:
+                    self.log('Dialog gambar: menekan '+vis[0].inner_text().strip());vis[0].click(timeout=5000);return
+            self.cancelled.wait(0.4)
 
     def cover_ready(self):
         button=self.named(self.page,'button','Generate AI cover')

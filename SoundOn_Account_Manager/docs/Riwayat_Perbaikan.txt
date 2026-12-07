@@ -356,3 +356,8 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
 - Otomatis menjadi bawaan untuk tombol Unggah per akun dan lagu baru di Studio. Antrean lama yang memakai "AI SoundOn" ikut memakai cover otomatis. Pilihan "AI SoundOn (premium)" tetap ada untuk akun premium.
 - Folder pantau: lagu tanpa gambar cover tidak lagi dipindah ke gagal; cover dibuat otomatis.
 - Studio > Edit: tombol "Pratinjau cover otomatis". Memilih file cover mengubah sumber cover ke File. Cover tersimpan di SoundOnAccounts\covers.
+
+4.1.1: Unggah cover ke bagian Cover art diperbaiki.
+- Bot berhenti dengan "Cover art: tidak dapat mengenali kolom" karena kolom gambar SoundOn baru dibuat saat area unggah diklik. Kini bot mencari bagian Cover art di formulir (bukan menu langkah di kiri, tidak pernah bagian Audio), memakai input gambar bila ada, atau mengklik area Upload lalu memilih file lewat pemilih file.
+- Dialog potong/konfirmasi gambar (Confirm/OK/Simpan) ditekan sekali; bot menunggu pratinjau cover muncul sebelum lanjut.
+- Bila cover sudah terpasang, tidak diunggah ulang. Bila area unggah meminta Upgrade/Premium atau tidak dikenali, bot berhenti dengan pesan jelas dan mencatat detailnya di Aktivitas.
