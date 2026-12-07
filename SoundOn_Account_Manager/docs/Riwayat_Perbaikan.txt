@@ -368,3 +368,7 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
 4.1.3: Cover art — jendela "Upload your cover art".
 - Klik kotak + di Cover art membuka jendela "Upload your cover art". Bot kini mengunggah file di dalam jendela itu (input gambarnya, atau klik area "Upload your cover art" lalu pilih file), menekan tombol konfirmasi jendela bila ada (sekali), lalu menunggu pratinjau cover di formulir.
 - Pengaman: input gambar milik Generate AI cover tidak pernah dipakai, walau hanya itu satu-satunya input di bagian Cover art.
+
+4.1.4: Cover art — area unggah di jendela "Upload your cover art" dikenali.
+- Bot sebelumnya menganggap baris judul jendela sebagai jendelanya, sehingga area unggah (ikon awan, "Upload your cover art") tidak terlihat dan bot berhenti dengan "0 input". Kini jendela dikenali dari judul + daftar syarat (Cover art requirements), lalu area unggah diklik dan file cover dipilih lewat pemilih file (tanpa jendela Buka Windows).
+- Bila jendela cover masih terbuka setelah file dipilih, nama tombolnya dicatat di Aktivitas.

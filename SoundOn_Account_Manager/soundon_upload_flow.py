@@ -704,6 +704,12 @@ class Flow:
             self.check()
             if not pressed:pressed=self.confirm_cover_dialog()
             if time.monotonic()>deadline:
+                try:
+                    d=self.page.locator('[data-soundon-cover-dialog]')
+                    if d.count() and d.last.is_visible():
+                        names=[x.strip() for x in d.last.locator('button').all_inner_texts() if x.strip()]
+                        self.log('Jendela cover masih terbuka; tombol yang terlihat: '+(', '.join(names) or '(tidak ada)'))
+                except Exception:pass
                 raise NeedsAttention('Cover art: file dikirim tetapi pratinjau belum muncul. Periksa bagian Cover art di browser.')
             self.cancelled.wait(0.5)
         self.files_done.add('cover');self.log('Cover art terpasang.')
@@ -711,10 +717,17 @@ class Flow:
     COVER_DIALOG_JS=r"""(key)=>{
         const vis=e=>e.getClientRects().length>0&&getComputedStyle(e).visibility!=='hidden';
         const isAudio=i=>/audio|wav|mp3|flac|aif/i.test(i.getAttribute('accept')||'');
-        const boxes=Array.from(document.querySelectorAll('[role=dialog],[class*=modal],[class*=Modal],[class*=dialog],[class*=Dialog],[class*=drawer]'))
-            .filter(d=>vis(d)&&/upload your cover art|cover art requirements|unggah (gambar )?sampul/i.test(d.innerText||''));
+        const t=e=>e.innerText||'';
+        // Jendela = elemen terkecil yang memuat judul DAN daftar syarat (bukan hanya baris judulnya).
+        let boxes=Array.from(document.querySelectorAll('[role=dialog],[class*=modal],[class*=Modal],[class*=dialog],[class*=Dialog],[class*=drawer],[class*=popup]'))
+            .filter(d=>vis(d)&&/upload your cover art|unggah (gambar )?sampul/i.test(t(d))&&/requirements|cannot contain|persyaratan|1400/i.test(t(d)));
+        if(!boxes.length){
+            // Tanpa kelas modal: naik dari teks "Cover art requirements" sampai memuat area unggah.
+            const req=Array.from(document.querySelectorAll('body *')).filter(e=>vis(e)&&/^\s*cover art requirements\s*$/i.test(t(e)));
+            for(const r of req){for(let p=r.parentElement,d=0;p&&d<8;p=p.parentElement,d++){
+                if(/upload your cover art/i.test(t(p))){boxes=[p];break;}}if(boxes.length)break;}
+        }
         if(!boxes.length)return {found:false};
-        // Jendela terkecil yang memuat teksnya (bukan pembungkus luar).
         boxes.sort((a,b)=>a.querySelectorAll('*').length-b.querySelectorAll('*').length);
         const d=boxes[0];d.setAttribute('data-soundon-cover-dialog',key);
         const inputs=Array.from(d.querySelectorAll('input[type=file]')).filter(i=>!isAudio(i));
@@ -724,6 +737,19 @@ class Flow:
             return r.width>=100&&r.height>=100&&/upload your cover art|upload|unggah|drag|drop/i.test(e.innerText||'')
                 &&!/requirements|cannot contain/i.test(e.innerText||'');
         }).sort((a,b)=>a.getBoundingClientRect().width*a.getBoundingClientRect().height-b.getBoundingClientRect().width*b.getBoundingClientRect().height);
+        if(!zones.length){
+            // Cadangan: teks "Upload your cover art" terdalam yang bukan judul jendela (judul ada di paling atas).
+            const labels=Array.from(d.querySelectorAll('*')).filter(e=>vis(e)&&/^\s*upload your cover art\s*$/i.test(t(e))
+                &&!Array.from(e.children).some(c=>vis(c)&&/upload your cover art/i.test(t(c))));
+            labels.sort((a,b)=>b.getBoundingClientRect().top-a.getBoundingClientRect().top);
+            if(labels.length>1){
+                let z=labels[0];
+                for(let p=z.parentElement,k=0;p&&p!==d&&k<5;p=p.parentElement,k++){
+                    const r=p.getBoundingClientRect();if(r.width>=100&&r.height>=100&&!/requirements|cannot contain/i.test(t(p))){z=p;break;}
+                }
+                zones.push(z);
+            }
+        }
         if(zones.length)zones[0].setAttribute('data-soundon-cover-zone',key);
         return {found:true,inputs:inputs.length,zone:zones.length>0};
     }"""
