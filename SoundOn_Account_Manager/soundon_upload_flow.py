@@ -1125,18 +1125,55 @@ class Flow:
         # Monetisasi: CML & CapCut mengikuti pilihan (bawaan On). YouTube Content ID adalah Add-on
         # berbayar, jadi tidak pernah diaktifkan otomatis.
         for caption,key in (('Commercial Music Licensing','cml'),('CapCut','capcut')):
-            self.toggle(caption,j.get(key) or 'On')
-            self.after_toggle(caption)
+            want=j.get(key) or 'On'
+            if want=='On' and self.premium_locked(caption):
+                # Opsi berlabel Upgrade = khusus premium: dilewati (Off), unggah tetap lanjut.
+                self.log(caption+': khusus premium (label Upgrade) — dilewati, tetap Off.')
+                self.toggle(caption,'Off');continue
+            try:self.toggle(caption,want)
+            except NeedsAttention:
+                if self.after_toggle(caption):raise       # gagal bukan karena Upgrade
+                self.toggle(caption,'Off');continue
+            if not self.after_toggle(caption):
+                self.toggle(caption,'Off')
         self.toggle('YouTube Content ID','Off')
 
+    def premium_locked(self,caption):
+        """True bila baris opsi (judul + switch) memuat label Upgrade/Premium."""
+        try:control=self.resolve(caption,'input[type=checkbox],[role=switch]')
+        except NeedsAttention:return False
+        return bool(control.evaluate(r'''(e,cap)=>{
+            const norm=s=>(s||'').replace(/\s+/g,' ').trim().toLowerCase();
+            for(let p=e.parentElement,d=0;p&&d<6;p=p.parentElement,d++){
+                if(!norm(p.innerText).includes(norm(cap)))continue;
+                // Baris pertama yang memuat judul opsi: cek label Upgrade di baris itu saja.
+                return /\b(upgrade|premium)\b/i.test(p.innerText||'');
+            }
+            return false;
+        }''',caption))
+
     def after_toggle(self,caption):
-        # Bila SoundOn membuka dialog setelah switch (mis. syarat), jangan menebak: berhenti dan laporkan.
+        """False bila switch membuka jendela Upgrade/Premium (jendela ditutup, opsi dimatikan lagi).
+        Dialog lain (mis. syarat): jangan menebak, berhenti dan laporkan."""
         self.cancelled.wait(0.8)
         dialogs=self.page.get_by_role('dialog')
         for i in range(dialogs.count()):
             if dialogs.nth(i).is_visible():
                 text=re.sub(r'\s+',' ',dialogs.nth(i).inner_text())[:220]
+                if re.search(r'upgrade|premium|subscribe|langganan',text,re.I):
+                    d=dialogs.nth(i)
+                    close=d.get_by_role('button',name=re.compile(r'^\s*(Cancel|Close|Not now|Maybe later|Later|Batal|Tutup|Nanti)\s*$',re.I))
+                    vis=[close.nth(k) for k in range(close.count()) if close.nth(k).is_visible()]
+                    if vis:vis[0].click(timeout=5000)
+                    else:
+                        x=d.locator('[aria-label=Close],[aria-label=close],[class*=close]')
+                        if x.count() and x.first.is_visible():x.first.click(timeout=5000)
+                        else:self.page.keyboard.press('Escape')
+                    self.cancelled.wait(0.6)
+                    self.log(caption+': SoundOn meminta Upgrade — jendela ditutup, opsi dibiarkan Off.')
+                    return False
                 raise NeedsAttention(caption+': SoundOn membuka dialog ('+text+'). Kirim screenshot dialog ini agar bisa dipetakan.')
+        return True
 
     def wait_clip_next(self):
         self.check()

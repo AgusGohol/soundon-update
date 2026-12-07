@@ -376,3 +376,8 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
 4.1.5: Cover art — tombol Submit di jendela "Upload your cover art" ditekan.
 - Setelah gambar dipilih, jendela cover menampilkan gambar, slider, dan tombol Cancel / Submit di bagian bawah jendela. Bot kini menekan Submit (sekali, setelah tombolnya aktif), lalu menunggu gambar cover tampil di formulir dan melanjutkan ke Track distribution.
 - Tombol hanya dicari di dalam jendela cover; Submit rilis tetap mengikuti pengaturan "Submit otomatis".
+
+4.1.6: Commercial Music Licensing khusus premium tidak lagi menghentikan bot.
+- Bila opsi monetisasi (Commercial Music Licensing / CapCut) berlabel Upgrade, bot melewatinya (tetap Off) dan melanjutkan unggah.
+- Bila menyalakan opsi membuka jendela Upgrade/Premium, jendela ditutup (Not now/Cancel/Close), opsi dibiarkan Off, unggah lanjut. Dialog lain tetap menghentikan bot dengan pesan.
+- CML hanya untuk pemakaian lagu oleh akun bisnis/brand di TikTok; royalti streaming (Spotify, YouTube, TikTok biasa, dll.) tidak bergantung pada opsi ini.
