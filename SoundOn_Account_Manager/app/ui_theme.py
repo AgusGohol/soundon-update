@@ -247,6 +247,17 @@ def draw_icon(c, name, x, y, size=16, color=WHITE, width=None, tag=None):
         line(6, 6, 18, 18); line(18, 6, 6, 18)
     elif n == 'logout':
         line(10, 4, 4, 4, 4, 20, 10, 20); line(9, 12, 20, 12); line(16, 8, 20, 12, 16, 16)
+    elif n == 'heart':
+        arc(4, 5, 12, 13, 50, 180); arc(12, 5, 20, 13, 310, 180); line(4.6, 10.2, 12, 20, 19.4, 10.2)
+    elif n == 'eye':
+        arc(2.5, 6, 21.5, 24, 20, 140); arc(2.5, 0, 21.5, 18, 200, 140); oval(9, 9, 15, 15)
+    elif n == 'coins':
+        oval(3, 5, 15, 12); arc(3, 8.5, 15, 15.5, 180, 180); line(3, 8.5, 3, 12); line(15, 8.5, 15, 12)
+        oval(9, 11, 21, 18); arc(9, 14.5, 21, 21.5, 180, 180); line(9, 14.5, 9, 18); line(21, 14.5, 21, 18)
+    elif n == 'store':
+        line(4, 10, 4, 20, 20, 20, 20, 10); line(3, 10, 5, 4, 19, 4, 21, 10, 3, 10); line(9, 20, 9, 14, 13, 14, 13, 20)
+    elif n == 'video':
+        rect(3, 6, 15, 18, 2.5); c.create_polygon(*P(16.5, 10, 21, 7, 21, 17, 16.5, 14), fill=color, outline=color, tags=tag)
     else:
         dot(12, 12, 3)
 

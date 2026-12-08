@@ -166,6 +166,92 @@ class StatCard(_Surface):
             self.create_oval(ex - 3, ey - 3, ex + 3, ey + 3, fill=col, outline=c)
 
 
+class MetricTile(_Surface):
+    """Kartu metrik ringkas untuk dashboard baru: lencana ikon, label, nilai besar,
+    chip delta, dan grafik mini. Mendukung status 'belum tersedia' yang rapi."""
+
+    def __init__(self, parent, title, icon, accent=ACCENT, height=112):
+        super().__init__(parent, height, CARD, 16, width=150)
+        self.title, self.icon, self.accent = title, icon, accent
+        self.value, self.sub, self.delta, self.delta_color = '—', '', '', GREEN
+        self.series, self.available = [], True
+        self.hint = 'belum tersedia'
+        self.bind('<Enter>', lambda e: self._hover(True))
+        self.bind('<Leave>', lambda e: self._hover(False))
+
+    def _hover(self, on):
+        self._color = mix(CARD, INK, 0.06) if on else CARD
+        self.redraw()
+
+    def set(self, value, sub='', delta='', delta_color=None, series=None, available=True):
+        self.value, self.sub, self.delta = value, sub, delta
+        self.delta_color = delta_color or GREEN
+        self.series = list(series or [])
+        self.available = available
+        self.redraw()
+
+    def set_unavailable(self, hint='belum tersedia'):
+        self.available = False
+        self.hint = hint
+        self.redraw()
+
+    def _paint(self, w, h):
+        c = self._color
+        acc = self.accent if self.available else mix(c, INK, 0.3)
+        # lencana ikon (kotak membulat bertint aksen)
+        rounded_rect(self, 16, 15, 44, 43, 9, mix(c, acc, 0.22 if self.available else 0.12))
+        draw_icon(self, self.icon, 22, 21, 16, acc)
+        self.create_text(54, 24, text=self.title, fill=DIM if self.available else MUTED,
+                         font=_font(10, True), anchor='w')
+        if not self.available:
+            self.create_text(18, h - 40, text='—', fill=mix(WHITE, c, 0.5), font=_font(18, True), anchor='w')
+            self.create_text(18, h - 17, text=self.hint, fill=MUTED, font=_font(8), anchor='w')
+            return
+        size = 20
+        while size > 12 and text_width(_font(size, True), self.value) > w - 36:
+            size -= 1
+        self.create_text(18, h - 44, text=self.value, fill=WHITE, font=_font(size, True), anchor='w')
+        x = 18
+        if self.delta:
+            x += chip(self, 18, h - 18, self.delta, self.delta_color, c) + 8
+        if self.sub:
+            self.create_text(x, h - 18, text=self.sub, fill=MUTED, font=_font(8), anchor='w', width=w - x - 12)
+        pts = [(i, v) for i, v in enumerate(self.series) if v is not None]
+        if len(pts) >= 2:
+            sw, sh = min(100, w * 0.4), 24
+            x0, y0 = w - sw - 16, 46
+            lo, hi = min(v for _, v in pts), max(v for _, v in pts)
+            span = (hi - lo) or 1
+            last = max(len(self.series) - 1, 1)
+            xy = [(x0 + sw * i / last, y0 + sh - sh * (v - lo) / span) for i, v in pts]
+            col = self.delta_color if self.delta else self.accent
+            self.create_line(*[q for p in xy for q in p], fill=col, width=2, smooth=True, capstyle='round')
+            ex, ey = xy[-1]
+            self.create_oval(ex - 3, ey - 3, ex + 3, ey + 3, fill=col, outline=c)
+
+
+class InfoPanel(_Surface):
+    """Panel 'belum tersedia' yang rapi untuk kelompok metrik yang menunggu data sinkron."""
+
+    def __init__(self, parent, title, icon, lines=None, height=150, accent=ACCENT):
+        super().__init__(parent, height, PANEL, 18)
+        self.title, self.icon, self.accent = title, icon, accent
+        self.lines = lines or ['Belum tersedia.']
+
+    def set_lines(self, lines):
+        self.lines = list(lines); self.redraw()
+
+    def _paint(self, w, h):
+        c = self._color
+        rounded_rect(self, 20, 20, 48, 48, 9, mix(c, self.accent, 0.16))
+        draw_icon(self, self.icon, 26, 26, 16, mix(self.accent, INK, 0.1))
+        self.create_text(58, 34, text=self.title, fill=WHITE, font=_font(11, True), anchor='w')
+        y = 70
+        for ln in self.lines:
+            self.create_text(22, y, text=ln, fill=MUTED, font=_font(9), anchor='w', width=w - 44)
+            y += 20
+
+
 class AddCard(_Surface):
     def __init__(self, parent, text, command, height=136):
         self._transparent = True

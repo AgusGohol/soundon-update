@@ -462,3 +462,10 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
 - Saat Sinkron, untuk 2 akun pertama aplikasi kini mencatat di log: semua kartu ringkasan yang terlihat di halaman Analytics (mis. Streams, Pendengar, Saves/Disimpan, dan metrik TikTok bila ada) beserta daftar metrik yang ditemukan di data mentah SoundOn.
 - Tujuannya: memastikan desain dashboard baru (sedang dikerjakan) menampilkan SEMUA data yang benar-benar tersedia di akun Anda.
 - Tidak ada perubahan tampilan di versi ini. Silakan Sinkron 1 akun lalu kirim baris log yang diawali [DIAG] ke pengembang.
+
+4.8.0: Tampilan Dashboard baru — dirombak & dikelompokkan (langkah 1 dari perombakan menyeluruh).
+- Strip KPI baru di atas: Streams, Pendengar, Disimpan, Saldo (kartu modern dengan grafik mini & persen perubahan).
+- Tab Ringkasan kini bergulir dan dikelompokkan per bagian: Streaming (grafik bulanan + akun teratas), TikTok (Video/Tampilan/Suka), Penghasilan (Royalti/Pendapatan + saldo per akun), Per toko, dan Sinkron (aktivitas + status).
+- Bagian yang datanya belum masuk tampil rapi sebagai "menunggu sinkron"/"belum tersedia" (bukan kosong/eror). Akan terisi otomatis setelah penangkapan data lengkap.
+- Ikon baru (heart, eye, coins, store, video) untuk metrik.
+- Berikutnya: menata ulang sidebar & halaman lain dengan gaya baru, lalu mengisi TikTok/Disimpan/Penghasilan/Per toko dari hasil diagnostik sinkron Anda.

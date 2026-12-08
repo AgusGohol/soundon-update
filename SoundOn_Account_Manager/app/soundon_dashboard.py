@@ -52,7 +52,7 @@ import ui_theme as UI
 from date_picker import PeriodButton, MonthButton
 from ui_theme import (bg_of, BG, SIDE, PANEL, CARD, LINE, WHITE, DIM, MUTED, PURPLE, GREEN, RED, BLUE, AMBER,
                       FONT, RoundedPanel, RoundButton, icon_badge, avatar, pill, menu_button, ACCENTS)
-APP_VERSION='4.7.0'
+APP_VERSION='4.8.0'
 CATEGORY_FILE=os.path.join(BASE,'categories.json')
 INVENTORY_FILE=os.path.join(BASE,'phone_inventory.json')
 DEFAULT_CATEGORIES=['Indonesia','Negara Lain','Belum dikategorikan']
@@ -2818,17 +2818,17 @@ US_NAMES=('amerika serikat','united states','usa','us')
 def in_country(a,country):
     cat=account_category(a).casefold()
     return cat in US_NAMES if country=='Amerika Serikat' else cat==country.casefold()
-# ---- Kartu: Indonesia, Amerika Serikat, Pendengar, Saldo, + Tambah akun.
+# ---- Strip KPI utama: Streams, Pendengar, Disimpan, Saldo (MetricTile baru).
 cards=tk.Frame(dash,bg=BG);cards.pack(fill='x',pady=(0,14))
 stat_cards={
-    'Indonesia':DC.StatCard(cards,'Indonesia','flag'),
-    'Amerika Serikat':DC.StatCard(cards,'Amerika Serikat','globe'),
-    'Pendengar':DC.StatCard(cards,'Pendengar','headphones'),
-    'Saldo':DC.StatCard(cards,'Saldo tersedia','wallet'),
+    'Streams':DC.MetricTile(cards,'Streams','music'),
+    'Pendengar':DC.MetricTile(cards,'Pendengar','headphones'),
+    'Disimpan':DC.MetricTile(cards,'Disimpan','heart'),
+    'Saldo':DC.MetricTile(cards,'Saldo tersedia','wallet'),
 }
-for i,card in enumerate(list(stat_cards.values())+[DC.AddCard(cards,'Tambah akun baru ke distributor ini',lambda:add_account())]):
-    card.grid(row=0,column=i,sticky='nsew',padx=(0 if i==0 else 6,0))
-    cards.grid_columnconfigure(i,weight=1 if i<4 else 0,uniform='cards' if i<4 else '')
+for i,card in enumerate(stat_cards.values()):
+    card.grid(row=0,column=i,sticky='nsew',padx=(0 if i==0 else 8,0))
+    cards.grid_columnconfigure(i,weight=1,uniform='cards')
 # ---- Tab: Ringkasan (grafik) | Daftar Akun (tabel).
 tabs_row=tk.Frame(dash,bg=BG);tabs_row.pack(fill='x',pady=(0,12))
 last_update=tk.StringVar(value='')
@@ -2891,18 +2891,97 @@ def _reflow_channel_cards(width=None):
     for i in range(cols,8):cards_wrap.grid_columnconfigure(i,weight=0,uniform='')
     for idx,card in enumerate(_channel_cards):
         card.grid(row=idx//cols,column=idx%cols,sticky='nsew',padx=3,pady=3)
-for c in range(3):overview_view.grid_columnconfigure(c,weight=1,uniform='ov')
-overview_view.grid_rowconfigure(0,weight=3);overview_view.grid_rowconfigure(1,weight=2)
-line_chart=DC.LineChart(overview_view,'Streams per bulan',height=200)
-line_chart.grid(row=0,column=0,columnspan=2,sticky='nsew',padx=(0,6),pady=(0,12))
-bar_chart=DC.BarChart(overview_view,'Akun teratas · periode ini',height=200)
-bar_chart.grid(row=0,column=2,sticky='nsew',padx=(6,0),pady=(0,12))
-activity=DC.Activity(overview_view,'Aktivitas sinkron terakhir',on_link=open_sync_log,height=170)
-activity.grid(row=1,column=0,sticky='nsew',padx=(0,6))
-balance_list=DC.BarList(overview_view,'Saldo tersedia',height=170)
-balance_list.grid(row=1,column=1,sticky='nsew',padx=6)
-status_grid=DC.StatusGrid(overview_view,'Status sinkron akun',height=170)
-status_grid.grid(row=1,column=2,sticky='nsew',padx=(6,0))
+# ---- Ringkasan: bergulir, dikelompokkan per bagian (Streaming, TikTok, Penghasilan, Per toko, Sinkron).
+_ov_canvas=tk.Canvas(overview_view,bg=BG,highlightthickness=0,bd=0)
+_ov_vsb=ttk.Scrollbar(overview_view,orient='vertical',command=_ov_canvas.yview,style='Dark.Vertical.TScrollbar')
+_ov_canvas.configure(yscrollcommand=_ov_vsb.set)
+_ov_vsb.pack(side='right',fill='y');_ov_canvas.pack(side='left',fill='both',expand=True)
+ov_inner=tk.Frame(_ov_canvas,bg=BG)
+_ov_win=_ov_canvas.create_window((0,0),window=ov_inner,anchor='nw')
+ov_inner.bind('<Configure>',lambda e:_ov_canvas.configure(scrollregion=_ov_canvas.bbox('all')))
+_ov_reflow=[None]
+def _ov_set_width(e):
+    _ov_canvas.itemconfigure(_ov_win,width=e.width)
+    if _ov_reflow[0]:root.after_cancel(_ov_reflow[0])
+    _ov_reflow[0]=root.after(120,_reflow_overview)
+_ov_canvas.bind('<Configure>',_ov_set_width)
+
+def _ov_section(title,icon,sub=''):
+    """Judul bagian + bingkai isi (dikembalikan)."""
+    head=tk.Frame(ov_inner,bg=BG);head.pack(fill='x',pady=(6,8))
+    badge=tk.Canvas(head,width=22,height=22,bg=BG,highlightthickness=0);badge.pack(side='left')
+    UI.draw_icon(badge,icon,3,3,16,PURPLE)
+    tk.Label(head,text='  '+title,font=(FONT,13,'bold'),fg=WHITE,bg=BG).pack(side='left')
+    if sub:tk.Label(head,text=sub,font=(FONT,9),fg=MUTED,bg=BG).pack(side='left',padx=(10,0),pady=(4,0))
+    body=tk.Frame(ov_inner,bg=BG);body.pack(fill='x',pady=(0,8))
+    return body
+
+# Bagian: Streaming (grafik bulanan + akun teratas)
+_sec_stream=_ov_section('Streaming','music','Streams per bulan & akun teratas')
+line_chart=DC.LineChart(_sec_stream,'Streams per bulan',height=210)
+bar_chart=DC.BarChart(_sec_stream,'Akun teratas · periode ini',height=210)
+# Bagian: TikTok (menunggu data sinkron)
+_sec_tt=_ov_section('TikTok','video','Video, tampilan & suka')
+tile_tt_video=DC.MetricTile(_sec_tt,'Video','video')
+tile_tt_views=DC.MetricTile(_sec_tt,'Tampilan','eye')
+tile_tt_likes=DC.MetricTile(_sec_tt,'Suka','heart')
+for t in (tile_tt_video,tile_tt_views,tile_tt_likes):t.set_unavailable('menunggu sinkron')
+# Bagian: Penghasilan (royalti + pendapatan periode + saldo per akun)
+_sec_pay=_ov_section('Penghasilan','coins','Royalti, pendapatan & saldo')
+tile_royalti=DC.MetricTile(_sec_pay,'Royalti periode','coins')
+tile_income=DC.MetricTile(_sec_pay,'Pendapatan (transaksi)','wallet')
+tile_royalti.set_unavailable('menunggu sinkron')
+balance_list=DC.BarList(_sec_pay,'Saldo tersedia',height=184)
+# Bagian: Per toko (menunggu data sinkron)
+_sec_store=_ov_section('Per toko','store','Rincian per toko (Spotify, dll.)')
+store_panel=DC.InfoPanel(_sec_store,'Rincian per toko','store',
+    ['Belum tersedia. Akan terisi setelah sinkron membaca data per toko','(mis. Spotify, Apple Music, YouTube Music).'],height=140)
+# Bagian: Sinkron (aktivitas + status)
+_sec_sync=_ov_section('Sinkron','sync','Aktivitas & status akun')
+activity=DC.Activity(_sec_sync,'Aktivitas sinkron terakhir',on_link=open_sync_log,height=184)
+status_grid=DC.StatusGrid(_sec_sync,'Status sinkron akun',height=184)
+
+def _reflow_overview():
+    """Tata ulang isi tiap bagian menyesuaikan lebar (responsif)."""
+    width=_ov_canvas.winfo_width() or 1100
+    narrow=width<880
+    for fr in (_sec_stream,_sec_tt,_sec_pay,_sec_store,_sec_sync):
+        for ch in fr.winfo_children():ch.grid_forget()
+        for cc in range(3):fr.grid_columnconfigure(cc,weight=0,uniform='')
+    # Streaming: grafik garis (lebih lebar) + batang
+    if narrow:
+        line_chart.grid(row=0,column=0,sticky='nsew',pady=(0,8));bar_chart.grid(row=1,column=0,sticky='nsew')
+        _sec_stream.grid_columnconfigure(0,weight=1,uniform='st')
+    else:
+        line_chart.grid(row=0,column=0,columnspan=2,sticky='nsew',padx=(0,8))
+        bar_chart.grid(row=0,column=2,sticky='nsew')
+        for cc in range(3):_sec_stream.grid_columnconfigure(cc,weight=1,uniform='st')
+    # TikTok: 3 kartu
+    tt=[tile_tt_video,tile_tt_views,tile_tt_likes]
+    cols=1 if narrow else 3
+    for i,t in enumerate(tt):t.grid(row=i//cols,column=i%cols,sticky='nsew',padx=(0 if i%cols==0 else 8,0),pady=(0,8))
+    for cc in range(cols):_sec_tt.grid_columnconfigure(cc,weight=1,uniform='tt')
+    # Penghasilan: dua kartu + daftar saldo
+    if narrow:
+        tile_royalti.grid(row=0,column=0,sticky='nsew',pady=(0,8));tile_income.grid(row=1,column=0,sticky='nsew',pady=(0,8))
+        balance_list.grid(row=2,column=0,sticky='nsew')
+        _sec_pay.grid_columnconfigure(0,weight=1,uniform='pay')
+    else:
+        tile_royalti.grid(row=0,column=0,sticky='nsew',padx=(0,8),pady=(0,8))
+        tile_income.grid(row=1,column=0,sticky='nsew',padx=(0,8))
+        balance_list.grid(row=0,column=1,rowspan=2,sticky='nsew')
+        _sec_pay.grid_columnconfigure(0,weight=1,uniform='pay');_sec_pay.grid_columnconfigure(1,weight=2,uniform='pay')
+    # Per toko
+    store_panel.grid(row=0,column=0,sticky='nsew')
+    _sec_store.grid_columnconfigure(0,weight=1)
+    # Sinkron: aktivitas + status
+    if narrow:
+        activity.grid(row=0,column=0,sticky='nsew',pady=(0,8));status_grid.grid(row=1,column=0,sticky='nsew')
+        _sec_sync.grid_columnconfigure(0,weight=1,uniform='sy')
+    else:
+        activity.grid(row=0,column=0,sticky='nsew',padx=(0,8));status_grid.grid(row=0,column=1,sticky='nsew')
+        for cc in range(2):_sec_sync.grid_columnconfigure(cc,weight=1,uniform='sy')
+_reflow_overview()
 show_dashboard_tab(_tab)
 
 def monthly_series(members,key,platform,months=6):
@@ -3216,18 +3295,24 @@ def update_overview(start,end,platform):
         chip.pack(side='left',padx=(8,0))
     hero_sub.set(f'Indonesia: {number(total(ind,"streams"))}   ·   Amerika Serikat: {number(total(usa,"streams"))}   ·   {len(accounts)} akun')
     months=_last_months()
-    for country,members in (('Indonesia',ind),('Amerika Serikat',usa)):
-        series=monthly_series(members,'streams',platform);text,col=_change(series)
-        stat_cards[country].set(number(total(members,'streams')),(f'{len(members)} akun' if not text else f'{months[-2]} vs {months[-3]}'),
-                                text,col or GREEN,series)
+    # ---- Strip KPI: Streams, Pendengar, Disimpan, Saldo
+    s_text,s_col=_change(series_all)
+    stat_cards['Streams'].set(number(all_streams),f'ID {number(total(ind,"streams"))} · AS {number(total(usa,"streams"))}',
+                              s_text,s_col or GREEN,series_all)
     listeners=monthly_series(accounts,'listeners',platform)
-    stat_cards['Pendengar'].set(number(total(accounts,'listeners')),f'Indonesia {number(total(ind,"listeners"))} · AS {number(total(usa,"listeners"))}',
-                                '',GREEN,listeners)
+    l_text,l_col=_change(listeners)
+    stat_cards['Pendengar'].set(number(total(accounts,'listeners')),f'ID {number(total(ind,"listeners"))} · AS {number(total(usa,"listeners"))}',
+                                l_text,l_col or GREEN,listeners)
+    if any((recs[str(a['id'])] or {}).get('saves') for a in accounts):
+        stat_cards['Disimpan'].set(number(total(accounts,'saves')),'disimpan ke pustaka · periode ini')
+    else:
+        stat_cards['Disimpan'].set_unavailable('menunggu sinkron')
     idr=[a for a in accounts if a.get('currency','IDR')=='IDR' and a.get('balance_updated')]
     usd=[a for a in accounts if a.get('currency')=='USD' and a.get('balance_updated')]
     idr_total=sum(float(a.get('balance',0)) for a in idr);usd_total=sum(float(a.get('balance',0)) for a in usd)
     synced=[a.get('balance_updated') for a in accounts if a.get('balance_updated')]
     stat_cards['Saldo'].set(money(idr_total,'IDR'),(money(usd_total,'USD')+'  ·  ' if usd else '')+('Sinkron '+short_time(max(synced)) if synced else 'Belum disinkronkan'))
+    tile_income.set_unavailable('menunggu sinkron')     # pendapatan dari transaksi (disempurnakan setelah diagnostik)
     update_daily_chart()
     # Ringkasan
     line_chart.set(number(series_all[-1] or 0)+' bulan ini',months,
