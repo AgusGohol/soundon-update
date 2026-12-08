@@ -48,8 +48,10 @@ Untuk Claude (atau pengembang lain) yang melanjutkan aplikasi ini di sesi baru.
   Generate AI cover SoundOn (khusus premium); 'File' = gambar pengguna.
 - Stream harian (4.4.0): tab Dashboard "Stream Harian" (DC.DailyChart) = batang bertumpuk streams per hari per akun
   + garis total, pilihan 7/14/30 hari. Data per akun di `a['daily_streams']` = {'YYYY-MM-DD': streams} (180 hari
-  terakhir, hanya platform 'Semua Platform'). Diisi saat sinkron dari grafik ECharts Analytics (auto_sync
-  CHART_DAILY_JS + daily_from_chart), disimpan hanya bila jumlah harian ≈ angka kartu Streams (toleransi 6%).
+  terakhir, hanya platform 'Semua Platform'). Diisi saat sinkron: utamanya dari badan JSON yang ditangkap
+  halaman Analytics (auto_sync daily_from_json: pilih deret angka/daftar objek yang jumlahnya ≈ Streams, toleransi 6%),
+  cadangan dari grafik ECharts (CHART_DAILY_JS) bila window.echarts tersedia. SoundOn TIDAK membuka window.echarts,
+  jadi JSON adalah jalur utama. Semua disimpan hanya bila jumlah harian ≈ angka kartu Streams.
   `update_daily_chart()` dipanggil dari `update_overview()` dan saat rentang diubah.
 - Susunan folder (4.3.0): di komputer pengguna hanya `run_app.bat` + folder `app/` (semua program, docs, tools,
   soundon.license, update_config.json). ZIP rilis tetap DATAR (tanpa run_app.bat) agar updater lama bisa memasang;

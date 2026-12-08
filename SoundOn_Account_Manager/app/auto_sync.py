@@ -13,6 +13,7 @@ Modul ini tidak menyentuh Tkinter. Hasil dikirim lewat callback; aplikasi
 menyimpannya di thread utama.
 """
 import copy
+import json
 import os
 import re
 import subprocess
@@ -217,6 +218,115 @@ def _label_date(text, start, end):
         if start <= x <= end:
             hits.add(x)
     return hits.pop() if len(hits) == 1 else None
+
+
+def _as_day(v, start, end):
+    """Nilai apa pun -> date dalam start..end, atau None. Menerima ISO, 'YYYY-MM-DD HH:MM', epoch ms/dtk, '8', '1 Des'."""
+    if v is None or isinstance(v, bool):
+        return None
+    if isinstance(v, (int, float)):
+        n = float(v)
+        for scale in (1000.0, 1.0):               # epoch milidetik lalu detik
+            try:
+                d = datetime.utcfromtimestamp(n / scale).date()
+            except (ValueError, OSError, OverflowError):
+                continue
+            if start <= d <= end:
+                return d
+        if float(v).is_integer():
+            return _label_date(str(int(v)), start, end)
+        return None
+    t = str(v).strip()
+    if not t:
+        return None
+    t = t.replace('T', ' ').split(' ')[0]          # buang bagian jam bila ada
+    d = _label_date(t, start, end)
+    if d:
+        return d
+    try:
+        d = date.fromisoformat(t)
+        return d if start <= d <= end else None
+    except ValueError:
+        return None
+
+
+def _iter_lists(obj, depth=0):
+    """Hasilkan setiap list di dalam struktur JSON (rekursif, batas kedalaman)."""
+    if depth > 8:
+        return
+    if isinstance(obj, list):
+        yield obj
+        for x in obj:
+            yield from _iter_lists(x, depth + 1)
+    elif isinstance(obj, dict):
+        for x in obj.values():
+            yield from _iter_lists(x, depth + 1)
+
+
+_STREAM_HINT = re.compile(r'stream|play|count|value|total|num|listen|vv|pv', re.I)
+_DATE_HINT = re.compile(r'date|day|time|ts|label|x|period', re.I)
+
+
+def _daily_candidates(data, start, end, streams):
+    """Kumpulkan (skor, {tanggal: nilai}) dari satu objek JSON yang jumlah hariannya ≈ streams."""
+    out = []
+    tol = max(1.0, streams * 0.06)
+    for lst in _iter_lists(data):
+        n = len(lst)
+        if n < 2 or n > 70:
+            continue
+        # Bentuk A: daftar objek {tanggal, nilai}.
+        if all(isinstance(x, dict) for x in lst):
+            keys = set().union(*[set(x.keys()) for x in lst])
+            date_keys = [k for k in keys if all(_as_day(x.get(k), start, end) for x in lst)]
+            num_keys = [k for k in keys if all(isinstance(x.get(k), (int, float)) and not isinstance(x.get(k), bool) for x in lst)]
+            for dk in date_keys:
+                days = [_as_day(x[dk], start, end) for x in lst]
+                if len(set(days)) != n:
+                    continue
+                for nk in num_keys:
+                    vals = [float(x[nk]) for x in lst]
+                    tot = sum(vals)
+                    if abs(tot - streams) > tol:
+                        continue
+                    score = abs(tot - streams) - (1 if _STREAM_HINT.search(nk) else 0) * tol * 0.5
+                    out.append((score, {d.isoformat(): int(round(v)) for d, v in zip(days, vals)}))
+        # Bentuk B: deret angka murni; pasangkan dengan deret tanggal sepanjang sama, atau urut dari tanggal mulai.
+        elif all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in lst):
+            vals = [float(x) for x in lst]
+            tot = sum(vals)
+            if abs(tot - streams) > tol:
+                continue
+            days_n = (end - start).days + 1
+            mapping = None
+            for other in _iter_lists(data):
+                if len(other) != n or other is lst:
+                    continue
+                days = [_as_day(x, start, end) for x in other]
+                if all(days) and len(set(days)) == n:
+                    mapping = {d.isoformat(): int(round(v)) for d, v in zip(days, vals)}
+                    break
+            if mapping is None and n == days_n:
+                mapping = {(start + timedelta(days=i)).isoformat(): int(round(v)) for i, v in enumerate(vals)}
+            if mapping:
+                out.append((abs(tot - streams), mapping))
+    return out
+
+
+def daily_from_json(texts, start, end, streams):
+    """{'YYYY-MM-DD': streams} dari badan JSON yang ditangkap halaman Analytics; None bila tidak ada yang cocok."""
+    if not streams:
+        return None
+    best = None
+    for txt in texts:
+        try:
+            data = json.loads(txt)
+        except (ValueError, TypeError):
+            continue
+        for score, mapping in _daily_candidates(data, start, end, streams):
+            if best is None or score < best[0]:
+                best = (score, mapping)
+    return best[1] if best else None
 
 
 def daily_from_chart(chart, start, end):
@@ -708,95 +818,113 @@ class Syncer:
     def _read_streams(self, page, a):
         """Baca Streams & Pendengar untuk periode self.start..self.end di tab ini."""
         url = analytics_url(self.start, self.end, self.platform)
-        page.goto(url, wait_until='domcontentloaded', timeout=60000)
-        # Tunggu sampai kartu Streams tampil, atau terdeteksi halaman login.
-        text = None
-        skipped = [0]
-        for _ in range(60):
-            self._sleep(0.5)
-            low = page.url.lower()
-            if 'login' in low or 'signin' in low or 'sign-in' in low:
-                return 'login', 'Belum login. Buka akun ini dan login sekali.'
-            if self._is_upgrade_page(page):
-                if self._skip_promo(page, url, skipped):
-                    continue
-                return 'gagal', 'SoundOn menampilkan halaman paket (Upgrade), bukan Analytics.'
+        captured = []
+
+        def _grab(resp):
             try:
-                text = self.read_card(page, 'streams')
-            except Exception:
-                text = None
-            if text:
-                break
-        if not text:
-            return 'gagal', 'Kartu Streams tidak muncul (halaman lambat atau tampilan SoundOn berubah).'
-        # Rentang tanggal yang benar-benar dipakai SoundOn.
-        shown = None
-        for _ in range(20):
-            shown = page.evaluate(RANGE_JS)
-            if shown:
-                break
-            self._sleep(0.5)
-        if not shown:
-            return 'gagal', 'Rentang tanggal di SoundOn tidak terbaca; data tidak disimpan.'
-        s_shown, e_shown = date.fromisoformat(shown[0]), date.fromisoformat(shown[1])
-        if s_shown != self.start or e_shown > self.end:
-            return 'gagal', 'SoundOn menampilkan %s ~ %s, bukan %s ~ %s; data tidak disimpan.' % (
-                shown[0], shown[1], self.start, self.end)
-        # Beri waktu angka diperbarui, lalu baca dua kali sampai stabil.
-        self._sleep(2.5)
-        values = None
-        for _ in range(6):
-            s1 = self.read_card(page, 'streams')
-            l1 = self.read_card(page, 'listeners')
-            self._sleep(1.2)
-            s2 = self.read_card(page, 'streams')
-            l2 = self.read_card(page, 'listeners')
-            if s1 and s1 == s2 and l1 == l2:
-                values = (s1, l1)
-                break
-        if not values:
-            return 'gagal', 'Angka belum stabil; coba lagi nanti.'
-        streams, s_approx = self.parse_number(values[0])
-        listeners, l_approx = self.parse_number(values[1]) if values[1] else (0, False)
-        if s_approx:
-            try:
-                exact = page.evaluate(CHART_SUM_JS)
-            except Exception:
-                exact = None
-            if exact is not None and streams and abs(exact - streams) <= max(1, streams * 0.06):
-                streams, s_approx = int(round(exact)), False
-        # Streams per hari (untuk grafik Stream harian); dipakai hanya bila jumlahnya cocok dengan kartu Streams.
-        daily = None
-        chart = None
-        try:
-            chart = page.evaluate(CHART_DAILY_JS)
-            daily = daily_from_chart(chart, s_shown, e_shown)
-        except Exception as exc:
-            self.log('  %s: grafik harian tidak terbaca (%s)' % (a.get('name', ''), exc))
-        if daily and streams and abs(sum(daily.values()) - streams) > max(1, streams * 0.06):
-            self.log('  %s: grafik harian dilewati, jumlah per hari (%d) beda jauh dari kartu Streams (%d)'
-                     % (a.get('name', ''), sum(daily.values()), streams))
-            daily = None
-        if not daily:
-            try:
-                self.log('  %s: Stream harian belum tersimpan — isi grafik: %s'
-                         % (a.get('name', ''), page.evaluate(CHART_DIAG_JS)))
+                ct = (resp.headers or {}).get('content-type', '').lower()
+                if 'json' not in ct and 'javascript' not in ct:
+                    return
+                body = resp.text()
+                if body and len(body) < 1_500_000 and len(captured) < 60:
+                    captured.append(body)
             except Exception:
                 pass
-        record = {'start': self.start.isoformat(), 'end': self.end.isoformat(), 'platform': self.platform,
-                  'streams': int(streams), 'listeners': int(listeners),
-                  'updated': datetime.now().strftime('%Y-%m-%d %H:%M:%S'), 'source': 'sinkron otomatis',
-                  'streams_display': values[0], 'streams_approx': bool(s_approx),
-                  'listeners_display': values[1] or '', 'listeners_approx': bool(l_approx),
-                  'soundon_range': '%s ~ %s' % (shown[0], shown[1])}
-        if daily:
-            record['daily'] = daily
-        self.on_result(a, record)
-        self._last_streams = int(streams)
-        note = values[0] + ' streams'
-        if e_shown < self.end:
-            note += ' (data SoundOn s.d. %s)' % shown[1]
-        return 'ok', note
+        page.on('response', _grab)
+        try:
+            page.goto(url, wait_until='domcontentloaded', timeout=60000)
+            # Tunggu sampai kartu Streams tampil, atau terdeteksi halaman login.
+            text = None
+            skipped = [0]
+            for _ in range(60):
+                self._sleep(0.5)
+                low = page.url.lower()
+                if 'login' in low or 'signin' in low or 'sign-in' in low:
+                    return 'login', 'Belum login. Buka akun ini dan login sekali.'
+                if self._is_upgrade_page(page):
+                    if self._skip_promo(page, url, skipped):
+                        continue
+                    return 'gagal', 'SoundOn menampilkan halaman paket (Upgrade), bukan Analytics.'
+                try:
+                    text = self.read_card(page, 'streams')
+                except Exception:
+                    text = None
+                if text:
+                    break
+            if not text:
+                return 'gagal', 'Kartu Streams tidak muncul (halaman lambat atau tampilan SoundOn berubah).'
+            # Rentang tanggal yang benar-benar dipakai SoundOn.
+            shown = None
+            for _ in range(20):
+                shown = page.evaluate(RANGE_JS)
+                if shown:
+                    break
+                self._sleep(0.5)
+            if not shown:
+                return 'gagal', 'Rentang tanggal di SoundOn tidak terbaca; data tidak disimpan.'
+            s_shown, e_shown = date.fromisoformat(shown[0]), date.fromisoformat(shown[1])
+            if s_shown != self.start or e_shown > self.end:
+                return 'gagal', 'SoundOn menampilkan %s ~ %s, bukan %s ~ %s; data tidak disimpan.' % (
+                    shown[0], shown[1], self.start, self.end)
+            # Beri waktu angka diperbarui, lalu baca dua kali sampai stabil.
+            self._sleep(2.5)
+            values = None
+            for _ in range(6):
+                s1 = self.read_card(page, 'streams')
+                l1 = self.read_card(page, 'listeners')
+                self._sleep(1.2)
+                s2 = self.read_card(page, 'streams')
+                l2 = self.read_card(page, 'listeners')
+                if s1 and s1 == s2 and l1 == l2:
+                    values = (s1, l1)
+                    break
+            if not values:
+                return 'gagal', 'Angka belum stabil; coba lagi nanti.'
+            streams, s_approx = self.parse_number(values[0])
+            listeners, l_approx = self.parse_number(values[1]) if values[1] else (0, False)
+            if s_approx:
+                try:
+                    exact = page.evaluate(CHART_SUM_JS)
+                except Exception:
+                    exact = None
+                if exact is not None and streams and abs(exact - streams) <= max(1, streams * 0.06):
+                    streams, s_approx = int(round(exact)), False
+            # Streams per hari (untuk grafik Stream harian); dipakai hanya bila jumlahnya cocok dengan kartu Streams.
+            daily = None
+            try:
+                daily = daily_from_chart(page.evaluate(CHART_DAILY_JS), s_shown, e_shown)
+            except Exception:
+                daily = None
+            if daily and streams and abs(sum(daily.values()) - streams) > max(1, streams * 0.06):
+                daily = None
+            if not daily:                             # grafik ECharts tidak terbaca: pakai data mentah (JSON) halaman
+                daily = daily_from_json(captured, s_shown, e_shown, streams)
+            if not daily:
+                try:
+                    diag = page.evaluate(CHART_DIAG_JS)
+                except Exception:
+                    diag = '-'
+                self.log('  %s: Stream harian belum tersimpan — grafik: %s; JSON ditangkap: %d'
+                         % (a.get('name', ''), diag, len(captured)))
+            record = {'start': self.start.isoformat(), 'end': self.end.isoformat(), 'platform': self.platform,
+                      'streams': int(streams), 'listeners': int(listeners),
+                      'updated': datetime.now().strftime('%Y-%m-%d %H:%M:%S'), 'source': 'sinkron otomatis',
+                      'streams_display': values[0], 'streams_approx': bool(s_approx),
+                      'listeners_display': values[1] or '', 'listeners_approx': bool(l_approx),
+                      'soundon_range': '%s ~ %s' % (shown[0], shown[1])}
+            if daily:
+                record['daily'] = daily
+            self.on_result(a, record)
+            self._last_streams = int(streams)
+            note = values[0] + ' streams'
+            if e_shown < self.end:
+                note += ' (data SoundOn s.d. %s)' % shown[1]
+            return 'ok', note
+        finally:
+            try:
+                page.remove_listener('response', _grab)
+            except Exception:
+                pass
 
     def sync_one(self, pw, a):
         self._headless = False

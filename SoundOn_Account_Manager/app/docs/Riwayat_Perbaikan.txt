@@ -410,3 +410,7 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
 - Label sumbu grafik berupa angka tanggal saja (mis. "1".."8") kini dikenali, termasuk rentang yang melewati pergantian bulan.
 - Bila Stream harian belum tersimpan setelah sinkron, alasannya dicatat di Laporan sinkron (isi grafik yang terbaca), supaya mudah ditelusuri.
 - Catatan: grafik terisi dari sinkron SETELAH versi ini terpasang. Pastikan aplikasi sudah versi 4.4.1 (lihat kiri bawah), tutup-buka aplikasi bila perlu, lalu Sinkron sekali lagi.
+
+4.4.2: Stream harian kini terbaca dari data mentah SoundOn (bukan hanya grafik).
+- SoundOn tidak membuka data grafiknya untuk aplikasi, jadi angka per hari kini diambil langsung dari data (JSON) yang dimuat halaman Analytics saat sinkron, lalu dicocokkan dengan angka Streams.
+- Tutup-buka aplikasi (pastikan versi 4.4.2 di kiri bawah), lalu Sinkron sekali lagi; grafik Stream Harian akan terisi.
