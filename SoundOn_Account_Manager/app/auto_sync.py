@@ -1171,12 +1171,34 @@ class Syncer:
                              % (len(mr), ', '.join('%s=%s' % (k, v) for k, v in list(mr.items())[:40]) or '—'))
                 except Exception as exc:
                     self.log('  [DIAG] gagal ringkas JSON: %s' % str(exc)[:120])
+            # ---- Kartu metrik lain di halaman Analytics: Disimpan (Penyimpanan) + TikTok (Video/Tampilan/Suka).
+            def _card_num(labels):
+                try:
+                    raw = page.evaluate(CARD_JS, labels)
+                except Exception:
+                    raw = None
+                if not raw:
+                    return None
+                try:
+                    n, _ = self.parse_number(raw)
+                    return int(n)
+                except Exception:
+                    return None
+            extra = {}
+            for key, labels in (('saves', ['Penyimpanan', 'Disimpan', 'Saves', 'Saved']),
+                                ('tiktok_videos', ['Video', 'Videos']),
+                                ('tiktok_views', ['Tampilan', 'Views', 'Video Views']),
+                                ('tiktok_likes', ['Suka', 'Likes'])):
+                v = _card_num(labels)
+                if v is not None:
+                    extra[key] = v
             record = {'start': self.start.isoformat(), 'end': self.end.isoformat(), 'platform': self.platform,
                       'streams': int(streams), 'listeners': int(listeners),
                       'updated': datetime.now().strftime('%Y-%m-%d %H:%M:%S'), 'source': 'sinkron otomatis',
                       'streams_display': values[0], 'streams_approx': bool(s_approx),
                       'listeners_display': values[1] or '', 'listeners_approx': bool(l_approx),
                       'soundon_range': '%s ~ %s' % (shown[0], shown[1])}
+            record.update(extra)
             if daily:
                 record['daily'] = daily
             if artists:

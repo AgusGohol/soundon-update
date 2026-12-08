@@ -52,7 +52,7 @@ import ui_theme as UI
 from date_picker import PeriodButton, MonthButton
 from ui_theme import (bg_of, BG, SIDE, PANEL, CARD, LINE, WHITE, DIM, MUTED, PURPLE, GREEN, RED, BLUE, AMBER,
                       FONT, RoundedPanel, RoundButton, icon_badge, avatar, pill, menu_button, ACCENTS)
-APP_VERSION='4.8.0'
+APP_VERSION='4.9.0'
 CATEGORY_FILE=os.path.join(BASE,'categories.json')
 INVENTORY_FILE=os.path.join(BASE,'phone_inventory.json')
 DEFAULT_CATEGORIES=['Indonesia','Negara Lain','Belum dikategorikan']
@@ -3303,10 +3303,15 @@ def update_overview(start,end,platform):
     l_text,l_col=_change(listeners)
     stat_cards['Pendengar'].set(number(total(accounts,'listeners')),f'ID {number(total(ind,"listeners"))} · AS {number(total(usa,"listeners"))}',
                                 l_text,l_col or GREEN,listeners)
-    if any((recs[str(a['id'])] or {}).get('saves') for a in accounts):
+    def have(key):return any((recs[str(a['id'])] or {}).get(key) is not None for a in accounts)
+    if have('saves'):
         stat_cards['Disimpan'].set(number(total(accounts,'saves')),'disimpan ke pustaka · periode ini')
     else:
         stat_cards['Disimpan'].set_unavailable('menunggu sinkron')
+    # TikTok: Video / Tampilan / Suka
+    for tile,key in ((tile_tt_video,'tiktok_videos'),(tile_tt_views,'tiktok_views'),(tile_tt_likes,'tiktok_likes')):
+        if have(key):tile.set(number(total(accounts,key)),'periode ini')
+        else:tile.set_unavailable('menunggu sinkron')
     idr=[a for a in accounts if a.get('currency','IDR')=='IDR' and a.get('balance_updated')]
     usd=[a for a in accounts if a.get('currency')=='USD' and a.get('balance_updated')]
     idr_total=sum(float(a.get('balance',0)) for a in idr);usd_total=sum(float(a.get('balance',0)) for a in usd)

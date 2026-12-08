@@ -469,3 +469,9 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
 - Bagian yang datanya belum masuk tampil rapi sebagai "menunggu sinkron"/"belum tersedia" (bukan kosong/eror). Akan terisi otomatis setelah penangkapan data lengkap.
 - Ikon baru (heart, eye, coins, store, video) untuk metrik.
 - Berikutnya: menata ulang sidebar & halaman lain dengan gaya baru, lalu mengisi TikTok/Disimpan/Penghasilan/Per toko dari hasil diagnostik sinkron Anda.
+
+4.9.0: Disimpan + TikTok kini terekam & tampil (dari data sinkron asli).
+- Saat Sinkron, aplikasi membaca kartu tambahan di halaman Analytics SoundOn: Penyimpanan (Disimpan), serta TikTok Video, Tampilan, dan Suka.
+- Dashboard mengisi kartu Disimpan dan bagian TikTok (Video/Tampilan/Suka) dengan angka asli; nilai 0 pun ditampilkan (bukan "belum tersedia").
+- Royalti, Pendapatan, dan Per toko masih "menunggu sinkron" — akan menyusul (butuh baca halaman royalti/transaksi & sinkron per toko).
+- Tutup-buka aplikasi (pastikan 4.9.0), lalu Sinkron sekali lagi agar Disimpan & TikTok terisi.
