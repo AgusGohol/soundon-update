@@ -405,3 +405,8 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
 - Tab baru "Stream Harian" di Dashboard: batang bertumpuk streams per hari, satu warna per akun, dengan garis Total dan pilihan 7 / 14 / 30 hari. Sorot batang untuk rincian tiap akun.
 - Angka harian dibaca otomatis dari grafik Analytics SoundOn saat Sinkron (platform Semua Platform). Jadi grafik akan terisi setelah sinkron berikutnya; data lama belum punya rincian harian.
 - Hanya untuk akun SoundOn. Distributor lain (input manual) tidak menampilkan grafik ini.
+
+4.4.1: Stream harian — pembacaan lebih tahan banting + catatan diagnosa.
+- Label sumbu grafik berupa angka tanggal saja (mis. "1".."8") kini dikenali, termasuk rentang yang melewati pergantian bulan.
+- Bila Stream harian belum tersimpan setelah sinkron, alasannya dicatat di Laporan sinkron (isi grafik yang terbaca), supaya mudah ditelusuri.
+- Catatan: grafik terisi dari sinkron SETELAH versi ini terpasang. Pastikan aplikasi sudah versi 4.4.1 (lihat kiri bawah), tutup-buka aplikasi bila perlu, lalu Sinkron sekali lagi.

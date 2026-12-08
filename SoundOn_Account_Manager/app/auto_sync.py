@@ -143,6 +143,27 @@ CHART_DAILY_JS = r"""() => {
   return null;
 }"""
 
+# Ringkas isi grafik ECharts di halaman (untuk catatan bila Stream harian gagal terbaca).
+CHART_DIAG_JS = r"""() => {
+  try {
+    const nodes = document.querySelectorAll('[_echarts_instance_]');
+    const ec = window.echarts;
+    if (!ec || !ec.getInstanceByDom) return 'echarts global tidak tersedia (' + nodes.length + ' kanvas)';
+    const parts = [];
+    for (const el of nodes) {
+      const inst = ec.getInstanceByDom(el);
+      if (!inst) continue;
+      const opt = inst.getOption() || {};
+      const types = (opt.series || []).map(x => x.type + '(' + ((x.data || []).length) + ')');
+      const ax = [].concat(opt.xAxis || [])[0] || {};
+      const lab = (ax.data || []).slice(0, 2).map(String).join(',');
+      if (types.length) parts.push(types.join('+') + (lab ? ' x=[' + lab + '..]' : ''));
+    }
+    return parts.length ? parts.join(' | ') : 'tidak ada seri bar/line (' + nodes.length + ' kanvas)';
+  } catch (e) { return 'gagal baca grafik: ' + e; }
+}"""
+
+
 _MONTHS = {m: i + 1 for i, ms in enumerate(
     [('jan',), ('feb',), ('mar',), ('apr',), ('may', 'mei'), ('jun',), ('jul',), ('aug', 'agu', 'agt'), ('sep',),
      ('oct', 'okt'), ('nov',), ('dec', 'des')]) for m in ms}
@@ -151,6 +172,18 @@ _MONTHS = {m: i + 1 for i, ms in enumerate(
 def _label_date(text, start, end):
     """Tanggal dari label sumbu grafik (ISO, 12-01, 12/01, 1 Dec, Dec 1, timestamp ms) di dalam start..end."""
     t = str(text).strip()
+    m = re.fullmatch(r'(\d{1,2})', t)            # label hanya angka tanggal, mis. "8"
+    if m:
+        day = int(m.group(1))
+        hits = set()
+        for y, mo in {(start.year, start.month), (end.year, end.month)}:
+            try:
+                x = date(y, mo, day)
+            except ValueError:
+                continue
+            if start <= x <= end:
+                hits.add(x)
+        return hits.pop() if len(hits) == 1 else None
     if re.fullmatch(r'\d{12,13}', t):
         try:
             d = datetime.fromtimestamp(int(t) / 1000).date()
@@ -734,12 +767,22 @@ class Syncer:
                 streams, s_approx = int(round(exact)), False
         # Streams per hari (untuk grafik Stream harian); dipakai hanya bila jumlahnya cocok dengan kartu Streams.
         daily = None
+        chart = None
         try:
-            daily = daily_from_chart(page.evaluate(CHART_DAILY_JS), s_shown, e_shown)
-        except Exception:
-            daily = None
+            chart = page.evaluate(CHART_DAILY_JS)
+            daily = daily_from_chart(chart, s_shown, e_shown)
+        except Exception as exc:
+            self.log('  %s: grafik harian tidak terbaca (%s)' % (a.get('name', ''), exc))
         if daily and streams and abs(sum(daily.values()) - streams) > max(1, streams * 0.06):
+            self.log('  %s: grafik harian dilewati, jumlah per hari (%d) beda jauh dari kartu Streams (%d)'
+                     % (a.get('name', ''), sum(daily.values()), streams))
             daily = None
+        if not daily:
+            try:
+                self.log('  %s: Stream harian belum tersimpan — isi grafik: %s'
+                         % (a.get('name', ''), page.evaluate(CHART_DIAG_JS)))
+            except Exception:
+                pass
         record = {'start': self.start.isoformat(), 'end': self.end.isoformat(), 'platform': self.platform,
                   'streams': int(streams), 'listeners': int(listeners),
                   'updated': datetime.now().strftime('%Y-%m-%d %H:%M:%S'), 'source': 'sinkron otomatis',
