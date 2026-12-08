@@ -52,7 +52,7 @@ import ui_theme as UI
 from date_picker import PeriodButton, MonthButton
 from ui_theme import (bg_of, BG, SIDE, PANEL, CARD, LINE, WHITE, DIM, MUTED, PURPLE, GREEN, RED, BLUE, AMBER,
                       FONT, RoundedPanel, RoundButton, icon_badge, avatar, pill, menu_button, ACCENTS)
-APP_VERSION='4.4.7'
+APP_VERSION='4.5.0'
 CATEGORY_FILE=os.path.join(BASE,'categories.json')
 INVENTORY_FILE=os.path.join(BASE,'phone_inventory.json')
 DEFAULT_CATEGORIES=['Indonesia','Negara Lain','Belum dikategorikan']
@@ -2843,8 +2843,42 @@ def _daily_range(n):
     except OSError:pass
     update_daily_chart()
 _daily_days=UI.load_settings().get('daily_days',7)
-daily_chart=DC.DailyChart(daily_view,'Stream harian per akun',height=430,days=_daily_days if _daily_days in DC.DailyChart.RANGES else 7,on_range=_daily_range)
-daily_chart.pack(fill='both',expand=True)
+# Tab Stream Harian bisa digulir: header + kartu per akun + grafik harian.
+_daily_canvas=tk.Canvas(daily_view,bg=BG,highlightthickness=0,bd=0)
+_daily_vsb=ttk.Scrollbar(daily_view,orient='vertical',command=_daily_canvas.yview,style='Dark.Vertical.TScrollbar')
+_daily_canvas.configure(yscrollcommand=_daily_vsb.set)
+_daily_vsb.pack(side='right',fill='y');_daily_canvas.pack(side='left',fill='both',expand=True)
+daily_inner=tk.Frame(_daily_canvas,bg=BG)
+_daily_win=_daily_canvas.create_window((0,0),window=daily_inner,anchor='nw')
+def _daily_scrollcfg(_=None):
+    _daily_canvas.configure(scrollregion=_daily_canvas.bbox('all'))
+daily_inner.bind('<Configure>',_daily_scrollcfg)
+_daily_reflow_job=[None]
+def _daily_set_width(e):
+    _daily_canvas.itemconfigure(_daily_win,width=e.width)
+    if _daily_reflow_job[0]:root.after_cancel(_daily_reflow_job[0])
+    _daily_reflow_job[0]=root.after(120,lambda:_reflow_channel_cards(e.width))
+_daily_canvas.bind('<Configure>',_daily_set_width)
+daily_head=tk.Frame(daily_inner,bg=BG);daily_head.pack(fill='x',padx=2,pady=(0,10))
+daily_head_var=tk.StringVar(value='Stream harian per akun')
+label(daily_head,'',14,bold=True).pack_forget()
+tk.Label(daily_head,textvariable=daily_head_var,font=(FONT,14,'bold'),fg=WHITE,bg=BG).pack(side='left')
+cards_wrap=tk.Frame(daily_inner,bg=BG);cards_wrap.pack(fill='x',pady=(0,12))
+_channel_cards=[]            # kumpulan ChannelCard yang sedang dipakai
+_channel_cols=[4]
+daily_chart=DC.DailyChart(daily_inner,'Stream harian per akun',height=430,days=_daily_days if _daily_days in DC.DailyChart.RANGES else 7,on_range=_daily_range)
+daily_chart.pack(fill='x',pady=(2,8))
+def _reflow_channel_cards(width=None):
+    if not _channel_cards:return
+    width=width or _daily_canvas.winfo_width() or 1200
+    cols=max(2,min(8,int((width-8)//182)))
+    if cols==_channel_cols[0] and all(c.winfo_manager() for c in _channel_cards):
+        return
+    _channel_cols[0]=cols
+    for i in range(cols):cards_wrap.grid_columnconfigure(i,weight=1,uniform='chcard')
+    for i in range(cols,8):cards_wrap.grid_columnconfigure(i,weight=0,uniform='')
+    for idx,card in enumerate(_channel_cards):
+        card.grid(row=idx//cols,column=idx%cols,sticky='nsew',padx=3,pady=3)
 for c in range(3):overview_view.grid_columnconfigure(c,weight=1,uniform='ov')
 overview_view.grid_rowconfigure(0,weight=3);overview_view.grid_rowconfigure(1,weight=2)
 line_chart=DC.LineChart(overview_view,'Streams per bulan',height=200)
@@ -2975,24 +3009,51 @@ def _change(series):
     return ('',None)
 
 _MONTHS_ID=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des']
+def _hide_channel_cards(from_i=0):
+    for card in _channel_cards[from_i:]:
+        if card.winfo_manager():card.grid_remove()
+
 def update_daily_chart():
-    """Tab Stream Harian: streams per hari per akun (Semua Platform), dari grafik Analytics saat sinkron."""
+    """Tab Stream Harian: kartu ringkasan per akun + grafik streams per hari (Semua Platform)."""
     days=daily_chart.days;today=date.today()
     dates=[today-timedelta(days=days-1-i) for i in range(days)]
+    prev=[d-timedelta(days=days) for d in dates]        # jendela sebelumnya (untuk % perubahan)
     labels=[f'{d.day} {_MONTHS_ID[d.month-1]}' for d in dates]
     full=[f'{d.day} {_MONTHS_ID[d.month-1]} {d.year}' for d in dates]
     if not is_soundon():
+        daily_head_var.set(f'Stream harian — {ACTIVE_DIST[0]}')
+        _hide_channel_cards(0)
         daily_chart.set(labels,full,[],empty=f'Stream harian hanya untuk akun SoundOn (dibaca otomatis saat sinkron).\n{ACTIVE_DIST[0]} diisi manual per periode.')
         return
     per=[]
     for a in accounts:
         store=a.get('daily_streams') or {}
         vals=[store.get(d.isoformat()) for d in dates]
-        if any(v is not None for v in vals):per.append((sum(v or 0 for v in vals),a,vals))
+        if any(v is not None for v in vals):
+            prev_tot=sum((store.get(d.isoformat()) or 0) for d in prev)
+            per.append((sum(v or 0 for v in vals),a,vals,prev_tot))
     per.sort(key=lambda x:x[0],reverse=True)
-    series=[(a['name'],DC.daily_color(i),vals) for i,(_,a,vals) in enumerate(per)]  # semua akun ditampilkan
+    series=[(a['name'],DC.daily_color(i),vals) for i,(_,a,vals,_) in enumerate(per)]   # semua akun ditampilkan
     total=sum(x[0] for x in per)
-    note=(f'Total {number(total)} streams · {days} hari terakhir · {len(per)} akun · Semua Platform' if per else '')
+    # skala batang mini = nilai harian tertinggi antar semua akun ("porsi dibanding akun tertinggi")
+    top_day=max([v or 0 for _,_,vals,_ in per for v in vals] or [1]) or 1
+    daily_head_var.set(f'{number(total)} streams dari {len(per)} akun · {days} hari terakhir')
+    # ---- kartu: Total + tiap akun
+    def pct(cur,old):
+        if not old:return ('baru',GREEN) if cur else ('',MUTED)
+        d=(cur-old)/old*100
+        return (f'{d:+.0f}%',GREEN if d>=0 else RED)
+    rows=[('Total',UI.INK,total,sum((p[3]) for p in per),[sum((v or 0) for _,_,vs,_ in per for v in [vs[i]]) for i in range(days)])]
+    for i,(cur,a,vals,prev_tot) in enumerate(per):
+        rows.append((a['name'],DC.daily_color(i),cur,prev_tot,[v or 0 for v in vals]))
+    while len(_channel_cards)<len(rows):
+        _channel_cards.append(DC.ChannelCard(cards_wrap))
+    for ci,(name,color,cur,old,bars) in enumerate(rows):
+        t,tc=pct(cur,old)
+        _channel_cards[ci].set(name,color,number(cur),t,tc,'',bars,top_day)
+    _hide_channel_cards(len(rows))
+    _channel_cols[0]=-1;_reflow_channel_cards()
+    note=(f'{days} hari terakhir · {len(per)} akun · Semua Platform' if per else '')
     daily_chart.set(labels,full,series,note=note,
                     empty='Belum ada data harian.\nData per hari dibaca dari grafik Analytics SoundOn saat Sinkron berikutnya.')
 

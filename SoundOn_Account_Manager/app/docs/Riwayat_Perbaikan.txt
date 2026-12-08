@@ -441,3 +441,8 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
 - Saat sinkron ulang, data harian pada rentang itu diganti seluruhnya sehingga data lama yang sempat tergeser ikut terhapus.
 - Grafik Stream Harian kini menampilkan SEMUA akun (tidak lagi diringkas menjadi "Lainnya").
 - Tutup-buka aplikasi (pastikan 4.4.7), lalu Sinkron sekali lagi untuk memperbaiki data yang sudah terlanjur tergeser.
+
+4.5.0: Dashboard Stream Harian baru — kartu ringkasan per akun (Tahap 1).
+- Tab Stream Harian kini menampilkan kartu tiap akun: nama, total streams periode, persen perubahan vs periode sebelumnya, dan grafik batang mini harian (dibandingkan akun tertinggi). Diurutkan dari terbesar, dengan kartu Total di depan.
+- Di bawahnya tetap ada grafik Stream harian per akun (semua akun). Halaman bisa digulir.
+- Berikutnya (bertahap): metrik TikTok & Penghasilan, panel Per toko, dan tabel Data per hari + Export CSV.

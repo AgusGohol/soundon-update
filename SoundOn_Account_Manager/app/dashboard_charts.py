@@ -873,6 +873,60 @@ class StackedBar(_Surface):
 
 
 
+
+# ---------------------------------------------------------------- kartu ringkasan per akun ("level kanal")
+class ChannelCard(_Surface):
+    """Kartu satu akun: nama, streams periode, % perubahan, dan batang mini (streams harian terakhir)."""
+
+    def __init__(self, parent, height=118, on_click=None):
+        super().__init__(parent, height, CARD, 14, width=150)
+        self.name, self.color = '', ACCENT
+        self.value, self.pct, self.pct_color, self.sub = '—', '', GREEN, ''
+        self.bars, self.bars_max = [], 1
+        self.on_click = on_click
+        self.configure(cursor='hand2' if on_click else 'arrow')
+        self.bind('<Enter>', lambda e: self._hover(True))
+        self.bind('<Leave>', lambda e: self._hover(False))
+        if on_click:
+            self.bind('<ButtonRelease-1>', lambda e: self.on_click())
+
+    def _hover(self, on):
+        self._color = mix(CARD, INK, 0.06) if on else CARD
+        self.redraw()
+
+    def set(self, name, color, value, pct='', pct_color=GREEN, sub='', bars=None, bars_max=1):
+        self.name, self.color, self.value = name, color, value
+        self.pct, self.pct_color, self.sub = pct, pct_color, sub
+        self.bars, self.bars_max = list(bars or []), bars_max or 1
+        self.redraw()
+
+    def _paint(self, w, h):
+        c = self._color
+        self.create_rectangle(0, 0, 4, h, fill=self.color, outline='', width=0)
+        self.create_oval(14, 16, 24, 26, fill=self.color, outline='')
+        self.create_text(32, 21, text=_fit(self.name, _font(9, True), w - 44), fill=WHITE, font=_font(9, True), anchor='w')
+        size = 16
+        while size > 10 and text_width(_font(size, True), self.value) > w - 28:
+            size -= 1
+        self.create_text(14, 44, text=self.value, fill=WHITE, font=_font(size, True), anchor='w')
+        x = 14
+        if self.pct:
+            x += chip(self, 14, 64, self.pct, self.pct_color, c) + 6
+        if self.sub:
+            self.create_text(x, 64, text=self.sub, fill=MUTED, font=_font(8), anchor='w')
+        # batang mini: streams harian (dibandingkan akun tertinggi)
+        bars = self.bars[-10:]
+        if bars:
+            y0, y1, x0, x1 = 80, h - 10, 14, w - 12
+            gap = 2
+            bw = max(2, (x1 - x0 - gap * (len(bars) - 1)) / len(bars))
+            for i, v in enumerate(bars):
+                bx = x0 + i * (bw + gap)
+                rounded_rect(self, bx, y0, bx + bw, y1, 2, mix(c, INK, 0.06))
+                if v:
+                    bh = max(2, (y1 - y0) * min(1.0, v / self.bars_max))
+                    rounded_rect(self, bx, y1 - bh, bx + bw, y1, 2, self.color)
+
 # ---------------------------------------------------------------- Stream harian per akun
 DAILY_COLORS = ['#f2672a', '#12a889', '#d99a0b', '#1faa45', '#e2508b', '#9f8cf2', '#3b82f6', '#e5484d',
                 '#14b8c4', '#c084fc', '#f59e0b', '#06b6d4', '#8b5cf6', '#ec4899', '#22c55e', '#ef4444',
