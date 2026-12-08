@@ -475,3 +475,9 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
 - Dashboard mengisi kartu Disimpan dan bagian TikTok (Video/Tampilan/Suka) dengan angka asli; nilai 0 pun ditampilkan (bukan "belum tersedia").
 - Royalti, Pendapatan, dan Per toko masih "menunggu sinkron" — akan menyusul (butuh baca halaman royalti/transaksi & sinkron per toko).
 - Tutup-buka aplikasi (pastikan 4.9.0), lalu Sinkron sekali lagi agar Disimpan & TikTok terisi.
+
+4.10.0: Penghasilan terisi — Pendapatan & Penarikan (dari riwayat transaksi).
+- Bagian Penghasilan kini menampilkan Pendapatan dan Penarikan bulan lalu (dihitung dari Riwayat Transaksi yang dibaca saat sinkron), per mata uang (Rp/$), di samping daftar Saldo per akun.
+- Dengan ini kartu/bagian yang sudah berisi data asli: Streams, Pendengar, Disimpan, Saldo, TikTok (Video/Tampilan/Suka), Pendapatan, Penarikan.
+- Tersisa "menunggu sinkron": Per toko (rincian Spotify/Apple/YouTube) — perlu sinkron per toko, menyusul.
+- Tutup-buka aplikasi (pastikan 4.10.0); pastikan opsi "Riwayat Transaksi" aktif di Pengaturan sinkron agar Pendapatan/Penarikan terisi.

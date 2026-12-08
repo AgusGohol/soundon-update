@@ -52,7 +52,7 @@ import ui_theme as UI
 from date_picker import PeriodButton, MonthButton
 from ui_theme import (bg_of, BG, SIDE, PANEL, CARD, LINE, WHITE, DIM, MUTED, PURPLE, GREEN, RED, BLUE, AMBER,
                       FONT, RoundedPanel, RoundButton, icon_badge, avatar, pill, menu_button, ACCENTS)
-APP_VERSION='4.9.0'
+APP_VERSION='4.10.0'
 CATEGORY_FILE=os.path.join(BASE,'categories.json')
 INVENTORY_FILE=os.path.join(BASE,'phone_inventory.json')
 DEFAULT_CATEGORIES=['Indonesia','Negara Lain','Belum dikategorikan']
@@ -2927,10 +2927,9 @@ tile_tt_views=DC.MetricTile(_sec_tt,'Tampilan','eye')
 tile_tt_likes=DC.MetricTile(_sec_tt,'Suka','heart')
 for t in (tile_tt_video,tile_tt_views,tile_tt_likes):t.set_unavailable('menunggu sinkron')
 # Bagian: Penghasilan (royalti + pendapatan periode + saldo per akun)
-_sec_pay=_ov_section('Penghasilan','coins','Royalti, pendapatan & saldo')
-tile_royalti=DC.MetricTile(_sec_pay,'Royalti periode','coins')
-tile_income=DC.MetricTile(_sec_pay,'Pendapatan (transaksi)','wallet')
-tile_royalti.set_unavailable('menunggu sinkron')
+_sec_pay=_ov_section('Penghasilan','coins','Pendapatan, penarikan & saldo')
+tile_income=DC.MetricTile(_sec_pay,'Pendapatan','coins')
+tile_royalti=DC.MetricTile(_sec_pay,'Penarikan','export')
 balance_list=DC.BarList(_sec_pay,'Saldo tersedia',height=184)
 # Bagian: Per toko (menunggu data sinkron)
 _sec_store=_ov_section('Per toko','store','Rincian per toko (Spotify, dll.)')
@@ -2963,12 +2962,12 @@ def _reflow_overview():
     for cc in range(cols):_sec_tt.grid_columnconfigure(cc,weight=1,uniform='tt')
     # Penghasilan: dua kartu + daftar saldo
     if narrow:
-        tile_royalti.grid(row=0,column=0,sticky='nsew',pady=(0,8));tile_income.grid(row=1,column=0,sticky='nsew',pady=(0,8))
+        tile_income.grid(row=0,column=0,sticky='nsew',pady=(0,8));tile_royalti.grid(row=1,column=0,sticky='nsew',pady=(0,8))
         balance_list.grid(row=2,column=0,sticky='nsew')
         _sec_pay.grid_columnconfigure(0,weight=1,uniform='pay')
     else:
-        tile_royalti.grid(row=0,column=0,sticky='nsew',padx=(0,8),pady=(0,8))
-        tile_income.grid(row=1,column=0,sticky='nsew',padx=(0,8))
+        tile_income.grid(row=0,column=0,sticky='nsew',padx=(0,8),pady=(0,8))
+        tile_royalti.grid(row=1,column=0,sticky='nsew',padx=(0,8))
         balance_list.grid(row=0,column=1,rowspan=2,sticky='nsew')
         _sec_pay.grid_columnconfigure(0,weight=1,uniform='pay');_sec_pay.grid_columnconfigure(1,weight=2,uniform='pay')
     # Per toko
@@ -3317,7 +3316,13 @@ def update_overview(start,end,platform):
     idr_total=sum(float(a.get('balance',0)) for a in idr);usd_total=sum(float(a.get('balance',0)) for a in usd)
     synced=[a.get('balance_updated') for a in accounts if a.get('balance_updated')]
     stat_cards['Saldo'].set(money(idr_total,'IDR'),(money(usd_total,'USD')+'  ·  ' if usd else '')+('Sinkron '+short_time(max(synced)) if synced else 'Belum disinkronkan'))
-    tile_income.set_unavailable('menunggu sinkron')     # pendapatan dari transaksi (disempurnakan setelah diagnostik)
+    # Penghasilan: Pendapatan & Penarikan bulan lalu (dari riwayat transaksi)
+    if any(a.get('transactions') for a in accounts):
+        m=_last_full_month();mlabel=BULAN_PENDEK[int(m[5:])-1]+' '+m[:4]
+        tile_income.set(money_by_currency(accounts_month(accounts,m,'income')),'pendapatan '+mlabel)
+        tile_royalti.set(money_by_currency(accounts_month(accounts,m,'out')),'penarikan '+mlabel)
+    else:
+        tile_income.set_unavailable('menunggu sinkron');tile_royalti.set_unavailable('menunggu sinkron')
     update_daily_chart()
     # Ringkasan
     line_chart.set(number(series_all[-1] or 0)+' bulan ini',months,
