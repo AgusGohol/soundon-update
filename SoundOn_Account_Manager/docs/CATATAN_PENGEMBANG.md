@@ -46,6 +46,11 @@ Untuk Claude (atau pengembang lain) yang melanjutkan aplikasi ini di sesi baru.
 - Cover (4.1.0): `cover_mode` 'Otomatis' (bawaan, juga nilai lama 'AI SoundOn') = `cover_art.ensure(job)` membuat
   PNG 3000x3000 tanpa teks (Python murni, tanpa Pillow) lalu diunggah sebagai file; 'AI SoundOn (premium)' = tombol
   Generate AI cover SoundOn (khusus premium); 'File' = gambar pengguna.
+- Login (4.2.0): `app_login.gate(root)` dipanggil sebelum sidebar dibuat (root disembunyikan sampai lolos).
+  Data di `~/SoundOnAccounts/login.json`: nama samaran (PBKDF2-SHA256 200k + salt) dan Google OAuth
+  (Client ID/Secret milik pengguna, tipe Desktop app; loopback 127.0.0.1 + PKCE + state; email dicek lewat
+  tokeninfo: aud, email_verified, daftar email diizinkan). Tanpa login.json = jendela atur login (bisa Lewati).
+  Hanya mengunci tampilan; file data tidak dienkripsi. Lupa sandi: hapus login.json.
 - Hanya halaman aktif yang hidup (batas handle Windows); halaman lain dihancurkan saat pindah menu.
 
 ## Berkas utama

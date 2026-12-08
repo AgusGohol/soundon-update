@@ -48,7 +48,7 @@ import ui_theme as UI
 from date_picker import PeriodButton, MonthButton
 from ui_theme import (bg_of, BG, SIDE, PANEL, CARD, LINE, WHITE, DIM, MUTED, PURPLE, GREEN, RED, BLUE, AMBER,
                       FONT, RoundedPanel, RoundButton, icon_badge, avatar, pill, menu_button, ACCENTS)
-APP_VERSION='4.1.6'
+APP_VERSION='4.2.0'
 CATEGORY_FILE=os.path.join(BASE,'categories.json')
 INVENTORY_FILE=os.path.join(BASE,'phone_inventory.json')
 DEFAULT_CATEGORIES=['Indonesia','Negara Lain','Belum dikategorikan']
@@ -1805,6 +1805,88 @@ def backup_account_data():
         messagebox.showinfo('Backup berhasil','Data akun, kategori, dan inventaris HP berhasil dicadangkan. Profil Chrome tidak termasuk.',parent=root)
     except OSError as ex:messagebox.showerror('Backup gagal',str(ex),parent=root)
 
+def render_login_settings():
+    """Pengaturan > Login: nama samaran, Gmail (OAuth Google milik pengguna), kunci aplikasi."""
+    data=AL.load() or {'enabled':False,'users':[],'google':{'allowed':[]}}
+    g=data['google']
+    sec=page_section(page_body,'Login','Kunci aplikasi saat dibuka dengan Gmail atau nama samaran. Ini mengunci tampilan aplikasi; '
+                     'file data di folder SoundOnAccounts tidak dienkripsi.','key',PURPLE)
+    def store(new):
+        try:AL.save(new)
+        except OSError as ex:messagebox.showerror('Gagal menyimpan',str(ex),parent=root);return False
+        render_active_page();return True
+    top=tk.Frame(sec,bg=PANEL);top.pack(fill='x')
+    on_var=tk.BooleanVar(value=bool(data.get('enabled')))
+    def toggle_on():
+        if on_var.get() and not (data['users'] or AL.google_ready(data)):
+            on_var.set(False)
+            messagebox.showinfo('Belum ada cara login','Tambahkan nama samaran atau atur Gmail terlebih dahulu.',parent=root);return
+        data['enabled']=on_var.get();store(data)
+    UI.dark_checkbutton(top,'  Wajib login saat aplikasi dibuka',on_var,PANEL,command=toggle_on).pack(side='left')
+    pill(top,'Aktif' if data.get('enabled') else 'Tidak aktif',GREEN if data.get('enabled') else MUTED,PANEL,9).pack(side='left',padx=10)
+    button(top,'Kunci sekarang',lambda:AL.lock(root),icon='key',font_size=9,height=30).pack(side='right')
+    # ---- Nama samaran
+    label(sec,'NAMA SAMARAN',8,MUTED,bold=True).pack(anchor='w',pady=(14,6))
+    users=tk.Frame(sec,bg=PANEL);users.pack(fill='x')
+    def can_remove():
+        return len(data['users'])>1 or AL.google_ready(data) or not data.get('enabled')
+    for u in data['users']:
+        row=UI.RoundedPanel(users,outer=PANEL,color=CARD,radius=10);row.pack(fill='x',pady=2)
+        r=tk.Frame(row,bg=CARD);r.pack(fill='x',padx=12,pady=8)
+        label(r,u['name'],10,bold=True).pack(side='left')
+        label(r,'dibuat '+u.get('created',''),8,MUTED).pack(side='left',padx=10)
+        def remove(name=u['name']):
+            if not can_remove():
+                messagebox.showwarning('Tidak bisa dihapus','Ini satu-satunya cara login. Atur Gmail atau tambah nama lain dulu, atau matikan login.',parent=root);return
+            if messagebox.askyesno('Hapus nama samaran','Hapus '+name+'?',parent=root):
+                data['users']=[x for x in data['users'] if x['name']!=name];store(data)
+        RoundButton(r,'Hapus',remove,variant='danger',height=26,font_size=8,padx=8,bg_color=CARD).pack(side='right')
+        RoundButton(r,'Ganti sandi',lambda name=u['name']:edit_alias(name),height=26,font_size=8,padx=8,bg_color=CARD).pack(side='right',padx=6)
+    if not data['users']:label(users,'Belum ada nama samaran.',9,DIM).pack(anchor='w')
+    def edit_alias(name=None):
+        new=name or simpledialog.askstring('Nama samaran','Nama samaran (min. 3 huruf):',parent=root)
+        if not new:return
+        pw=simpledialog.askstring('Kata sandi','Kata sandi untuk '+new+' (min. 6 karakter):',show='•',parent=root)
+        if pw is None:return
+        if simpledialog.askstring('Ulangi','Ulangi kata sandi:',show='•',parent=root)!=pw:
+            messagebox.showerror('Tidak sama','Kata sandi tidak sama.',parent=root);return
+        try:AL.set_user(data,new,pw)
+        except ValueError as ex:messagebox.showerror('Tidak valid',str(ex),parent=root);return
+        if store(data):messagebox.showinfo('Tersimpan','Nama samaran '+new+' disimpan.',parent=root)
+    button(sec,'＋  Tambah nama samaran',lambda:edit_alias(),font_size=9,height=30).pack(anchor='w',pady=(6,0))
+    # ---- Gmail
+    label(sec,'GMAIL (LOGIN GOOGLE)',8,MUTED,bold=True).pack(anchor='w',pady=(16,6))
+    label(sec,'Perlu OAuth Client ID milik Anda (gratis): Google Cloud Console > APIs & Services > OAuth consent screen (External, '
+          'tambahkan email Anda sebagai Test user) > Credentials > Create credentials > OAuth client ID > Desktop app. '
+          'Salin Client ID & Client Secret ke sini.',9,DIM,wraplength=900,justify='left').pack(anchor='w',pady=(0,8))
+    form=tk.Frame(sec,bg=PANEL);form.pack(fill='x')
+    gv={}
+    for i,(key,cap,show) in enumerate([('client_id','Client ID',None),('client_secret','Client Secret','•'),('allowed','Email yang diizinkan (pisahkan koma)',None)]):
+        label(form,cap,9,DIM).grid(row=i,column=0,sticky='w',pady=3,padx=(0,10))
+        val=', '.join(g.get('allowed',[])) if key=='allowed' else g.get(key,'')
+        gv[key]=tk.StringVar(value=val)
+        tk.Entry(form,textvariable=gv[key],show=show or '',bg=CARD,fg=WHITE,insertbackground=WHITE,relief='flat',font=(FONT,10)).grid(row=i,column=1,sticky='ew',ipady=5,pady=3)
+    form.grid_columnconfigure(1,weight=1)
+    def save_google():
+        new=dict(data);new['google']={'client_id':gv['client_id'].get().strip(),'client_secret':gv['client_secret'].get().strip(),
+                                      'allowed':AL.normalize_emails(gv['allowed'].get())}
+        if new['google']['client_id'] and not new['google']['client_id'].endswith('.apps.googleusercontent.com'):
+            messagebox.showerror('Client ID tidak valid','Client ID Google berakhiran .apps.googleusercontent.com.',parent=root);return
+        if store(new):messagebox.showinfo('Tersimpan','Pengaturan Gmail disimpan. Klik "Coba login Google" untuk memastikan.',parent=root)
+    def test_google():
+        cur=AL.load() or data
+        if not AL.google_ready(cur):
+            messagebox.showinfo('Belum lengkap','Isi Client ID, Client Secret, dan email yang diizinkan, lalu Simpan.',parent=root);return
+        status_var.set('Login Google: browser dibuka, pilih akun Google…')
+        def run():
+            try:email=AL.google_login(cur);ui_call(lambda:messagebox.showinfo('Berhasil','Login Google berhasil: '+email,parent=root))
+            except ValueError as ex:ui_call(lambda m=str(ex):messagebox.showerror('Login Google gagal',m,parent=root))
+        threading.Thread(target=run,daemon=True).start()
+    acts=tk.Frame(sec,bg=PANEL);acts.pack(fill='x',pady=(8,0))
+    button(acts,'Simpan Gmail',save_google,True,font_size=9,height=30).pack(side='left')
+    button(acts,'Coba login Google',test_google,icon='globe',font_size=9,height=30).pack(side='left',padx=6)
+    label(acts,'Siap' if AL.google_ready(data) else 'Belum diatur',9,GREEN if AL.google_ready(data) else MUTED).pack(side='left',padx=8)
+
 def page_section(parent,title,description='',icon_name=None,accent=PURPLE):
     box=panel(parent);box.pack(fill='x',padx=8,pady=(10,4))
     inner=tk.Frame(box,bg=PANEL);inner.pack(fill='x',padx=18,pady=14)
@@ -2431,6 +2513,8 @@ def render_active_page():
     elif active_page=='Pengaturan':
         import updater as _upd
         _cfg=_upd.load_config(_APP_DIR)
+        # Login
+        render_login_settings()
         # Distributor
         dsec=page_section(page_body,'Distributor','Alamat situs tiap distributor dipakai tombol Buka akun. SoundOn tersinkron otomatis; '
                           'distributor lain diisi lewat Data. Belum ada distributor yang menyediakan API publik untuk artis.','music',PURPLE)
@@ -2646,6 +2730,11 @@ def switch_page(name):
 root=tk.Tk();root.title('Dashboard Distributor');root.geometry('1600x910');root.minsize(1280,690);root.configure(bg=BG)
 style=UI.setup_styles(root)
 root.option_add('*TCombobox.font',(FONT,10))
+# Login (Gmail / nama samaran) sebelum data apa pun ditampilkan.
+import app_login as AL
+root.withdraw()
+if not AL.gate(root):
+    root.destroy();raise SystemExit(0)
 sidebar=tk.Frame(root,bg=SIDE,width=232,highlightthickness=0)
 sidebar.pack(side='left',fill='y');sidebar.pack_propagate(False)
 tk.Frame(root,bg=LINE,width=1).pack(side='left',fill='y')
@@ -2692,6 +2781,7 @@ def launch_upload_manager():
     upload_manager_window=show_upload_manager(root,soundon_list,BASE,open_account,port_for,debugger_ready)
 _foot=tk.Frame(sidebar,bg=SIDE);_foot.pack(side='bottom',fill='x',padx=16,pady=(0,14))
 label(_foot,'Versi '+APP_VERSION,8,MUTED).pack(side='left',padx=(8,0))
+RoundButton(_foot,'Kunci',lambda:AL.lock(root),icon='key',height=26,padx=8,font_size=8).pack(side='right')
 button(sidebar,'＋  Tambah Akun',add_account,True,height=38).pack(side='bottom',fill='x',padx=16,pady=(10,10))
 sidebar_info=UI.RoundedPanel(sidebar,outer=SIDE,color=PANEL,radius=12);sidebar_info.pack(side='bottom',fill='x',padx=16,pady=(0,4))
 sidebar_total=tk.StringVar(value='0');sidebar_connected=tk.StringVar(value='0')
@@ -3054,6 +3144,7 @@ root.after(1500,_chrome_status_loop)
 root.after(180000,_sync_scheduler)   # cek jadwal sinkron 3 menit setelah aplikasi dibuka, lalu tiap menit
 root.after(60000,_update_watcher)    # cek pembaruan GitHub tiap 20 menit selama aplikasi terbuka
 root.after(15000,_upload_watch_tick)  # folder pantau Studio unggah
+root.deiconify()
 root.mainloop()
 if _restart_for_update:
     # 75 = keluar untuk pembaruan; run_app.bat menutup konsol lama tanpa pause.

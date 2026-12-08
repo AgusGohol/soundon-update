@@ -381,3 +381,10 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
 - Bila opsi monetisasi (Commercial Music Licensing / CapCut) berlabel Upgrade, bot melewatinya (tetap Off) dan melanjutkan unggah.
 - Bila menyalakan opsi membuka jendela Upgrade/Premium, jendela ditutup (Not now/Cancel/Close), opsi dibiarkan Off, unggah lanjut. Dialog lain tetap menghentikan bot dengan pesan.
 - CML hanya untuk pemakaian lagu oleh akun bisnis/brand di TikTok; royalti streaming (Spotify, YouTube, TikTok biasa, dll.) tidak bergantung pada opsi ini.
+
+4.2.0: Login aplikasi dengan Gmail atau nama samaran.
+- Saat dibuka, Dashboard Distributor meminta login sebelum data tampil. Pertama kali dibuka muncul jendela untuk membuat nama samaran + kata sandi (bisa Lewati).
+- Masuk dengan Google (Gmail): hanya email yang diizinkan di Pengaturan > Login. Perlu OAuth Client ID (Desktop app) dari Google Cloud Console milik Anda.
+- Pengaturan > Login: nyalakan/matikan login, tambah/ganti sandi/hapus nama samaran, atur Gmail, Coba login Google.
+- Tombol Kunci di bawah sidebar mengunci aplikasi; menutup jendela login saat terkunci menutup aplikasi.
+- Salah sandi 5 kali = tunggu 30 detik. Lupa sandi: hapus file login.json di folder SoundOnAccounts.
