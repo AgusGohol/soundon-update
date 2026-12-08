@@ -875,8 +875,14 @@ class StackedBar(_Surface):
 
 # ---------------------------------------------------------------- Stream harian per akun
 DAILY_COLORS = ['#f2672a', '#12a889', '#d99a0b', '#1faa45', '#e2508b', '#9f8cf2', '#3b82f6', '#e5484d',
-                '#14b8c4', '#c084fc']
+                '#14b8c4', '#c084fc', '#f59e0b', '#06b6d4', '#8b5cf6', '#ec4899', '#22c55e', '#ef4444',
+                '#0ea5e9', '#a3e635', '#fb7185', '#2dd4bf', '#eab308', '#6366f1', '#f97316', '#10b981',
+                '#d946ef', '#64748b', '#84cc16', '#e11d48', '#0891b2', '#7c3aed']
 OTHER_COLOR = '#71717a'
+
+
+def daily_color(i):
+    return DAILY_COLORS[i % len(DAILY_COLORS)]
 
 
 def short_num(v):

@@ -360,13 +360,13 @@ def _daily_candidates(data, start, end, streams):
                     if 2 <= len(agg) <= 70:
                         mapping = {d.isoformat(): int(round(v)) for d, v in sorted(agg.items())}
                         break
-                if mapping is None and not date_keys:  # tak ada kolom tanggal: berurutan berakhir di tanggal akhir
+                if mapping is None and not date_keys and n == days_n:  # tak ada kolom tanggal & panjang pas: urut dari tanggal mulai
                     vals = [_to_num(x[nk]) for x in lst]
-                    mapping = {(end - timedelta(days=len(vals) - 1 - i)).isoformat(): int(round(v)) for i, v in enumerate(vals)}
+                    mapping = {(start + timedelta(days=i)).isoformat(): int(round(v)) for i, v in enumerate(vals)}
                 if mapping:
                     score = abs(tot - streams) - (1 if _STREAM_HINT.search(str(nk)) else 0) * tol * 0.5
                     out.append((score, mapping))
-        # Bentuk B: deret angka murni; pasangkan dengan deret tanggal sepanjang sama, atau urut dari tanggal mulai.
+        # Bentuk B: deret angka murni; pasangkan dengan deret tanggal sepanjang sama (tanpa batas rentang).
         elif all(_to_num(x) is not None for x in lst):
             vals = [_to_num(x) for x in lst]
             tot = sum(vals)
@@ -376,11 +376,11 @@ def _daily_candidates(data, start, end, streams):
             for other in _iter_lists(data):
                 if len(other) != n or other is lst:
                     continue
-                days = [_as_day(x, start, end) for x in other]
+                days = [_any_day(x) for x in other]
                 if all(days) and len(set(days)) == n:
                     mapping = {d.isoformat(): int(round(v)) for d, v in zip(days, vals)}
                     break
-            if mapping is None and n == days_n:
+            if mapping is None and n == days_n:  # tak ada deret tanggal: urut dari tanggal mulai (panjang pas)
                 mapping = {(start + timedelta(days=i)).isoformat(): int(round(v)) for i, v in enumerate(vals)}
             if mapping:
                 out.append((abs(tot - streams), mapping))

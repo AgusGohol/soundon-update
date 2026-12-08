@@ -52,7 +52,7 @@ import ui_theme as UI
 from date_picker import PeriodButton, MonthButton
 from ui_theme import (bg_of, BG, SIDE, PANEL, CARD, LINE, WHITE, DIM, MUTED, PURPLE, GREEN, RED, BLUE, AMBER,
                       FONT, RoundedPanel, RoundButton, icon_badge, avatar, pill, menu_button, ACCENTS)
-APP_VERSION='4.4.6'
+APP_VERSION='4.4.7'
 CATEGORY_FILE=os.path.join(BASE,'categories.json')
 INVENTORY_FILE=os.path.join(BASE,'phone_inventory.json')
 DEFAULT_CATEGORIES=['Indonesia','Negara Lain','Belum dikategorikan']
@@ -311,8 +311,15 @@ def upsert_record(a,record):
     key=(record['start'],record['end'],record.get('platform','Semua Platform'))
     daily=record.pop('daily',None)
     if daily and record.get('platform','Semua Platform')=='Semua Platform':
-        # Streams per hari (grafik Stream harian): digabung per akun, simpan 180 hari terakhir.
-        store=a.setdefault('daily_streams',{});store.update({k:int(v) for k,v in daily.items()})
+        # Streams per hari (grafik Stream harian): ganti seluruh rentang yang disinkron (buang data basi/tergeser),
+        # lalu simpan 180 hari terakhir.
+        store=a.setdefault('daily_streams',{})
+        lo,hi=min(daily),max(daily)
+        rng=str(record.get('soundon_range','')).split('~')
+        if len(rng)==2 and rng[1].strip()>hi:hi=rng[1].strip()   # sampai akhir rentang SoundOn (string ISO = urut tanggal)
+        for k in list(store):
+            if lo<=k<=hi:store.pop(k,None)
+        store.update({k:int(v) for k,v in daily.items()})
         for k in sorted(store)[:-180]:store.pop(k,None)
     records=a.setdefault('records',[])
     records[:]=[r for r in records if (r.get('start'),r.get('end'),r.get('platform','Semua Platform'))!=key]
@@ -2983,14 +2990,7 @@ def update_daily_chart():
         vals=[store.get(d.isoformat()) for d in dates]
         if any(v is not None for v in vals):per.append((sum(v or 0 for v in vals),a,vals))
     per.sort(key=lambda x:x[0],reverse=True)
-    top,rest=per[:len(DC.DAILY_COLORS)],per[len(DC.DAILY_COLORS):]
-    series=[(a['name'],DC.DAILY_COLORS[i],vals) for i,(_,a,vals) in enumerate(top)]
-    if rest:
-        other=[None]*days
-        for _,_,vals in rest:
-            for i,v in enumerate(vals):
-                if v is not None:other[i]=(other[i] or 0)+v
-        series.append((f'Lainnya ({len(rest)} akun)',DC.OTHER_COLOR,other))
+    series=[(a['name'],DC.daily_color(i),vals) for i,(_,a,vals) in enumerate(per)]  # semua akun ditampilkan
     total=sum(x[0] for x in per)
     note=(f'Total {number(total)} streams · {days} hari terakhir · {len(per)} akun · Semua Platform' if per else '')
     daily_chart.set(labels,full,series,note=note,

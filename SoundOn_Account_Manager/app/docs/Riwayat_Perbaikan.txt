@@ -435,3 +435,9 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
 - Untuk akun yang berisi beberapa artis, data SoundOn berupa baris per-artis-per-hari (tanggal berulang). Kini nilainya dijumlahkan per tanggal menjadi total akun per hari (sesuai angka dashboard SoundOn), bukan ditampilkan per artis.
 - Memperbaiki kolom tanggal berformat angka (mis. 20261201) yang sempat dianggap kolom nilai.
 - Tutup-buka aplikasi (pastikan 4.4.6), lalu Sinkron sekali lagi.
+
+4.4.7: Stream harian — tanggal tidak lagi bergeser + semua akun ditampilkan.
+- Tanggal dari data SoundOn kini dibaca apa adanya pada semua bentuk data (termasuk deret paralel sumbu+nilai), jadi stream tanggal 5 tidak lagi muncul di tanggal 8.
+- Saat sinkron ulang, data harian pada rentang itu diganti seluruhnya sehingga data lama yang sempat tergeser ikut terhapus.
+- Grafik Stream Harian kini menampilkan SEMUA akun (tidak lagi diringkas menjadi "Lainnya").
+- Tutup-buka aplikasi (pastikan 4.4.7), lalu Sinkron sekali lagi untuk memperbaiki data yang sudah terlanjur tergeser.
