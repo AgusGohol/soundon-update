@@ -228,6 +228,41 @@ def _ymd8(t, start, end):
     return d if start <= d <= end else None
 
 
+def _any_day(v):
+    """Nilai -> date TANPA batas rentang (dipakai saat deret angka sudah cocok dgn Streams). None bila bukan tanggal."""
+    if v is None or isinstance(v, bool):
+        return None
+    if isinstance(v, (int, float)) and float(v).is_integer():
+        iv = int(v)
+        t = str(abs(iv))
+        if len(t) == 8:
+            try:
+                return date(int(t[:4]), int(t[4:6]), int(t[6:]))
+            except ValueError:
+                return None
+        for scale in (1000.0, 1.0):
+            try:
+                d = datetime.utcfromtimestamp(iv / scale).date()
+            except (ValueError, OSError, OverflowError):
+                continue
+            if 2000 <= d.year <= 2100:
+                return d
+        return None
+    if isinstance(v, str):
+        t = v.strip().replace('T', ' ').split(' ')[0]
+        if re.fullmatch(r'\d{8}', t):
+            try:
+                return date(int(t[:4]), int(t[4:6]), int(t[6:]))
+            except ValueError:
+                return None
+        for fmt in ('%Y-%m-%d', '%Y/%m/%d', '%Y.%m.%d'):
+            try:
+                return datetime.strptime(t, fmt).date()
+            except ValueError:
+                pass
+    return None
+
+
 def _as_day(v, start, end):
     """Nilai apa pun -> date dalam start..end, atau None. Menerima ISO, 'YYYY-MM-DD HH:MM', epoch ms/dtk, '8', '1 Des'."""
     if v is None or isinstance(v, bool):
@@ -307,29 +342,27 @@ def _daily_candidates(data, start, end, streams):
         n = len(lst)
         if n < 2 or n > 70:
             continue
-        # Bentuk A: daftar objek {tanggal, nilai}.
+        # Bentuk A: daftar objek {tanggal, nilai}. Cocokkan deret angka ke Streams, lalu baca tanggalnya.
         if all(isinstance(x, dict) for x in lst):
             keys = set().union(*[set(x.keys()) for x in lst])
-            date_keys = [k for k in keys if all(_as_day(x.get(k), start, end) for x in lst)]
             num_keys = [k for k in keys if all(_to_num(x.get(k)) is not None for x in lst)]
             for nk in num_keys:
-                if nk in date_keys:
-                    continue
                 vals = [_to_num(x[nk]) for x in lst]
                 tot = sum(vals)
                 if abs(tot - streams) > tol:
                     continue
                 mapping = None
-                for dk in date_keys:                # utamakan tanggal yang benar-benar terbaca
-                    days = [_as_day(x[dk], start, end) for x in lst]
-                    if len(set(days)) == n:
+                for dk in keys:                     # tanggal apa adanya (tanpa batas rentang)
+                    if dk == nk:
+                        continue
+                    days = [_any_day(x.get(dk)) for x in lst]
+                    if all(days) and len(set(days)) == n:
                         mapping = {d.isoformat(): int(round(v)) for d, v in zip(days, vals)}
                         break
-                if mapping is None and n == days_n:  # tanggal tak terbaca: petakan berurutan dari tanggal mulai
-                    mapping = {(start + timedelta(days=i)).isoformat(): int(round(v)) for i, v in enumerate(vals)}
-                if mapping:
-                    score = abs(tot - streams) - (1 if _STREAM_HINT.search(nk) else 0) * tol * 0.5
-                    out.append((score, mapping))
+                if mapping is None:                 # tak ada kolom tanggal: anggap berurutan berakhir di tanggal akhir
+                    mapping = {(end - timedelta(days=n - 1 - i)).isoformat(): int(round(v)) for i, v in enumerate(vals)}
+                score = abs(tot - streams) - (1 if _STREAM_HINT.search(str(nk)) else 0) * tol * 0.5
+                out.append((score, mapping))
         # Bentuk B: deret angka murni; pasangkan dengan deret tanggal sepanjang sama, atau urut dari tanggal mulai.
         elif all(_to_num(x) is not None for x in lst):
             vals = [_to_num(x) for x in lst]

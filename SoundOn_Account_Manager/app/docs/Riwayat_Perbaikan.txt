@@ -425,3 +425,8 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
 - Data harian SoundOn memakai tanggal seperti 20251201; format ini kini dikenali (teks maupun angka).
 - Bila kolom tanggal tetap tak terbaca sementara jumlah barisnya sama dengan jumlah hari, data dipetakan berurutan dari tanggal mulai.
 - Tutup-buka aplikasi (pastikan 4.4.4), lalu Sinkron sekali lagi; grafik Stream Harian akan terisi.
+
+4.4.5: Stream harian — tanggal dibaca apa adanya dari data.
+- Penyebab grafik masih kosong: deret harian yang cocok tetap ditolak karena sebagian tanggalnya di luar rentang yang dihitung aplikasi (grafik SoundOn kadang menampilkan lebih banyak hari daripada rentang kartu).
+- Kini begitu sebuah deret angka jumlahnya cocok dengan Streams, tanggalnya dibaca langsung dari data itu tanpa batasan rentang; bila tak ada kolom tanggal, dipetakan berurutan berakhir di tanggal terakhir.
+- Tutup-buka aplikasi (pastikan 4.4.5), lalu Sinkron sekali lagi.
