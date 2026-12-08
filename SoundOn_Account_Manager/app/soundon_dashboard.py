@@ -52,7 +52,7 @@ import ui_theme as UI
 from date_picker import PeriodButton, MonthButton
 from ui_theme import (bg_of, BG, SIDE, PANEL, CARD, LINE, WHITE, DIM, MUTED, PURPLE, GREEN, RED, BLUE, AMBER,
                       FONT, RoundedPanel, RoundButton, icon_badge, avatar, pill, menu_button, ACCENTS)
-APP_VERSION='4.3.0'
+APP_VERSION='4.4.0'
 CATEGORY_FILE=os.path.join(BASE,'categories.json')
 INVENTORY_FILE=os.path.join(BASE,'phone_inventory.json')
 DEFAULT_CATEGORIES=['Indonesia','Negara Lain','Belum dikategorikan']
@@ -309,6 +309,11 @@ def format_amount(value,currency='IDR'):
 def upsert_record(a,record):
     """Satu catatan per periode+platform (yang terbaru); file data tidak terus membesar."""
     key=(record['start'],record['end'],record.get('platform','Semua Platform'))
+    daily=record.pop('daily',None)
+    if daily and record.get('platform','Semua Platform')=='Semua Platform':
+        # Streams per hari (grafik Stream harian): digabung per akun, simpan 180 hari terakhir.
+        store=a.setdefault('daily_streams',{});store.update({k:int(v) for k,v in daily.items()})
+        for k in sorted(store)[:-180]:store.pop(k,None)
     records=a.setdefault('records',[])
     records[:]=[r for r in records if (r.get('start'),r.get('end'),r.get('platform','Semua Platform'))!=key]
     records.append(record)
@@ -2814,17 +2819,25 @@ tk.Label(tabs_row,textvariable=last_update,font=(FONT,9),fg=MUTED,bg=BG).pack(si
 views=tk.Frame(dash,bg=BG);views.pack(fill='both',expand=True)
 overview_view=tk.Frame(views,bg=BG)
 table_view=tk.Frame(views,bg=BG)
+daily_view=tk.Frame(views,bg=BG)
 def show_dashboard_tab(name):
-    for v in (overview_view,table_view):v.pack_forget()
+    for v in (overview_view,table_view,daily_view):v.pack_forget()
     # Tab Daftar Akun: kartu disembunyikan agar tabel lega (total tetap terlihat di atas).
     if name=='Daftar Akun':cards.pack_forget()
     elif not cards.winfo_manager():cards.pack(fill='x',pady=(0,14),before=tabs_row)
-    (overview_view if name=='Ringkasan' else table_view).pack(fill='both',expand=True)
+    {'Ringkasan':overview_view,'Stream Harian':daily_view}.get(name,table_view).pack(fill='both',expand=True)
     try:UI.save_settings(dashboard_tab=name)
     except OSError:pass
 _tab=UI.load_settings().get('dashboard_tab','Ringkasan')
-_tab=_tab if _tab in ('Ringkasan','Daftar Akun') else 'Ringkasan'
-dashboard_tabs=DC.Segmented(tabs_row,['Ringkasan','Daftar Akun'],_tab,show_dashboard_tab);dashboard_tabs.pack(side='left')
+_tab=_tab if _tab in ('Ringkasan','Stream Harian','Daftar Akun') else 'Ringkasan'
+dashboard_tabs=DC.Segmented(tabs_row,['Ringkasan','Stream Harian','Daftar Akun'],_tab,show_dashboard_tab);dashboard_tabs.pack(side='left')
+def _daily_range(n):
+    try:UI.save_settings(daily_days=n)
+    except OSError:pass
+    update_daily_chart()
+_daily_days=UI.load_settings().get('daily_days',7)
+daily_chart=DC.DailyChart(daily_view,'Stream harian per akun',height=430,days=_daily_days if _daily_days in DC.DailyChart.RANGES else 7,on_range=_daily_range)
+daily_chart.pack(fill='both',expand=True)
 for c in range(3):overview_view.grid_columnconfigure(c,weight=1,uniform='ov')
 overview_view.grid_rowconfigure(0,weight=3);overview_view.grid_rowconfigure(1,weight=2)
 line_chart=DC.LineChart(overview_view,'Streams per bulan',height=200)
@@ -2954,6 +2967,35 @@ def _change(series):
         return ('%+.0f%%'%pct,GREEN if pct>=0 else RED)
     return ('',None)
 
+_MONTHS_ID=['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des']
+def update_daily_chart():
+    """Tab Stream Harian: streams per hari per akun (Semua Platform), dari grafik Analytics saat sinkron."""
+    days=daily_chart.days;today=date.today()
+    dates=[today-timedelta(days=days-1-i) for i in range(days)]
+    labels=[f'{d.day} {_MONTHS_ID[d.month-1]}' for d in dates]
+    full=[f'{d.day} {_MONTHS_ID[d.month-1]} {d.year}' for d in dates]
+    if not is_soundon():
+        daily_chart.set(labels,full,[],empty=f'Stream harian hanya untuk akun SoundOn (dibaca otomatis saat sinkron).\n{ACTIVE_DIST[0]} diisi manual per periode.')
+        return
+    per=[]
+    for a in accounts:
+        store=a.get('daily_streams') or {}
+        vals=[store.get(d.isoformat()) for d in dates]
+        if any(v is not None for v in vals):per.append((sum(v or 0 for v in vals),a,vals))
+    per.sort(key=lambda x:x[0],reverse=True)
+    top,rest=per[:len(DC.DAILY_COLORS)],per[len(DC.DAILY_COLORS):]
+    series=[(a['name'],DC.DAILY_COLORS[i],vals) for i,(_,a,vals) in enumerate(top)]
+    if rest:
+        other=[None]*days
+        for _,_,vals in rest:
+            for i,v in enumerate(vals):
+                if v is not None:other[i]=(other[i] or 0)+v
+        series.append((f'Lainnya ({len(rest)} akun)',DC.OTHER_COLOR,other))
+    total=sum(x[0] for x in per)
+    note=(f'Total {number(total)} streams · {days} hari terakhir · {len(per)} akun · Semua Platform' if per else '')
+    daily_chart.set(labels,full,series,note=note,
+                    empty='Belum ada data harian.\nData per hari dibaca dari grafik Analytics SoundOn saat Sinkron berikutnya.')
+
 def update_overview(start,end,platform):
     """Kepala, kartu, dan tab Ringkasan. Semua akun dihitung (tidak terpengaruh filter tabel)."""
     recs={str(a['id']):latest(a,start,end,platform) for a in accounts}
@@ -2985,6 +3027,7 @@ def update_overview(start,end,platform):
     idr_total=sum(float(a.get('balance',0)) for a in idr);usd_total=sum(float(a.get('balance',0)) for a in usd)
     synced=[a.get('balance_updated') for a in accounts if a.get('balance_updated')]
     stat_cards['Saldo'].set(money(idr_total,'IDR'),(money(usd_total,'USD')+'  ·  ' if usd else '')+('Sinkron '+short_time(max(synced)) if synced else 'Belum disinkronkan'))
+    update_daily_chart()
     # Ringkasan
     line_chart.set(number(series_all[-1] or 0)+' bulan ini',months,
                    [('Indonesia',DC.ACCENT,monthly_series(ind,'streams',platform)),('Amerika Serikat',DC.SECOND,monthly_series(usa,'streams',platform))])

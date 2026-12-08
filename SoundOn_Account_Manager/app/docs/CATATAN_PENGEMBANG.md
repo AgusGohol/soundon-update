@@ -46,6 +46,11 @@ Untuk Claude (atau pengembang lain) yang melanjutkan aplikasi ini di sesi baru.
 - Cover (4.1.0): `cover_mode` 'Otomatis' (bawaan, juga nilai lama 'AI SoundOn') = `cover_art.ensure(job)` membuat
   PNG 3000x3000 tanpa teks (Python murni, tanpa Pillow) lalu diunggah sebagai file; 'AI SoundOn (premium)' = tombol
   Generate AI cover SoundOn (khusus premium); 'File' = gambar pengguna.
+- Stream harian (4.4.0): tab Dashboard "Stream Harian" (DC.DailyChart) = batang bertumpuk streams per hari per akun
+  + garis total, pilihan 7/14/30 hari. Data per akun di `a['daily_streams']` = {'YYYY-MM-DD': streams} (180 hari
+  terakhir, hanya platform 'Semua Platform'). Diisi saat sinkron dari grafik ECharts Analytics (auto_sync
+  CHART_DAILY_JS + daily_from_chart), disimpan hanya bila jumlah harian ≈ angka kartu Streams (toleransi 6%).
+  `update_daily_chart()` dipanggil dari `update_overview()` dan saat rentang diubah.
 - Susunan folder (4.3.0): di komputer pengguna hanya `run_app.bat` + folder `app/` (semua program, docs, tools,
   soundon.license, update_config.json). ZIP rilis tetap DATAR (tanpa run_app.bat) agar updater lama bisa memasang;
   `layout.ensure()` di awal `soundon_dashboard.py` memindah susunan lama ke `app/` lalu membuka ulang, dan dari `app/`

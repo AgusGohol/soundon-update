@@ -21,7 +21,7 @@ import time
 import urllib.parse
 
 import transactions as TX
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 
 ANALYTICS_URL = 'https://www.soundon.global/library/analytics'
 ROYALTY_URL = 'https://www.soundon.global/library/royalty'
@@ -108,6 +108,104 @@ CHART_SUM_JS = r"""() => {
   } catch (e) {}
   return null;
 }"""
+
+
+# Streams per hari dari grafik Analytics (ECharts): label sumbu X + jumlah semua seri per hari.
+CHART_DAILY_JS = r"""() => {
+  try {
+    const ec = window.echarts;
+    if (!ec || !ec.getInstanceByDom) return null;
+    const num = d => {
+      let v = (d !== null && typeof d === 'object') ? (Array.isArray(d) ? d[d.length - 1] : d.value) : d;
+      if (Array.isArray(v)) v = v[v.length - 1];
+      const n = Number(v);
+      return isFinite(n) ? n : 0;
+    };
+    const key = d => (d !== null && typeof d === 'object') ? (Array.isArray(d) ? d[0] : (Array.isArray(d.value) ? d.value[0] : null)) : null;
+    for (const kind of ['bar', 'line']) {
+      for (const el of document.querySelectorAll('[_echarts_instance_]')) {
+        const inst = ec.getInstanceByDom(el);
+        if (!inst) continue;
+        const opt = inst.getOption();
+        const series = (opt.series || []).filter(s => s.type === kind);
+        if (!series.length) continue;
+        const ax = [].concat(opt.xAxis || [])[0] || {};
+        let labels = (ax.data || []).map(x => (x !== null && typeof x === 'object') ? x.value : x);
+        const values = [];
+        series.forEach(s => (s.data || []).forEach((d, i) => {
+          values[i] = (values[i] || 0) + num(d);
+          if (!labels.length || labels.length <= i) { const k = key(d); if (k !== null) labels[i] = k; }
+        }));
+        if (values.length) return {labels: labels.map(x => x === undefined || x === null ? '' : String(x)), values};
+      }
+    }
+  } catch (e) {}
+  return null;
+}"""
+
+_MONTHS = {m: i + 1 for i, ms in enumerate(
+    [('jan',), ('feb',), ('mar',), ('apr',), ('may', 'mei'), ('jun',), ('jul',), ('aug', 'agu', 'agt'), ('sep',),
+     ('oct', 'okt'), ('nov',), ('dec', 'des')]) for m in ms}
+
+
+def _label_date(text, start, end):
+    """Tanggal dari label sumbu grafik (ISO, 12-01, 12/01, 1 Dec, Dec 1, timestamp ms) di dalam start..end."""
+    t = str(text).strip()
+    if re.fullmatch(r'\d{12,13}', t):
+        try:
+            d = datetime.fromtimestamp(int(t) / 1000).date()
+            return d if start <= d <= end else None
+        except (ValueError, OSError):
+            return None
+    cands = []
+    m = re.search(r'(\d{4})[-/.](\d{1,2})[-/.](\d{1,2})', t)
+    if m:
+        cands.append((int(m.group(1)), int(m.group(2)), int(m.group(3))))
+    else:
+        m = re.fullmatch(r'(\d{1,2})[-/.](\d{1,2})', t)
+        if m:
+            a, b = int(m.group(1)), int(m.group(2))
+            for y in {start.year, end.year}:
+                cands += [(y, a, b), (y, b, a)]
+        else:
+            m = re.fullmatch(r'(\d{1,2})\s*([A-Za-z]{3})[a-z]*\.?', t) or re.fullmatch(r'([A-Za-z]{3})[a-z]*\.?\s*(\d{1,2})', t)
+            if m:
+                day, mon = (m.group(1), m.group(2)) if m.group(1).isdigit() else (m.group(2), m.group(1))
+                mo = _MONTHS.get(mon.lower())
+                if mo:
+                    for y in {start.year, end.year}:
+                        cands.append((y, mo, int(day)))
+    hits = set()
+    for y, mo, d in cands:
+        try:
+            x = date(y, mo, d)
+        except ValueError:
+            continue
+        if start <= x <= end:
+            hits.add(x)
+    return hits.pop() if len(hits) == 1 else None
+
+
+def daily_from_chart(chart, start, end):
+    """{'YYYY-MM-DD': streams} dari hasil CHART_DAILY_JS; None bila tanggal tidak bisa dipastikan."""
+    if not chart or not isinstance(chart.get('values'), list):
+        return None
+    values = [int(round(v or 0)) for v in chart['values']]
+    labels = list(chart.get('labels') or [])
+    days = (end - start).days + 1
+    if not values or days <= 0:
+        return None
+    out = {}
+    parsed = [_label_date(x, start, end) for x in labels[:len(values)]] if len(labels) >= len(values) else []
+    if parsed and all(parsed) and len(set(parsed)) == len(parsed):
+        for d, v in zip(parsed, values):
+            out[d.isoformat()] = v
+    elif len(values) == days:              # satu batang per hari, berurutan dari tanggal mulai
+        for i, v in enumerate(values):
+            out[(start + timedelta(days=i)).isoformat()] = v
+    else:
+        return None
+    return out
 
 
 CARD_JS = r"""(labels) => {
@@ -634,12 +732,22 @@ class Syncer:
                 exact = None
             if exact is not None and streams and abs(exact - streams) <= max(1, streams * 0.06):
                 streams, s_approx = int(round(exact)), False
+        # Streams per hari (untuk grafik Stream harian); dipakai hanya bila jumlahnya cocok dengan kartu Streams.
+        daily = None
+        try:
+            daily = daily_from_chart(page.evaluate(CHART_DAILY_JS), s_shown, e_shown)
+        except Exception:
+            daily = None
+        if daily and streams and abs(sum(daily.values()) - streams) > max(1, streams * 0.06):
+            daily = None
         record = {'start': self.start.isoformat(), 'end': self.end.isoformat(), 'platform': self.platform,
                   'streams': int(streams), 'listeners': int(listeners),
                   'updated': datetime.now().strftime('%Y-%m-%d %H:%M:%S'), 'source': 'sinkron otomatis',
                   'streams_display': values[0], 'streams_approx': bool(s_approx),
                   'listeners_display': values[1] or '', 'listeners_approx': bool(l_approx),
                   'soundon_range': '%s ~ %s' % (shown[0], shown[1])}
+        if daily:
+            record['daily'] = daily
         self.on_result(a, record)
         self._last_streams = int(streams)
         note = values[0] + ' streams'

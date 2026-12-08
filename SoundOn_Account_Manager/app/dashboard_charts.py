@@ -7,6 +7,7 @@ BarChart   grafik batang (akun teratas), batang tertinggi disorot warna aksen
 BarList    daftar nilai dengan batang horizontal (saldo per akun)
 Activity   daftar aktivitas sinkron terakhir
 StatusGrid kotak status sinkron per akun
+DailyChart batang bertumpuk Streams per hari per akun + garis total
 Semua komponen menggambar ulang sendiri saat ukurannya berubah.
 """
 import math
@@ -869,6 +870,176 @@ class StackedBar(_Surface):
             self.create_oval(lx, 56, lx + 10, 66, fill=col, outline='')
             self.create_text(lx + 16, 61, text=text, fill=DIM, font=_font(9), anchor='w')
             lx += text_width(_font(9), text) + 40
+
+
+
+# ---------------------------------------------------------------- Stream harian per akun
+DAILY_COLORS = ['#f2672a', '#12a889', '#d99a0b', '#1faa45', '#e2508b', '#9f8cf2', '#3b82f6', '#e5484d',
+                '#14b8c4', '#c084fc']
+OTHER_COLOR = '#71717a'
+
+
+def short_num(v):
+    """75500 -> '75,5 rb', 1250000 -> '1,3 jt', 4953 -> '4.953'."""
+    v = float(v or 0)
+    for div, unit in ((1e9, 'M'), (1e6, 'jt'), (1e4, 'rb')):
+        if abs(v) >= div:
+            d = div if unit != 'rb' else 1e3
+            t = ('%.1f' % (v / d)).replace('.', ',')
+            return (t[:-2] if t.endswith(',0') else t) + ' ' + unit
+    return _num(v)
+
+
+def _nice_max(hi, ticks=4):
+    if hi <= 0:
+        return 1, 1
+    raw = hi / ticks
+    mag = 10 ** math.floor(math.log10(raw))
+    for m in (1, 2, 2.5, 5, 10):
+        if m * mag >= raw:
+            step = m * mag
+            break
+    return step * math.ceil(hi / step), step
+
+
+class DailyChart(_Surface):
+    """Streams per hari: batang bertumpuk per akun + garis total. Pilihan 7/14/30 hari di kanan atas."""
+    RANGES = (7, 14, 30)
+
+    def __init__(self, parent, title, height=420, days=7, on_range=None):
+        super().__init__(parent, height, PANEL, 18)
+        self.title, self.note, self.days, self.on_range = title, '', days, on_range
+        self.labels, self.full, self.series = [], [], []
+        self._chips, self._slots, self._area = [], [], None
+        self.bind('<Motion>', self._motion)
+        self.bind('<Leave>', lambda e: self.delete('tip', 'cursor'))
+        self.bind('<ButtonRelease-1>', self._click)
+
+    def set(self, labels, full_labels, series, note='', empty=''):
+        """series = [(nama, warna, [nilai/None per hari])]."""
+        self.labels, self.full, self.series, self.note = list(labels), list(full_labels), list(series), note
+        self.empty = empty
+        self.redraw()
+
+    def totals(self):
+        out = []
+        for i in range(len(self.labels)):
+            vals = [s[i] for _, _, s in self.series if s[i] is not None]
+            out.append(sum(vals) if vals else None)
+        return out
+
+    def _legend(self, w):
+        """Baris keterangan (dibungkus) -> [(x, y, nama, warna)], tinggi."""
+        items = [('Total', INK)] + [(n, c) for n, c, _ in self.series]
+        rows, x, y = [], 0, 0
+        line = []
+        for name, col in items:
+            tw = text_width(_font(9), name) + 30
+            if line and x + tw > w - 40:
+                rows.append((x, line))
+                line, x = [], 0
+            line.append((x, name, col))
+            x += tw
+        if line:
+            rows.append((x, line))
+        out = []
+        for r, (width, line) in enumerate(rows):
+            left = (w - width) / 2
+            for x, name, col in line:
+                out.append((left + x, r * 20, name, col))
+        return out, len(rows) * 20
+
+    def _paint(self, w, h):
+        self.create_text(20, 26, text=self.title, fill=WHITE, font=_font(12, True), anchor='w')
+        if self.note:
+            self.create_text(20, 48, text=self.note, fill=MUTED, font=_font(8), anchor='w')
+        # pilihan rentang
+        self._chips = []
+        x = w - 18
+        for n in reversed(self.RANGES):
+            text = '%d hari' % n
+            cw = text_width(_font(9, n == self.days), text) + 22
+            sel = n == self.days
+            rounded_rect(self, x - cw, 12, x, 40, 14, (WHITE if THEME == 'dark' else PURPLE) if sel else mix(PANEL, INK, 0.07))
+            self.create_text(x - cw / 2, 26, text=text, font=_font(9, sel),
+                             fill=(('#111113' if THEME == 'dark' else '#ffffff') if sel else DIM))
+            self._chips.append((x - cw, x, n))
+            x -= cw + 6
+        legend, lh = self._legend(w)
+        x0, y0, x1, y1 = 64, 84, w - 22, h - 46 - lh
+        self._area = (x0, y0, x1, y1)
+        totals = self.totals()
+        known = [t for t in totals if t is not None]
+        n = len(self.labels)
+        if not known or n == 0:
+            self.create_text(w / 2, (y0 + y1) / 2, text=getattr(self, 'empty', '') or 'Belum ada data harian',
+                             fill=MUTED, font=_font(10), justify='center', width=w - 120)
+            return
+        top, step = _nice_max(max(known))
+        k = 0
+        while k * step <= top + 1e-9:
+            y = y1 - (y1 - y0) * (k * step) / top
+            self.create_line(x0, y, x1, y, fill=mix(PANEL, INK, 0.07))
+            self.create_text(x0 - 10, y, text=short_num(k * step) if k else '0', fill=MUTED, font=_font(8), anchor='e')
+            k += 1
+        slot = (x1 - x0) / n
+        bw = max(6, min(slot * 0.84, 150))
+        self._slots = []
+        pts = []
+        for i in range(n):
+            cx = x0 + slot * (i + 0.5)
+            self.create_text(cx, y1 + 16, text=self.labels[i], fill=MUTED, font=_font(8))
+            self._slots.append((x0 + slot * i, x0 + slot * (i + 1), i))
+            if totals[i] is None:
+                continue
+            yb = y1
+            for name, col, s in self.series:
+                v = s[i] or 0
+                if v <= 0:
+                    continue
+                yt = yb - (y1 - y0) * v / top
+                self.create_rectangle(cx - bw / 2, yt, cx + bw / 2, yb, fill=col, outline=PANEL)
+                yb = yt
+            pts.append((cx, y1 - (y1 - y0) * totals[i] / top, totals[i]))
+        if len(pts) >= 2:
+            self.create_line(*[q for p in pts for q in p[:2]], fill=INK, width=1.6, smooth=True)
+        for px, py, v in pts:
+            self.create_oval(px - 3.5, py - 3.5, px + 3.5, py + 3.5, fill=INK, outline=PANEL)
+            self.create_text(px, py - 11, text=short_num(v), fill=DIM, font=_font(8, True))
+        for lx, ly, name, col in legend:
+            y = y1 + 36 + ly
+            self.create_oval(lx, y - 6, lx + 12, y + 6, fill=col, outline='')
+            self.create_text(lx + 18, y, text=name, fill=DIM, font=_font(9), anchor='w')
+
+    def _click(self, e):
+        for a, b, n in self._chips:
+            if a <= e.x <= b and 12 <= e.y <= 40 and n != self.days:
+                self.days = n
+                if self.on_range:
+                    self.on_range(n)
+                return
+
+    def _motion(self, e):
+        if not self._area or not self._slots:
+            return
+        x0, y0, x1, y1 = self._area
+        if not (y0 - 10 <= e.y <= y1 + 4):
+            self.delete('tip', 'cursor')
+            return
+        totals = self.totals()
+        for a, b, i in self._slots:
+            if a <= e.x < b:
+                if totals[i] is None:
+                    break
+                self.delete('cursor')
+                self.create_rectangle(a + 1, y0, b - 1, y1, outline=mix(PANEL, INK, 0.25), dash=(3, 3), tags='cursor')
+                rows = sorted(((s[i] or 0, n, c) for n, c, s in self.series if s[i]), reverse=True)
+                lines = [(self.full[i] if i < len(self.full) else self.labels[i], WHITE, True),
+                         ('Total: ' + _num(totals[i]), INK, True)]
+                lines += [('%s: %s' % (n, _num(v)), c, False) for v, n, c in rows[:12]]
+                tooltip(self, (a + b) / 2, min(e.y, y1 - 10), lines)
+                return
+        self.delete('tip', 'cursor')
 
 
 class Segmented(tk.Canvas):

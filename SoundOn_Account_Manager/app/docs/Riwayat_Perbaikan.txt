@@ -400,3 +400,8 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
 - Dipindah otomatis saat versi ini pertama kali dibuka; aplikasi membuka ulang sendiri. Data akun di folder SoundOnAccounts tidak disentuh.
 - Pintasan (shortcut) ke run_app.bat tetap berfungsi. Pintasan ke file lain (mis. install_dependencies.bat) perlu diarahkan ke folder app.
 - File izin baru dari Master boleh ditaruh di folder utama; aplikasi memindahkannya ke folder app saat dibuka.
+
+4.4.0: Grafik Stream harian per akun di Dashboard.
+- Tab baru "Stream Harian" di Dashboard: batang bertumpuk streams per hari, satu warna per akun, dengan garis Total dan pilihan 7 / 14 / 30 hari. Sorot batang untuk rincian tiap akun.
+- Angka harian dibaca otomatis dari grafik Analytics SoundOn saat Sinkron (platform Semua Platform). Jadi grafik akan terisi setelah sinkron berikutnya; data lama belum punya rincian harian.
+- Hanya untuk akun SoundOn. Distributor lain (input manual) tidak menampilkan grafik ini.
