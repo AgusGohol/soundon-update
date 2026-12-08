@@ -430,3 +430,8 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
 - Penyebab grafik masih kosong: deret harian yang cocok tetap ditolak karena sebagian tanggalnya di luar rentang yang dihitung aplikasi (grafik SoundOn kadang menampilkan lebih banyak hari daripada rentang kartu).
 - Kini begitu sebuah deret angka jumlahnya cocok dengan Streams, tanggalnya dibaca langsung dari data itu tanpa batasan rentang; bila tak ada kolom tanggal, dipetakan berurutan berakhir di tanggal terakhir.
 - Tutup-buka aplikasi (pastikan 4.4.5), lalu Sinkron sekali lagi.
+
+4.4.6: Stream harian — akun dengan beberapa artis dijumlahkan dengan benar.
+- Untuk akun yang berisi beberapa artis, data SoundOn berupa baris per-artis-per-hari (tanggal berulang). Kini nilainya dijumlahkan per tanggal menjadi total akun per hari (sesuai angka dashboard SoundOn), bukan ditampilkan per artis.
+- Memperbaiki kolom tanggal berformat angka (mis. 20261201) yang sempat dianggap kolom nilai.
+- Tutup-buka aplikasi (pastikan 4.4.6), lalu Sinkron sekali lagi.

@@ -342,27 +342,30 @@ def _daily_candidates(data, start, end, streams):
         n = len(lst)
         if n < 2 or n > 70:
             continue
-        # Bentuk A: daftar objek {tanggal, nilai}. Cocokkan deret angka ke Streams, lalu baca tanggalnya.
+        # Bentuk A: daftar objek. Cocokkan deret angka ke Streams, lalu JUMLAHKAN per tanggal
+        # (satu akun bisa punya banyak artis -> banyak baris per hari; dashboard = total per hari).
         if all(isinstance(x, dict) for x in lst):
             keys = set().union(*[set(x.keys()) for x in lst])
-            num_keys = [k for k in keys if all(_to_num(x.get(k)) is not None for x in lst)]
+            date_keys = [k for k in keys if all(_any_day(x.get(k)) for x in lst)]
+            num_keys = [k for k in keys if k not in date_keys and all(_to_num(x.get(k)) is not None for x in lst)]
             for nk in num_keys:
-                vals = [_to_num(x[nk]) for x in lst]
-                tot = sum(vals)
+                tot = sum(_to_num(x[nk]) for x in lst)
                 if abs(tot - streams) > tol:
                     continue
                 mapping = None
-                for dk in keys:                     # tanggal apa adanya (tanpa batas rentang)
-                    if dk == nk:
-                        continue
-                    days = [_any_day(x.get(dk)) for x in lst]
-                    if all(days) and len(set(days)) == n:
-                        mapping = {d.isoformat(): int(round(v)) for d, v in zip(days, vals)}
+                for dk in date_keys:                # tanggal apa adanya (tanpa batas rentang), digabung per hari
+                    agg = {}
+                    for x in lst:
+                        agg[_any_day(x[dk])] = agg.get(_any_day(x[dk]), 0) + _to_num(x[nk])
+                    if 2 <= len(agg) <= 70:
+                        mapping = {d.isoformat(): int(round(v)) for d, v in sorted(agg.items())}
                         break
-                if mapping is None:                 # tak ada kolom tanggal: anggap berurutan berakhir di tanggal akhir
-                    mapping = {(end - timedelta(days=n - 1 - i)).isoformat(): int(round(v)) for i, v in enumerate(vals)}
-                score = abs(tot - streams) - (1 if _STREAM_HINT.search(str(nk)) else 0) * tol * 0.5
-                out.append((score, mapping))
+                if mapping is None and not date_keys:  # tak ada kolom tanggal: berurutan berakhir di tanggal akhir
+                    vals = [_to_num(x[nk]) for x in lst]
+                    mapping = {(end - timedelta(days=len(vals) - 1 - i)).isoformat(): int(round(v)) for i, v in enumerate(vals)}
+                if mapping:
+                    score = abs(tot - streams) - (1 if _STREAM_HINT.search(str(nk)) else 0) * tol * 0.5
+                    out.append((score, mapping))
         # Bentuk B: deret angka murni; pasangkan dengan deret tanggal sepanjang sama, atau urut dari tanggal mulai.
         elif all(_to_num(x) is not None for x in lst):
             vals = [_to_num(x) for x in lst]
