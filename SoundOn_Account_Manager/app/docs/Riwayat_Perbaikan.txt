@@ -446,3 +446,9 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
 - Tab Stream Harian kini menampilkan kartu tiap akun: nama, total streams periode, persen perubahan vs periode sebelumnya, dan grafik batang mini harian (dibandingkan akun tertinggi). Diurutkan dari terbesar, dengan kartu Total di depan.
 - Di bawahnya tetap ada grafik Stream harian per akun (semua akun). Halaman bisa digulir.
 - Berikutnya (bertahap): metrik TikTok & Penghasilan, panel Per toko, dan tabel Data per hari + Export CSV.
+
+4.6.0: Rincian per hari per artis — klik kartu akun.
+- Setiap kartu akun di tab Stream Harian kini bisa diklik untuk membuka jendela "Data per hari": tabel streams per tanggal dengan kolom tiap artis + kolom Total, plus baris Total di bawah.
+- Data per-artis dibaca otomatis saat Sinkron (dikelompokkan dari data Analytics SoundOn, divalidasi agar jumlahnya mendekati total akun). Untuk akun yang per-artisnya belum terbaca, jendela menampilkan streams total per hari dan mengajak sinkron ulang.
+- Tombol Ekspor CSV di jendela rincian untuk menyimpan tabel per hari.
+- Tutup-buka aplikasi (pastikan 4.6.0), lalu Sinkron sekali lagi agar rincian per-artis terisi.

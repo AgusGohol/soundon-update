@@ -52,7 +52,7 @@ import ui_theme as UI
 from date_picker import PeriodButton, MonthButton
 from ui_theme import (bg_of, BG, SIDE, PANEL, CARD, LINE, WHITE, DIM, MUTED, PURPLE, GREEN, RED, BLUE, AMBER,
                       FONT, RoundedPanel, RoundButton, icon_badge, avatar, pill, menu_button, ACCENTS)
-APP_VERSION='4.5.0'
+APP_VERSION='4.6.0'
 CATEGORY_FILE=os.path.join(BASE,'categories.json')
 INVENTORY_FILE=os.path.join(BASE,'phone_inventory.json')
 DEFAULT_CATEGORIES=['Indonesia','Negara Lain','Belum dikategorikan']
@@ -310,6 +310,7 @@ def upsert_record(a,record):
     """Satu catatan per periode+platform (yang terbaru); file data tidak terus membesar."""
     key=(record['start'],record['end'],record.get('platform','Semua Platform'))
     daily=record.pop('daily',None)
+    artists=record.pop('daily_artists',None)
     if daily and record.get('platform','Semua Platform')=='Semua Platform':
         # Streams per hari (grafik Stream harian): ganti seluruh rentang yang disinkron (buang data basi/tergeser),
         # lalu simpan 180 hari terakhir.
@@ -317,10 +318,21 @@ def upsert_record(a,record):
         lo,hi=min(daily),max(daily)
         rng=str(record.get('soundon_range','')).split('~')
         if len(rng)==2 and rng[1].strip()>hi:hi=rng[1].strip()   # sampai akhir rentang SoundOn (string ISO = urut tanggal)
-        for k in list(store):
-            if lo<=k<=hi:store.pop(k,None)
+        def _replace_range(d):
+            for k in list(d):
+                if lo<=k<=hi:d.pop(k,None)
+        _replace_range(store)
         store.update({k:int(v) for k,v in daily.items()})
         for k in sorted(store)[:-180]:store.pop(k,None)
+        if artists:                                   # streams per hari per artis
+            ad=a.setdefault('daily_artists',{})
+            for lab,days in list(ad.items()):         # buang rentang lama di tiap artis; hapus artis yang jadi kosong
+                _replace_range(days)
+            for lab,days in artists.items():
+                cur=ad.setdefault(lab,{});cur.update({k:int(v) for k,v in days.items()})
+            for lab in list(ad):
+                ad[lab]={k:v for k,v in ad[lab].items() if k in store}   # jaga tetap selaras dengan rentang tersimpan
+                if not ad[lab]:ad.pop(lab,None)
     records=a.setdefault('records',[])
     records[:]=[r for r in records if (r.get('start'),r.get('end'),r.get('platform','Semua Platform'))!=key]
     records.append(record)
@@ -3013,6 +3025,97 @@ def _hide_channel_cards(from_i=0):
     for card in _channel_cards[from_i:]:
         if card.winfo_manager():card.grid_remove()
 
+def open_artist_detail(a):
+    """Jendela rincian: streams per hari per artis untuk satu akun (klik kartu akun)."""
+    days=daily_chart.days;today=date.today()
+    dates=[today-timedelta(days=i) for i in range(days)]          # terbaru di atas
+    store=a.get('daily_streams') or {}
+    artists=a.get('daily_artists') or {}
+    # susun artis menurut total (terbesar dulu); kolom Total selalu di kanan
+    arts=sorted(artists, key=lambda k:sum((artists[k].get(d.isoformat()) or 0) for d in dates), reverse=True)
+    has_art=bool(arts)
+    cols=(['Tanggal']+arts+['Total']) if has_art else ['Tanggal','Streams']
+    def day_total(d):                                             # total hari dari daily_streams (lebih tepat), fallback jumlah artis
+        iso=d.isoformat()
+        if iso in store:return store[iso]
+        return sum((artists[k].get(iso) or 0) for k in arts) if has_art else None
+    grand=sum(day_total(d) or 0 for d in dates)
+
+    w=tk.Toplevel(root);w.title('Data per hari — '+a['name']);w.geometry('720x600');w.minsize(460,360)
+    w.configure(bg=PANEL);w.transient(root)
+    head=tk.Frame(w,bg=PANEL);head.pack(fill='x',padx=22,pady=(20,6))
+    label(head,a['name'],15,bold=True).pack(anchor='w')
+    sub=(f'{number(grand)} streams · {len(arts)} artis · {days} hari terakhir' if has_art
+         else f'{number(grand)} streams · {days} hari terakhir · rincian per-artis belum terbaca (sinkron ulang untuk mengisinya)')
+    label(head,sub,10,DIM).pack(anchor='w',pady=(2,0))
+
+    area=tk.Frame(w,bg=PANEL);area.pack(fill='both',expand=True,padx=22,pady=(6,8))
+    vsb=ttk.Scrollbar(area,orient='vertical');vsb.pack(side='right',fill='y')
+    hsb=ttk.Scrollbar(area,orient='horizontal');hsb.pack(side='bottom',fill='x')
+    canvas=tk.Canvas(area,bg=PANEL,highlightthickness=0,yscrollcommand=vsb.set,xscrollcommand=hsb.set)
+    canvas.pack(side='left',fill='both',expand=True)
+    vsb.config(command=canvas.yview);hsb.config(command=canvas.xview)
+    grid=tk.Frame(canvas,bg=PANEL);canvas.create_window((0,0),window=grid,anchor='nw')
+    grid.bind('<Configure>',lambda e:canvas.configure(scrollregion=canvas.bbox('all')))
+    try:
+        canvas.bind('<Enter>',lambda e:canvas.bind_all('<MouseWheel>',lambda ev:canvas.yview_scroll(-1 if ev.delta>0 else 1,'units')))
+        canvas.bind('<Leave>',lambda e:canvas.unbind_all('<MouseWheel>'))
+    except Exception:pass
+    def cell(r,cc,text,color=WHITE,bold=False,anchor='e',pad=(12,6)):
+        bgc=PANEL if r==0 else (mix_card(WHITE,0.03) if r%2 else PANEL)
+        f=tk.Frame(grid,bg=bgc);f.grid(row=r,column=cc,sticky='nsew')
+        tk.Label(f,text=text,font=(FONT,10,'bold' if bold else 'normal'),fg=color,bg=bgc,
+                 anchor=anchor,padx=pad[0],pady=pad[1]).pack(fill='both',expand=True)
+    for cc,name in enumerate(cols):                              # baris judul
+        col_color=(DC.daily_color(cc-1) if has_art and 0<cc<len(cols)-1 else WHITE)
+        cell(0,cc,name,col_color,True,'w' if cc==0 else 'e')
+    grid.grid_columnconfigure(0,weight=1)
+    for ri,d in enumerate(dates,start=1):                        # satu baris per tanggal
+        iso=d.isoformat()
+        cell(ri,0,f'{d.day} {_MONTHS_ID[d.month-1]} {d.year}',WHITE,False,'w')
+        if has_art:
+            for cc,k in enumerate(arts,start=1):
+                v=artists[k].get(iso)
+                cell(ri,cc,number(v) if v else '–',WHITE if v else MUTED)
+            t=day_total(d)
+            cell(ri,len(cols)-1,number(t) if t else '–',WHITE if t else MUTED,True)
+        else:
+            v=store.get(iso)
+            cell(ri,1,number(v) if v else '–',WHITE if v else MUTED)
+    rt=len(dates)+1                                              # baris total
+    cell(rt,0,'Total',WHITE,True,'w')
+    if has_art:
+        for cc,k in enumerate(arts,start=1):
+            cell(rt,cc,number(sum((artists[k].get(d.isoformat()) or 0) for d in dates)),WHITE,True)
+        cell(rt,len(cols)-1,number(grand),GREEN,True)
+    else:
+        cell(rt,1,number(grand),GREEN,True)
+
+    acts=tk.Frame(w,bg=PANEL);acts.pack(fill='x',padx=22,pady=(4,16))
+    button(acts,'Ekspor CSV',lambda:_export_artist_csv(a,dates,arts,artists,store,day_total,has_art,w)).pack(side='left')
+    button(acts,'Tutup',w.destroy,True).pack(side='right')
+    w.bind('<Escape>',lambda e:w.destroy())
+
+def _export_artist_csv(a,dates,arts,artists,store,day_total,has_art,parent):
+    import csv
+    safe=re.sub(r'[^\w.-]+','_',a['name']).strip('_') or 'akun'
+    path=filedialog.asksaveasfilename(parent=parent,defaultextension='.csv',
+        initialfile=f'data_harian_{safe}.csv',filetypes=[('CSV','*.csv')])
+    if not path:return
+    try:
+        with open(path,'w',newline='',encoding='utf-8-sig') as fh:
+            wr=csv.writer(fh)
+            wr.writerow((['Tanggal']+arts+['Total']) if has_art else ['Tanggal','Streams'])
+            for d in dates:
+                iso=d.isoformat()
+                if has_art:
+                    wr.writerow([iso]+[(artists[k].get(iso) or 0) for k in arts]+[day_total(d) or 0])
+                else:
+                    wr.writerow([iso,store.get(iso) or 0])
+    except OSError as exc:
+        messagebox.showerror('Gagal menyimpan',str(exc),parent=parent);return
+    messagebox.showinfo('Tersimpan','CSV disimpan:\n'+path,parent=parent)
+
 def update_daily_chart():
     """Tab Stream Harian: kartu ringkasan per akun + grafik streams per hari (Semua Platform)."""
     days=daily_chart.days;today=date.today()
@@ -3043,14 +3146,15 @@ def update_daily_chart():
         if not old:return ('baru',GREEN) if cur else ('',MUTED)
         d=(cur-old)/old*100
         return (f'{d:+.0f}%',GREEN if d>=0 else RED)
-    rows=[('Total',UI.INK,total,sum((p[3]) for p in per),[sum((v or 0) for _,_,vs,_ in per for v in [vs[i]]) for i in range(days)])]
+    rows=[('Total',UI.INK,total,sum((p[3]) for p in per),[sum((v or 0) for _,_,vs,_ in per for v in [vs[i]]) for i in range(days)],None)]
     for i,(cur,a,vals,prev_tot) in enumerate(per):
-        rows.append((a['name'],DC.daily_color(i),cur,prev_tot,[v or 0 for v in vals]))
+        rows.append((a['name'],DC.daily_color(i),cur,prev_tot,[v or 0 for v in vals],a))
     while len(_channel_cards)<len(rows):
         _channel_cards.append(DC.ChannelCard(cards_wrap))
-    for ci,(name,color,cur,old,bars) in enumerate(rows):
+    for ci,(name,color,cur,old,bars,acc) in enumerate(rows):
         t,tc=pct(cur,old)
         _channel_cards[ci].set(name,color,number(cur),t,tc,'',bars,top_day)
+        _channel_cards[ci].set_click((lambda a=acc:open_artist_detail(a)) if acc else None)
     _hide_channel_cards(len(rows))
     _channel_cols[0]=-1;_reflow_channel_cards()
     note=(f'{days} hari terakhir · {len(per)} akun · Semua Platform' if per else '')

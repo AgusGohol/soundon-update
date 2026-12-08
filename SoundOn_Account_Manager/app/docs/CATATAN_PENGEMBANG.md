@@ -53,6 +53,14 @@ Untuk Claude (atau pengembang lain) yang melanjutkan aplikasi ini di sesi baru.
   cadangan dari grafik ECharts (CHART_DAILY_JS) bila window.echarts tersedia. SoundOn TIDAK membuka window.echarts,
   jadi JSON adalah jalur utama. Semua disimpan hanya bila jumlah harian ≈ angka kartu Streams.
   `update_daily_chart()` dipanggil dari `update_overview()` dan saat rentang diubah.
+- Kartu ringkasan per akun (4.5.0): `DC.ChannelCard` dalam `cards_wrap` (grid responsif `_reflow_channel_cards`,
+  pool `_channel_cards`), kartu Total di depan lalu tiap akun diurutkan dari terbesar.
+- Rincian per hari per artis (4.6.0): kartu akun dipasang `set_click` → `open_artist_detail(a)` = Toplevel tabel
+  tanggal × artis (+ kolom/baris Total) + Ekspor CSV (`_export_artist_csv`). Data per-artis di `a['daily_artists']`
+  = {label_artis: {'YYYY-MM-DD': streams}}. Diisi saat sinkron oleh `auto_sync.daily_by_group_from_json` (kelompokkan
+  baris JSON datar pada field kategori terdeteksi; grand total ≈ total akun, toleransi 8%, 2..200 grup); `group_report`
+  menulis diagnosa bila gagal. `upsert_record` mengganti rentang yang disinkron di tiap artis dan menjaga kunci tanggal
+  selaras dengan `daily_streams`. Bila `daily_artists` kosong, jendela fallback ke total harian `daily_streams`.
 - Susunan folder (4.3.0): di komputer pengguna hanya `run_app.bat` + folder `app/` (semua program, docs, tools,
   soundon.license, update_config.json). ZIP rilis tetap DATAR (tanpa run_app.bat) agar updater lama bisa memasang;
   `layout.ensure()` di awal `soundon_dashboard.py` memindah susunan lama ke `app/` lalu membuka ulang, dan dari `app/`

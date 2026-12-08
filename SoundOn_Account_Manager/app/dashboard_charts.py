@@ -887,11 +887,15 @@ class ChannelCard(_Surface):
         self.configure(cursor='hand2' if on_click else 'arrow')
         self.bind('<Enter>', lambda e: self._hover(True))
         self.bind('<Leave>', lambda e: self._hover(False))
-        if on_click:
-            self.bind('<ButtonRelease-1>', lambda e: self.on_click())
+        self.bind('<ButtonRelease-1>', lambda e: self.on_click() if self.on_click else None)
+
+    def set_click(self, cb):
+        """Pasang / lepas aksi klik (kartu dipakai ulang antar render)."""
+        self.on_click = cb
+        self.configure(cursor='hand2' if cb else 'arrow')
 
     def _hover(self, on):
-        self._color = mix(CARD, INK, 0.06) if on else CARD
+        self._color = mix(CARD, INK, 0.06) if on and self.on_click else CARD
         self.redraw()
 
     def set(self, name, color, value, pct='', pct_color=GREEN, sub='', bars=None, bars_max=1):

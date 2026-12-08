@@ -387,6 +387,72 @@ def _daily_candidates(data, start, end, streams):
     return out
 
 
+def daily_by_group_from_json(texts, start, end, total):
+    """{label_artis: {tanggal: streams}} dari JSON berbentuk baris {grup, tanggal, nilai}; None bila tak ada.
+    Dipilih pengelompokan yang jumlah totalnya ≈ total akun dan menghasilkan 2..200 grup."""
+    if not total:
+        return None
+    tol = max(2.0, total * 0.08)
+    best = None  # (selisih, -jumlah_grup, mapping)
+    for txt in texts:
+        try:
+            data = json.loads(txt)
+        except (ValueError, TypeError):
+            continue
+        for lst in _iter_lists(data):
+            if len(lst) < 4 or not all(isinstance(x, dict) for x in lst):
+                continue
+            keys = set().union(*[set(x.keys()) for x in lst])
+            date_keys = [k for k in keys if all(_any_day(x.get(k)) for x in lst)]
+            num_keys = [k for k in keys if k not in date_keys and all(_to_num(x.get(k)) is not None for x in lst)]
+            if not date_keys or not num_keys:
+                continue
+            for dk in date_keys:
+                for nk in num_keys:
+                    gtot = sum(_to_num(x[nk]) for x in lst)
+                    if abs(gtot - total) > tol:
+                        continue
+                    for gk in keys:
+                        if gk == dk or gk == nk:
+                            continue
+                        if any(x.get(gk) is None for x in lst):
+                            continue
+                        groups = {}
+                        for x in lst:
+                            lab = str(x.get(gk))
+                            d = _any_day(x.get(dk)).isoformat()
+                            groups.setdefault(lab, {})
+                            groups[lab][d] = groups[lab].get(d, 0) + _to_num(x[nk])
+                        ng = len(groups)
+                        if not (2 <= ng <= 200):
+                            continue
+                        cand = (abs(gtot - total), -ng,
+                                {lab: {d: int(round(v)) for d, v in days.items()} for lab, days in groups.items()})
+                        if best is None or cand[:2] < best[:2]:
+                            best = cand
+    return best[2] if best else None
+
+
+def group_report(texts, start, end, total):
+    """Ringkasan bentuk data pengelompokan (untuk catatan bila per-artis gagal)."""
+    found = []
+    for txt in texts:
+        try:
+            data = json.loads(txt)
+        except (ValueError, TypeError):
+            continue
+        for lst in _iter_lists(data):
+            if len(lst) < 4 or not all(isinstance(x, dict) for x in lst):
+                continue
+            keys = set().union(*[set(x.keys()) for x in lst])
+            date_keys = [k for k in keys if all(_any_day(x.get(k)) for x in lst)]
+            num_keys = [k for k in keys if k not in date_keys and all(_to_num(x.get(k)) is not None for x in lst)]
+            if date_keys and num_keys:
+                cats = [k for k in keys if k not in date_keys and k not in num_keys]
+                found.append('n=%d tgl=%s nilai=%s grup=%s' % (len(lst), ','.join(date_keys), ','.join(num_keys), ','.join(cats) or '-'))
+    return ' | '.join(found[:5]) if found else 'tak ada baris berkolom tanggal+nilai'
+
+
 def daily_from_json(texts, start, end, streams):
     """{'YYYY-MM-DD': streams} dari badan JSON yang ditangkap halaman Analytics; None bila tidak ada yang cocok."""
     if not streams:
@@ -1007,6 +1073,17 @@ class Syncer:
                 daily = None
             if not daily:                             # grafik ECharts tidak terbaca: pakai data mentah (JSON) halaman
                 daily = daily_from_json(captured, s_shown, e_shown, streams)
+            artists = None                            # streams per hari per artis (untuk rincian akun)
+            if streams:
+                try:
+                    artists = daily_by_group_from_json(captured, s_shown, e_shown, int(streams))
+                except Exception:
+                    artists = None
+            if daily and not artists:
+                try:
+                    self.log('  %s: rincian per-artis belum terbaca — %s' % (a.get('name', ''), group_report(captured, s_shown, e_shown, int(streams))))
+                except Exception:
+                    pass
             if not daily:
                 self.log('  %s: Stream harian belum tersimpan (JSON %d) — %s'
                          % (a.get('name', ''), len(captured),
@@ -1019,6 +1096,8 @@ class Syncer:
                       'soundon_range': '%s ~ %s' % (shown[0], shown[1])}
             if daily:
                 record['daily'] = daily
+            if artists:
+                record['daily_artists'] = artists
             self.on_result(a, record)
             self._last_streams = int(streams)
             note = values[0] + ' streams'
