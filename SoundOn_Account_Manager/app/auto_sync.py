@@ -263,6 +263,19 @@ def _iter_lists(obj, depth=0):
             yield from _iter_lists(x, depth + 1)
 
 
+def _to_num(v):
+    """int/float atau teks angka ('1234', '1,234', '1234.0') -> float; selain itu None (bool & tanggal ditolak)."""
+    if isinstance(v, bool):
+        return None
+    if isinstance(v, (int, float)):
+        return float(v)
+    if isinstance(v, str):
+        t = v.strip().replace(',', '')
+        if re.fullmatch(r'\d{1,12}(\.\d+)?', t):
+            return float(t)
+    return None
+
+
 _STREAM_HINT = re.compile(r'stream|play|count|value|total|num|listen|vv|pv', re.I)
 _DATE_HINT = re.compile(r'date|day|time|ts|label|x|period', re.I)
 
@@ -279,21 +292,23 @@ def _daily_candidates(data, start, end, streams):
         if all(isinstance(x, dict) for x in lst):
             keys = set().union(*[set(x.keys()) for x in lst])
             date_keys = [k for k in keys if all(_as_day(x.get(k), start, end) for x in lst)]
-            num_keys = [k for k in keys if all(isinstance(x.get(k), (int, float)) and not isinstance(x.get(k), bool) for x in lst)]
+            num_keys = [k for k in keys if all(_to_num(x.get(k)) is not None for x in lst)]
             for dk in date_keys:
                 days = [_as_day(x[dk], start, end) for x in lst]
                 if len(set(days)) != n:
                     continue
                 for nk in num_keys:
-                    vals = [float(x[nk]) for x in lst]
+                    if nk in date_keys:
+                        continue
+                    vals = [_to_num(x[nk]) for x in lst]
                     tot = sum(vals)
                     if abs(tot - streams) > tol:
                         continue
                     score = abs(tot - streams) - (1 if _STREAM_HINT.search(nk) else 0) * tol * 0.5
                     out.append((score, {d.isoformat(): int(round(v)) for d, v in zip(days, vals)}))
         # Bentuk B: deret angka murni; pasangkan dengan deret tanggal sepanjang sama, atau urut dari tanggal mulai.
-        elif all(isinstance(x, (int, float)) and not isinstance(x, bool) for x in lst):
-            vals = [float(x) for x in lst]
+        elif all(_to_num(x) is not None for x in lst):
+            vals = [_to_num(x) for x in lst]
             tot = sum(vals)
             if abs(tot - streams) > tol:
                 continue
@@ -327,6 +342,36 @@ def daily_from_json(texts, start, end, streams):
             if best is None or score < best[0]:
                 best = (score, mapping)
     return best[1] if best else None
+
+
+def _daily_report(texts, start, end, streams):
+    """Ringkasan bentuk data untuk catatan: deret yang panjang & jumlahnya paling mendekati Streams."""
+    cands = []
+    parsed = 0
+    for txt in texts:
+        try:
+            data = json.loads(txt)
+        except (ValueError, TypeError):
+            continue
+        parsed += 1
+        for lst in _iter_lists(data):
+            n = len(lst)
+            if n < 2 or n > 70:
+                continue
+            if all(isinstance(x, dict) for x in lst):
+                keys = set().union(*[set(x.keys()) for x in lst]) if lst else set()
+                for k in keys:
+                    vals = [_to_num(x.get(k)) for x in lst]
+                    if all(v is not None for v in vals):
+                        cands.append((n, sum(vals), str(k)))
+            elif all(_to_num(x) is not None for x in lst):
+                cands.append((n, sum(_to_num(x) for x in lst), '[]'))
+    if not cands:
+        return 'JSON diparse %d, tak ada deret angka (data harian mungkin bukan JSON)' % parsed
+    cands.sort(key=lambda c: abs(c[1] - streams))
+    tops = '; '.join('len=%d sum=%d%s(%s)' % (n, round(tot), '≈' if abs(tot - streams) <= max(1, streams * 0.06) else '', k)
+                     for n, tot, k in cands[:5])
+    return 'Streams=%d · kandidat: %s' % (streams, tops)
 
 
 def daily_from_chart(chart, start, end):
@@ -822,11 +867,15 @@ class Syncer:
 
         def _grab(resp):
             try:
+                url_l = (resp.url or '').lower()
                 ct = (resp.headers or {}).get('content-type', '').lower()
-                if 'json' not in ct and 'javascript' not in ct:
+                looks_json = 'json' in ct or url_l.endswith('.json')
+                if not looks_json or url_l.endswith('.js'):
+                    return
+                if len(captured) >= 150:
                     return
                 body = resp.text()
-                if body and len(body) < 1_500_000 and len(captured) < 60:
+                if body and 2 < len(body) < 4_000_000:
                     captured.append(body)
             except Exception:
                 pass
@@ -900,12 +949,9 @@ class Syncer:
             if not daily:                             # grafik ECharts tidak terbaca: pakai data mentah (JSON) halaman
                 daily = daily_from_json(captured, s_shown, e_shown, streams)
             if not daily:
-                try:
-                    diag = page.evaluate(CHART_DIAG_JS)
-                except Exception:
-                    diag = '-'
-                self.log('  %s: Stream harian belum tersimpan — grafik: %s; JSON ditangkap: %d'
-                         % (a.get('name', ''), diag, len(captured)))
+                self.log('  %s: Stream harian belum tersimpan (JSON %d) — %s'
+                         % (a.get('name', ''), len(captured),
+                            _daily_report(captured, s_shown, e_shown, int(streams))))
             record = {'start': self.start.isoformat(), 'end': self.end.isoformat(), 'platform': self.platform,
                       'streams': int(streams), 'listeners': int(listeners),
                       'updated': datetime.now().strftime('%Y-%m-%d %H:%M:%S'), 'source': 'sinkron otomatis',

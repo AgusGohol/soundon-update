@@ -414,3 +414,9 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
 4.4.2: Stream harian kini terbaca dari data mentah SoundOn (bukan hanya grafik).
 - SoundOn tidak membuka data grafiknya untuk aplikasi, jadi angka per hari kini diambil langsung dari data (JSON) yang dimuat halaman Analytics saat sinkron, lalu dicocokkan dengan angka Streams.
 - Tutup-buka aplikasi (pastikan versi 4.4.2 di kiri bawah), lalu Sinkron sekali lagi; grafik Stream Harian akan terisi.
+
+4.4.3: Stream harian — penangkapan data diperbaiki.
+- Dulu penangkapan ikut menyertakan berkas JavaScript sehingga penuh oleh berkas yang tidak perlu; kini hanya data (JSON) yang ditangkap, dan batasnya dinaikkan, agar data harian yang sebenarnya tidak terlewat.
+- Angka yang ditulis sebagai teks (mis. "1234") kini ikut dikenali.
+- Bila masih gagal, Laporan sinkron menampilkan ringkasan bentuk data (panjang & jumlah deret yang paling mendekati Streams) untuk penelusuran.
+- Tutup-buka aplikasi (pastikan 4.4.3), lalu Sinkron sekali lagi.
