@@ -388,3 +388,9 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
 - Pengaturan > Login: nyalakan/matikan login, tambah/ganti sandi/hapus nama samaran, atur Gmail, Coba login Google.
 - Tombol Kunci di bawah sidebar mengunci aplikasi; menutup jendela login saat terkunci menutup aplikasi.
 - Salah sandi 5 kali = tunggu 30 detik. Lupa sandi: hapus file login.json di folder SoundOnAccounts.
+
+4.2.1: Kunci aplikasi cukup dengan kata sandi (tanpa email / nama samaran).
+- Jendela pembuka hanya meminta kata sandi. Login Gmail dan nama samaran dihapus.
+- Pengaturan > Kata sandi: nyalakan/matikan, Ganti kata sandi, Kunci sekarang. Tombol Kunci di sidebar tetap ada.
+- Sudah memakai nama samaran di 4.2.0? Kata sandi lama tetap bisa membuka aplikasi sampai diganti.
+- Lupa kata sandi: hapus file login.json di folder SoundOnAccounts.
