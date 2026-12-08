@@ -420,3 +420,8 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
 - Angka yang ditulis sebagai teks (mis. "1234") kini ikut dikenali.
 - Bila masih gagal, Laporan sinkron menampilkan ringkasan bentuk data (panjang & jumlah deret yang paling mendekati Streams) untuk penelusuran.
 - Tutup-buka aplikasi (pastikan 4.4.3), lalu Sinkron sekali lagi.
+
+4.4.4: Stream harian kini terbaca (format tanggal SoundOn dikenali).
+- Data harian SoundOn memakai tanggal seperti 20251201; format ini kini dikenali (teks maupun angka).
+- Bila kolom tanggal tetap tak terbaca sementara jumlah barisnya sama dengan jumlah hari, data dipetakan berurutan dari tanggal mulai.
+- Tutup-buka aplikasi (pastikan 4.4.4), lalu Sinkron sekali lagi; grafik Stream Harian akan terisi.

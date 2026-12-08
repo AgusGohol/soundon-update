@@ -220,11 +220,25 @@ def _label_date(text, start, end):
     return hits.pop() if len(hits) == 1 else None
 
 
+def _ymd8(t, start, end):
+    try:
+        d = date(int(t[:4]), int(t[4:6]), int(t[6:]))
+    except ValueError:
+        return None
+    return d if start <= d <= end else None
+
+
 def _as_day(v, start, end):
     """Nilai apa pun -> date dalam start..end, atau None. Menerima ISO, 'YYYY-MM-DD HH:MM', epoch ms/dtk, '8', '1 Des'."""
     if v is None or isinstance(v, bool):
         return None
     if isinstance(v, (int, float)):
+        if float(v).is_integer():
+            iv = int(v)
+            if len(str(abs(iv))) == 8:            # YYYYMMDD, mis. 20251201
+                d = _ymd8(str(iv), start, end)
+                if d:
+                    return d
         n = float(v)
         for scale in (1000.0, 1.0):               # epoch milidetik lalu detik
             try:
@@ -239,6 +253,10 @@ def _as_day(v, start, end):
     t = str(v).strip()
     if not t:
         return None
+    if re.fullmatch(r'\d{8}', t):                  # "20251201"
+        d = _ymd8(t, start, end)
+        if d:
+            return d
     t = t.replace('T', ' ').split(' ')[0]          # buang bagian jam bila ada
     d = _label_date(t, start, end)
     if d:
@@ -284,6 +302,7 @@ def _daily_candidates(data, start, end, streams):
     """Kumpulkan (skor, {tanggal: nilai}) dari satu objek JSON yang jumlah hariannya ≈ streams."""
     out = []
     tol = max(1.0, streams * 0.06)
+    days_n = (end - start).days + 1
     for lst in _iter_lists(data):
         n = len(lst)
         if n < 2 or n > 70:
@@ -293,26 +312,30 @@ def _daily_candidates(data, start, end, streams):
             keys = set().union(*[set(x.keys()) for x in lst])
             date_keys = [k for k in keys if all(_as_day(x.get(k), start, end) for x in lst)]
             num_keys = [k for k in keys if all(_to_num(x.get(k)) is not None for x in lst)]
-            for dk in date_keys:
-                days = [_as_day(x[dk], start, end) for x in lst]
-                if len(set(days)) != n:
+            for nk in num_keys:
+                if nk in date_keys:
                     continue
-                for nk in num_keys:
-                    if nk in date_keys:
-                        continue
-                    vals = [_to_num(x[nk]) for x in lst]
-                    tot = sum(vals)
-                    if abs(tot - streams) > tol:
-                        continue
+                vals = [_to_num(x[nk]) for x in lst]
+                tot = sum(vals)
+                if abs(tot - streams) > tol:
+                    continue
+                mapping = None
+                for dk in date_keys:                # utamakan tanggal yang benar-benar terbaca
+                    days = [_as_day(x[dk], start, end) for x in lst]
+                    if len(set(days)) == n:
+                        mapping = {d.isoformat(): int(round(v)) for d, v in zip(days, vals)}
+                        break
+                if mapping is None and n == days_n:  # tanggal tak terbaca: petakan berurutan dari tanggal mulai
+                    mapping = {(start + timedelta(days=i)).isoformat(): int(round(v)) for i, v in enumerate(vals)}
+                if mapping:
                     score = abs(tot - streams) - (1 if _STREAM_HINT.search(nk) else 0) * tol * 0.5
-                    out.append((score, {d.isoformat(): int(round(v)) for d, v in zip(days, vals)}))
+                    out.append((score, mapping))
         # Bentuk B: deret angka murni; pasangkan dengan deret tanggal sepanjang sama, atau urut dari tanggal mulai.
         elif all(_to_num(x) is not None for x in lst):
             vals = [_to_num(x) for x in lst]
             tot = sum(vals)
             if abs(tot - streams) > tol:
                 continue
-            days_n = (end - start).days + 1
             mapping = None
             for other in _iter_lists(data):
                 if len(other) != n or other is lst:
