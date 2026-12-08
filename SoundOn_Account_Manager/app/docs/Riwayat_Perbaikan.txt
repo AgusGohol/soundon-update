@@ -394,3 +394,9 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
 - Pengaturan > Kata sandi: nyalakan/matikan, Ganti kata sandi, Kunci sekarang. Tombol Kunci di sidebar tetap ada.
 - Sudah memakai nama samaran di 4.2.0? Kata sandi lama tetap bisa membuka aplikasi sampai diganti.
 - Lupa kata sandi: hapus file login.json di folder SoundOnAccounts.
+
+4.3.0: Folder aplikasi dirapikan: hanya run_app.bat + folder app.
+- Semua file program, docs, tools, soundon.license, dan update_config.json kini ada di folder app. Di folder utama hanya tersisa run_app.bat (dan folder app).
+- Dipindah otomatis saat versi ini pertama kali dibuka; aplikasi membuka ulang sendiri. Data akun di folder SoundOnAccounts tidak disentuh.
+- Pintasan (shortcut) ke run_app.bat tetap berfungsi. Pintasan ke file lain (mis. install_dependencies.bat) perlu diarahkan ke folder app.
+- File izin baru dari Master boleh ditaruh di folder utama; aplikasi memindahkannya ke folder app saat dibuka.

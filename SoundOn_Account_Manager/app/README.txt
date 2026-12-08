@@ -1,8 +1,10 @@
-Dashboard Distributor (SoundOn Account Manager) 4.2.1
+Dashboard Distributor (SoundOn Account Manager) 4.3.0
 
-Mulai: klik run_app.bat.
-Instal kebutuhan pertama kali: install_dependencies.bat.
-Panduan dan riwayat perbaikan: folder docs.
+Mulai: klik run_app.bat (di luar folder app).
+Semua file program ada di folder app.
+Instal kebutuhan pertama kali: app\install_dependencies.bat.
+Kode Perangkat: app\get-device-id.bat. File izin: app\soundon.license.
+Panduan dan riwayat perbaikan: folder app\docs.
 
 Pembaruan otomatis: atur sekali di Pengaturan > Periksa Pembaruan
 (lihat docs\PANDUAN_PEMBARUAN_OTOMATIS.txt). Setelah itu aplikasi

@@ -23,6 +23,10 @@ if sys.stdout is None or sys.stderr is None:
         print('--- dibuka',time.strftime('%Y-%m-%d %H:%M:%S'))
     except OSError:
         pass
+# 4.3.0: semua file program di subfolder app/, hanya run_app.bat di folder atas (lihat layout.py).
+import layout as _layout
+if _layout.ensure(os.path.dirname(os.path.abspath(__file__))):
+    os._exit(75)
 from artist_finance import save_artist, owner_groups, available_artists, assign_artists, rename_owner, remove_owner
 
 # Izin perangkat SoundOn
@@ -34,7 +38,7 @@ _APP_DIR = os.path.dirname(os.path.abspath(__file__))
 _ok_license, _license_msg = check_license(_APP_DIR)
 if not _ok_license:
     _lr = tk.Tk(); _lr.withdraw()
-    messagebox.showwarning('Izin Perangkat SoundOn', _license_msg + '\n\nJalankan get-device-id.bat lalu kirim Kode Perangkat kepada Master.')
+    messagebox.showwarning('Izin Perangkat SoundOn', _license_msg + '\n\nJalankan get-device-id.bat (di folder app) lalu kirim Kode Perangkat kepada Master.')
     _lr.destroy()
     raise SystemExit(3)
 
@@ -48,7 +52,7 @@ import ui_theme as UI
 from date_picker import PeriodButton, MonthButton
 from ui_theme import (bg_of, BG, SIDE, PANEL, CARD, LINE, WHITE, DIM, MUTED, PURPLE, GREEN, RED, BLUE, AMBER,
                       FONT, RoundedPanel, RoundButton, icon_badge, avatar, pill, menu_button, ACCENTS)
-APP_VERSION='4.2.1'
+APP_VERSION='4.3.0'
 CATEGORY_FILE=os.path.join(BASE,'categories.json')
 INVENTORY_FILE=os.path.join(BASE,'phone_inventory.json')
 DEFAULT_CATEGORIES=['Indonesia','Negara Lain','Belum dikategorikan']
@@ -410,7 +414,7 @@ def open_soundon_page(a, target_url, page_title):
         except Exception as ex:
             msg=str(ex)
             if 'No module named' in msg and 'playwright' in msg:
-                msg='Playwright belum terpasang. Jalankan install_dependencies.bat.'
+                msg='Playwright belum terpasang. Jalankan app\\install_dependencies.bat.'
             ui_call(lambda m=msg:messagebox.showwarning(
                 'Gagal membuka '+page_title,
                 m+'\n\nCoba buka akun lewat tombol Buka, lalu ulangi.',parent=root))
@@ -840,7 +844,7 @@ def start_sync(auto=False,periods=None,only_ids=None,plat=None):
         try:summary=syncer.run(targets);error=None
         except Exception as exc:
             summary=None;error=str(exc)
-            if 'No module named' in error and 'playwright' in error:error='Playwright belum terpasang. Jalankan install_dependencies.bat.'
+            if 'No module named' in error and 'playwright' in error:error='Playwright belum terpasang. Jalankan app\\install_dependencies.bat.'
             _sync_log('ERROR: '+error)
         ui_call(lambda:_finish_sync(summary,error,auto))
     threading.Thread(target=worker,daemon=True).start()
@@ -1202,7 +1206,7 @@ def read_regions(a):
                 ui_call(lambda:finish_regions(a,period,artist_id,regions,url))
         except Exception as ex:
             msg=str(ex)
-            if 'No module named' in msg and 'playwright' in msg:msg='Playwright belum terpasang. Jalankan install_dependencies.bat.'
+            if 'No module named' in msg and 'playwright' in msg:msg='Playwright belum terpasang. Jalankan app\\install_dependencies.bat.'
             ui_call(lambda m=msg:messagebox.showerror('Gagal membaca asal Streams',m,parent=root))
     threading.Thread(target=work,daemon=True).start()
 
@@ -1361,7 +1365,7 @@ def read_visible(a,kind):
                 ui_call(lambda r=result:finish_read(a,kind,period,r))
         except Exception as ex:
             msg=str(ex)
-            if 'No module named' in msg and 'playwright' in msg:msg='Playwright belum terpasang. Jalankan install_dependencies.bat satu kali, lalu coba lagi.'
+            if 'No module named' in msg and 'playwright' in msg:msg='Playwright belum terpasang. Jalankan app\\install_dependencies.bat satu kali, lalu coba lagi.'
             ui_call(lambda m=msg:messagebox.showerror('Gagal membaca halaman',m,parent=root))
     threading.Thread(target=work,daemon=True).start()
 
@@ -1537,7 +1541,7 @@ def refresh():
 def restart_app():
     """Buka ulang aplikasi (dipakai saat mengganti mode tampilan)."""
     app_dir=os.path.dirname(os.path.abspath(__file__))
-    bat=os.path.join(app_dir,'run_app.bat')
+    bat=_layout.launcher_path(app_dir)
     import updater as _upd
     try:
         if _upd.app_command(app_dir):
@@ -1704,7 +1708,7 @@ def _transfer_key(password, salt):
         from cryptography.hazmat.primitives import hashes
         from cryptography.fernet import Fernet
     except ImportError:
-        raise RuntimeError('Library cryptography belum terpasang. Jalankan install_dependencies.bat.')
+        raise RuntimeError('Library cryptography belum terpasang. Jalankan app\\install_dependencies.bat.')
     kdf=PBKDF2HMAC(algorithm=hashes.SHA256(),length=32,salt=salt,iterations=390000)
     return Fernet(base64.urlsafe_b64encode(kdf.derive(password.encode('utf-8'))))
 

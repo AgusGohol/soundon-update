@@ -311,6 +311,8 @@ def _relaunch(app):
         subprocess.Popen(cmd, cwd=str(app), creationflags=DETACHED | CREATE_NO_WINDOW, close_fds=True)
         return
     bat = app / 'run_app.bat'
+    if app.name.lower() == 'app' and (app.parent / 'run_app.bat').exists():
+        bat = app.parent / 'run_app.bat'  # 4.3.0: run_app.bat di folder atas
     if os.name == 'nt' and bat.exists():
         subprocess.Popen(['cmd', '/c', str(bat)], cwd=str(app), creationflags=NEW_CONSOLE, close_fds=True)
     else:

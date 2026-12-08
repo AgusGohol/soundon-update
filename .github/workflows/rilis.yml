@@ -1,5 +1,5 @@
 # Menerbitkan rilis Latest otomatis setiap kali APP_VERSION di soundon_dashboard.py
-# naik ke versi yang belum punya tag. Lihat SoundOn_Account_Manager/docs/CATATAN_PENGEMBANG.md.
+# naik ke versi yang belum punya tag. Lihat SoundOn_Account_Manager/app/docs/CATATAN_PENGEMBANG.md.
 name: Rilis otomatis
 
 on:
@@ -20,7 +20,7 @@ jobs:
     runs-on: ubuntu-latest
     defaults:
       run:
-        working-directory: SoundOn_Account_Manager
+        working-directory: SoundOn_Account_Manager/app
     steps:
       - uses: actions/checkout@v4
 

@@ -9,6 +9,7 @@ Hasil di folder dist/:
 
 Versi dibaca dari APP_VERSION di soundon_dashboard.py.
 soundon.license dan update_config.json tidak pernah dimasukkan ke paket.
+ZIP tetap datar (isi folder app/, tanpa run_app.bat); lihat layout.py.
 """
 import argparse
 import hashlib
@@ -67,6 +68,12 @@ def main():
     for f in ('upload_manager.py',):
         if version not in (APP / f).read_text(encoding='utf-8'):
             print('PERINGATAN: versi %s tidak ditemukan di %s' % (version, f))
+    from layout import LAUNCHER_TEXT
+    launcher = APP.parent / 'run_app.bat'
+    if launcher.exists() and launcher.read_bytes() != LAUNCHER_TEXT.encode('ascii'):
+        sys.exit('run_app.bat di folder atas berbeda dari layout.LAUNCHER_TEXT')
+    if len(LAUNCHER_TEXT.encode('ascii')) >= 534:
+        sys.exit('layout.LAUNCHER_TEXT harus < 534 byte')
     for p, rel in collect():
         if p.suffix == '.py':
             compile(p.read_text(encoding='utf-8-sig'), rel, 'exec')

@@ -1,5 +1,5 @@
 __pycache__/
 *.pyc
-SoundOn_Account_Manager/dist/
-SoundOn_Account_Manager/soundon.license
-SoundOn_Account_Manager/update_config.json
+SoundOn_Account_Manager/app/dist/
+SoundOn_Account_Manager/app/soundon.license
+SoundOn_Account_Manager/app/update_config.json

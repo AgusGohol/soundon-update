@@ -3,7 +3,7 @@
 Untuk Claude (atau pengembang lain) yang melanjutkan aplikasi ini di sesi baru.
 
 ## Sumber kode
-- Kode terbaru = folder `SoundOn_Account_Manager/` di repo `AgusGohol/soundon-update`
+- Kode terbaru = folder `SoundOn_Account_Manager/app/` (+ `SoundOn_Account_Manager/run_app.bat`) di repo `AgusGohol/soundon-update`
   (sejak 3.16.1). PENTING: sebelum mengubah apa pun, bandingkan APP_VERSION di repo dengan versi
   rilis Latest. Rilis bisa juga diterbitkan dari luar repo (unggah manual);
   bila rilis lebih baru, ambil kode dari ZIP rilis itu, commit ke repo, baru lanjut. ZIP rilis:
@@ -46,6 +46,11 @@ Untuk Claude (atau pengembang lain) yang melanjutkan aplikasi ini di sesi baru.
 - Cover (4.1.0): `cover_mode` 'Otomatis' (bawaan, juga nilai lama 'AI SoundOn') = `cover_art.ensure(job)` membuat
   PNG 3000x3000 tanpa teks (Python murni, tanpa Pillow) lalu diunggah sebagai file; 'AI SoundOn (premium)' = tombol
   Generate AI cover SoundOn (khusus premium); 'File' = gambar pengguna.
+- Susunan folder (4.3.0): di komputer pengguna hanya `run_app.bat` + folder `app/` (semua program, docs, tools,
+  soundon.license, update_config.json). ZIP rilis tetap DATAR (tanpa run_app.bat) agar updater lama bisa memasang;
+  `layout.ensure()` di awal `soundon_dashboard.py` memindah susunan lama ke `app/` lalu membuka ulang, dan dari `app/`
+  menulis `run_app.bat` atas (`layout.LAUNCHER_TEXT`, harus < 534 byte) serta menghapus sisa file lama di folder atas.
+  Ubah peluncur hanya lewat `LAUNCHER_TEXT` (salinan repo `../run_app.bat` harus sama).
 - Kata sandi (4.2.1): `app_login.gate(root)` dipanggil sebelum sidebar dibuat (root disembunyikan sampai lolos).
   Hanya satu kata sandi (tanpa email/nama), hash PBKDF2-SHA256 200k + salt di `~/SoundOnAccounts/login.json`
   (`{'enabled', 'password': {salt, hash, created}}`). login.json 4.2.0 (`users`) tetap diterima sampai sandi diganti.
