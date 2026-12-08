@@ -457,3 +457,8 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
 - Memperbaiki bug: setelah membuka jendela "Data per hari" (4.6.0), roda mouse berhenti menggulir di SEMUA halaman. Penyebabnya jendela itu menghapus pengendali gulir global; kini jendela rincian memakai pengendali gulir aplikasi (WheelScroller) sehingga gulir di dashboard, daftar, dan dialog kembali normal.
 - Jendela rincian dipercantik: kartu ringkasan (Total streams, jumlah artis, rata-rata/hari, hari tertinggi), header bertitik warna akun, baris tanggal menampilkan nama hari, baris selang-seling, dan ukuran jendela menyesuaikan jumlah kolom.
 - Tutup-buka aplikasi (pastikan 4.6.1). Gulir langsung normal; tidak perlu sinkron ulang.
+
+4.7.0: Mode diagnostik data — langkah pertama merekam SEMUA data SoundOn.
+- Saat Sinkron, untuk 2 akun pertama aplikasi kini mencatat di log: semua kartu ringkasan yang terlihat di halaman Analytics (mis. Streams, Pendengar, Saves/Disimpan, dan metrik TikTok bila ada) beserta daftar metrik yang ditemukan di data mentah SoundOn.
+- Tujuannya: memastikan desain dashboard baru (sedang dikerjakan) menampilkan SEMUA data yang benar-benar tersedia di akun Anda.
+- Tidak ada perubahan tampilan di versi ini. Silakan Sinkron 1 akun lalu kirim baris log yang diawali [DIAG] ke pengembang.

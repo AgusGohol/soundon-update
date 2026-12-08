@@ -540,6 +540,65 @@ CARD_JS = r"""(labels) => {
 }"""
 CARD_LABELS = {'streams': ['Streams'], 'listeners': ['Listeners', 'Pendengar']}
 
+# Diagnostik: kumpulkan SEMUA kartu ringkasan (label + angka) yang terlihat di halaman,
+# supaya kita tahu metrik apa saja yang ditampilkan SoundOn (Saves, TikTok, dll.).
+ALL_CARDS_JS = r"""() => {
+  const num = /^[\d.,]+\s*(K|M|B|rb|jt|ribu|juta|%)?$/i;
+  const isNum = t => num.test(t) && /\d/.test(t);
+  const leaves = el => [...el.querySelectorAll('*')].filter(x => x.children.length === 0 && x.textContent.trim());
+  const out = []; const seen = new Set();
+  for (const el of leaves(document.body)) {
+    const t = el.textContent.trim();
+    if (!isNum(t) || el.closest('th,thead,table')) continue;
+    let card = el.parentElement, label = '';
+    for (let k = 0; k < 3 && card && !label; k++, card = card.parentElement) {
+      for (const x of leaves(card)) {
+        const lt = x.textContent.trim();
+        if (x !== el && lt && lt.length <= 28 && !isNum(lt) && /[A-Za-z]/.test(lt)) { label = lt; break; }
+      }
+    }
+    if (!label) continue;
+    const key = label + '=' + t;
+    if (seen.has(key)) continue; seen.add(key);
+    out.push({label, value: t});
+    if (out.length >= 40) break;
+  }
+  return out;
+}"""
+
+# kata kunci metrik yang kita cari di badan JSON mentah (untuk diagnostik + penangkapan nanti)
+_METRIC_HINTS = ('stream', 'listener', 'pendengar', 'save', 'disimpan', 'like', 'suka',
+                 'view', 'tampilan', 'video', 'follow', 'revenue', 'earning', 'royalt',
+                 'balance', 'saldo', 'income', 'store', 'platform', 'spotify', 'apple',
+                 'youtube', 'tiktok', 'amount', 'count', 'total')
+
+def metrics_report(texts, limit=60):
+    """Ringkas angka bertanda-nama di badan JSON mentah: 'kunci=nilai' untuk kunci yang
+    cocok kata kunci metrik. Membantu melihat data apa yang sebenarnya dikirim SoundOn."""
+    found = {}
+    def walk(obj, path=''):
+        if len(found) >= limit:
+            return
+        if isinstance(obj, dict):
+            for k, v in obj.items():
+                kl = str(k).lower()
+                if isinstance(v, (int, float)) and not isinstance(v, bool):
+                    if any(h in kl for h in _METRIC_HINTS):
+                        found.setdefault(str(k), v)
+                else:
+                    walk(v, kl)
+        elif isinstance(obj, list):
+            for v in obj[:8]:
+                walk(v, path)
+    for t in texts:
+        if len(found) >= limit:
+            break
+        try:
+            walk(json.loads(t))
+        except Exception:
+            continue
+    return found
+
 
 def read_card_fallback(page, kind):
     try:
@@ -591,6 +650,15 @@ class Syncer:
         self.read_balance, self.on_balance = read_balance, on_balance      # saldo (My Earnings)
         self.read_regions, self.on_region = read_regions, on_region        # asal Streams per artis
         self.on_transactions = on_transactions                             # riwayat transaksi (rekap bulanan)
+        self._diag_left = 2                 # diagnostik lengkap untuk 2 akun pertama (lihat semua data SoundOn)
+        self._diag_lock = threading.Lock()
+
+    def _diag_take(self):
+        with self._diag_lock:
+            if self._diag_left > 0:
+                self._diag_left -= 1
+                return True
+            return False
 
     # ------------------------------------------------------------ helpers
     def _sleep(self, seconds):
@@ -1088,6 +1156,21 @@ class Syncer:
                 self.log('  %s: Stream harian belum tersimpan (JSON %d) — %s'
                          % (a.get('name', ''), len(captured),
                             _daily_report(captured, s_shown, e_shown, int(streams))))
+            # ---- DIAGNOSTIK: lihat semua data SoundOn (2 akun pertama) ----
+            if self._diag_take():
+                try:
+                    cards = page.evaluate(ALL_CARDS_JS) or []
+                    self.log('  [DIAG %s] kartu di halaman Analytics (%d):' % (a.get('name', ''), len(cards)))
+                    for c in cards:
+                        self.log('    • %s = %s' % (c.get('label', ''), c.get('value', '')))
+                except Exception as exc:
+                    self.log('  [DIAG] gagal baca kartu: %s' % str(exc)[:120])
+                try:
+                    mr = metrics_report(captured)
+                    self.log('  [DIAG] metrik di JSON mentah (%d): %s'
+                             % (len(mr), ', '.join('%s=%s' % (k, v) for k, v in list(mr.items())[:40]) or '—'))
+                except Exception as exc:
+                    self.log('  [DIAG] gagal ringkas JSON: %s' % str(exc)[:120])
             record = {'start': self.start.isoformat(), 'end': self.end.isoformat(), 'platform': self.platform,
                       'streams': int(streams), 'listeners': int(listeners),
                       'updated': datetime.now().strftime('%Y-%m-%d %H:%M:%S'), 'source': 'sinkron otomatis',
