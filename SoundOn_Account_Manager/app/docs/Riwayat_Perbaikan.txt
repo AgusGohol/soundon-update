@@ -452,3 +452,8 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
 - Data per-artis dibaca otomatis saat Sinkron (dikelompokkan dari data Analytics SoundOn, divalidasi agar jumlahnya mendekati total akun). Untuk akun yang per-artisnya belum terbaca, jendela menampilkan streams total per hari dan mengajak sinkron ulang.
 - Tombol Ekspor CSV di jendela rincian untuk menyimpan tabel per hari.
 - Tutup-buka aplikasi (pastikan 4.6.0), lalu Sinkron sekali lagi agar rincian per-artis terisi.
+
+4.6.1: Perbaikan gulir (scroll) di seluruh aplikasi + tampilan rincian lebih rapi.
+- Memperbaiki bug: setelah membuka jendela "Data per hari" (4.6.0), roda mouse berhenti menggulir di SEMUA halaman. Penyebabnya jendela itu menghapus pengendali gulir global; kini jendela rincian memakai pengendali gulir aplikasi (WheelScroller) sehingga gulir di dashboard, daftar, dan dialog kembali normal.
+- Jendela rincian dipercantik: kartu ringkasan (Total streams, jumlah artis, rata-rata/hari, hari tertinggi), header bertitik warna akun, baris tanggal menampilkan nama hari, baris selang-seling, dan ukuran jendela menyesuaikan jumlah kolom.
+- Tutup-buka aplikasi (pastikan 4.6.1). Gulir langsung normal; tidak perlu sinkron ulang.
