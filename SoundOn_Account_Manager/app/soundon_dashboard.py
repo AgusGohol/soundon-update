@@ -52,7 +52,7 @@ import ui_theme as UI
 from date_picker import PeriodButton, MonthButton
 from ui_theme import (bg_of, BG, SIDE, PANEL, CARD, LINE, WHITE, DIM, MUTED, PURPLE, GREEN, RED, BLUE, AMBER,
                       FONT, RoundedPanel, RoundButton, icon_badge, avatar, pill, menu_button, ACCENTS)
-APP_VERSION='4.17.0'
+APP_VERSION='4.18.0'
 CATEGORY_FILE=os.path.join(BASE,'categories.json')
 INVENTORY_FILE=os.path.join(BASE,'phone_inventory.json')
 DEFAULT_CATEGORIES=['Indonesia','Negara Lain','Belum dikategorikan']
@@ -2483,6 +2483,103 @@ def render_active_page():
         v['month'].trace_add('write',lambda *_:root.after_idle(render_active_page))
         update_tables()
         if not accounts:label(page_body,'Belum ada akun.',12,DIM).pack(pady=20)
+    elif active_page=='Bandingkan':
+        # Bandingkan tren Streams harian antar akun dalam satu grafik (pakai daily_streams).
+        import math
+        v=get_compare_vars();clear_traces(v.values())
+        PERIODS=[('7 hari',7),('28 hari',28),('90 hari',90),('180 hari',180)]
+        pmap=dict(PERIODS);days=pmap.get(v['period'].get(),28)
+        today=date.today()
+        dates=[today-timedelta(days=days-1-i) for i in range(days)]
+        prevd=[d-timedelta(days=days) for d in dates]
+        def win_vals(a,ds):
+            store=a.get('daily_streams') or {}
+            return [store.get(d.isoformat()) for d in ds]
+        have=[]
+        for a in accounts:
+            vals=win_vals(a,dates)
+            if any(x is not None for x in vals):
+                cur=sum(x or 0 for x in vals)
+                prev=sum(x or 0 for x in win_vals(a,prevd))
+                have.append([cur,prev,a,vals])
+        have.sort(key=lambda r:r[0],reverse=True)
+        grand=sum(r[0] for r in have)
+        # ---- Bagian tetap: periode + urut + cari + ringkasan
+        top=fixed_area()
+        bar_f=tk.Frame(top,bg=PANEL);bar_f.pack(fill='x',pady=(0,12))
+        label(bar_f,'PERIODE',8,MUTED,bold=True).pack(side='left',padx=(0,8))
+        DC.Segmented(bar_f,[p for p,_ in PERIODS],v['period'].get(),
+                     lambda val:(v['period'].set(val),root.after_idle(render_active_page))).pack(side='left')
+        ttk.Combobox(bar_f,textvariable=v['sort'],values=['Streams terbanyak','Pertumbuhan tertinggi','Nama A–Z'],
+                     state='readonly',style='Dark.TCombobox',width=20).pack(side='left',padx=(12,8))
+        UI.search_entry(bar_f,v['q'],'Cari akun…',width=20).pack(side='right')
+        avg=round(grand/days) if days else 0
+        best=have[0][2]['name'] if have else '—'
+        stat_row(top,[('Akun dengan data','users',str(len(have)),f'dari {len(accounts)} akun {ACTIVE_DIST[0]}'),
+                      ('Total streams','wave',number(grand),f'{days} hari terakhir · Semua Platform'),
+                      ('Rata-rata / hari','pulse',number(avg),'gabungan semua akun'),
+                      ('Akun teratas','flag',short_name(best,16),(number(have[0][0])+' streams') if have else '—')])
+        # ---- Grafik garis multi-akun (maks. 8 akun teratas; dikelompokkan agar label rapi)
+        bucket=max(1,math.ceil(days/14));bidx=[]
+        i=0
+        while i<days:
+            bidx.append((i,min(i+bucket,days)));i+=bucket
+        def blabels():
+            labs=[];full=[]
+            for a,b in bidx:
+                d0=dates[a];d1=dates[b-1]
+                labs.append(f'{d0.day} {_MONTHS_ID[d0.month-1]}')
+                full.append(f'{d0.day}–{d1.day} {_MONTHS_ID[d1.month-1]} {d1.year}' if b-a>1 else f'{d0.day} {_MONTHS_ID[d0.month-1]} {d0.year}')
+            return labs,full
+        def bucketize(vals):
+            out=[]
+            for a,b in bidx:
+                seg=[x for x in vals[a:b] if x is not None]
+                out.append(sum(seg) if seg else None)
+            return out
+        labs,full=blabels()
+        chart=DC.LineChart(page_body,'Tren Streams harian per akun',height=300)
+        chart.pack(fill='x',padx=12,pady=(0,12))
+        topn=have[:8]
+        for rank,r in enumerate(have):
+            _account_daily_color[r[2].get('id')]=DC.daily_color(rank)
+        series=[(short_name(r[2]['name'],16),DC.daily_color(rank),bucketize(r[3])) for rank,r in enumerate(topn)]
+        chart.set(number(grand)+'  ·  '+v['period'].get(),labs,series,
+                  empty=('Belum ada data harian untuk dibandingkan.\nData per hari dibaca dari grafik Analytics saat Sinkron berikutnya.'
+                         if is_soundon() else f'Perbandingan harian otomatis baru tersedia untuk SoundOn.\nStream harian {ACTIVE_DIST[0]} diisi manual.'))
+        if len(have)>len(topn):
+            label(page_body,f'Grafik menampilkan 8 akun teratas. Semua {len(have)} akun ada di tabel di bawah.',9,MUTED).pack(anchor='w',padx=24,pady=(0,8))
+        # ---- Tabel peringkat: akun · streams (bar) · porsi · perubahan
+        tbl=DC.GroupTable(page_body,[('akun','AKUN',40,'w'),('total','STREAMS',26,'e'),('share','PORSI',14,'e'),('chg','vs PERIODE LALU',20,'e')],
+                          actions_width=96,empty_text=('Belum ada akun dengan data harian pada periode ini.' if is_soundon()
+                                                       else 'Perbandingan harian otomatis baru tersedia untuk SoundOn.'))
+        tbl.pack(fill='x',padx=12,pady=(0,12))
+        hi=have[0][0] if have else 1
+        def fill_cmp(*_):
+            if not tbl.winfo_exists():return
+            q=v['q'].get().strip().casefold();key=v['sort'].get()
+            src=list(have)
+            if key=='Nama A–Z':src.sort(key=lambda r:r[2]['name'].casefold())
+            elif key=='Pertumbuhan tertinggi':src.sort(key=lambda r:((r[0]-r[1])/r[1]) if r[1] else (9 if r[0] else 0),reverse=True)
+            else:src.sort(key=lambda r:r[0],reverse=True)
+            vis=[r for r in src if not q or q in r[2]['name'].casefold() or q in str(r[2]['id'])]
+            rows=[{'kind':'group','title':'Perbandingan akun','sub':f'{len(vis)} dari {len(have)} akun · {days} hari',
+                   'right':number(grand)+' streams'}]
+            for cur,prev,a,vals in vis:
+                if prev:d=(cur-prev)/prev*100;chg=(f'{d:+.0f}%',GREEN if d>=0 else RED,True)
+                elif cur:chg=('baru',GREEN,True)
+                else:chg=('—',MUTED,False)
+                col=_account_daily_color.get(a.get('id')) or PURPLE
+                rows.append({'kind':'item','name':a['name'],'accent':col,
+                    'cells':{'akun':(a['name'],WHITE,True),'total':(number(cur),WHITE,True),
+                             'share':(_pct(cur,grand),DIM,False),'chg':chg},
+                    'subs':{'akun':f'{account_category(a)} · #{a["id"]}','total':f'± {number(round(cur/days))}/hari','chg':(f'{number(prev)} sebelumnya' if prev else 'tanpa pembanding')},
+                    'bars':{'total':(cur/hi) if hi else 0},
+                    'actions':[('Harian',lambda a=a:open_artist_detail(a),False)]})
+            tbl.set(rows)
+        for k in ('q','sort'):v[k].trace_add('write',fill_cmp)
+        fill_cmp()
+        if not accounts:label(page_body,'Belum ada akun.',12,DIM).pack(pady=20)
     elif active_page=='Inventaris HP':
         assigned=assigned_phone_count()
         others={k:phone_inventory[k] for k in ('tersedia','service','rusak','tidak_terpakai')}
@@ -2676,13 +2773,14 @@ def render_active_page():
             label(r,val,9,WHITE).pack(side='left')
         label(loc,'Backup JSON tidak mencakup profil Chrome. Pembaruan aplikasi tidak menyentuh folder data.',9,DIM).pack(anchor='w',pady=(8,0))
 
-PER_DISTRIBUTOR_PAGES=('Dashboard','Daftar Akun','Analytics','Penghasilan')
+PER_DISTRIBUTOR_PAGES=('Dashboard','Daftar Akun','Analytics','Penghasilan','Bandingkan')
 def page_subtitle_text(name):
     d=ACTIVE_DIST[0]
     return {'Semua Distributor':'Ringkasan gabungan semua distributor. Klik kartu distributor untuk membuka halamannya.',
             'Daftar Akun':f'{d}  ·  Kelola pemilik, artis, dan akun {d}.',
             'Analytics':f'{d}  ·  Bandingkan Streams dan Pendengar berdasarkan negara.'+('' if is_soundon() else ' Asal Streams otomatis baru tersedia untuk SoundOn.'),
             'Penghasilan':f'{d}  ·  Pantau saldo tersedia dan pendapatan bulanan seluruh akun.',
+            'Bandingkan':f'{d}  ·  Bandingkan tren Streams harian antar akun dalam satu grafik.',
             'Inventaris HP':'Pantau HP dipakai akun (semua distributor), tersedia, service, rusak, dan tidak terpakai.',
             'Pengaturan':'Atur distributor, data, transfer akun, dan pembaruan Dashboard Distributor.'}.get(name,'')
 
@@ -2818,7 +2916,7 @@ def update_distributor_chrome():
         for w in hero_actions.winfo_children():w.pack_forget()
         for w in (_hero_soundon if is_soundon() else _hero_manual):w.pack(side='left',padx=(0,8))
     except NameError:pass
-for title,icon_name in [('Dashboard','home'),('Daftar Akun','users'),('Analytics','chart'),('Penghasilan','wallet')]:
+for title,icon_name in [('Dashboard','home'),('Daftar Akun','users'),('Analytics','chart'),('Penghasilan','wallet'),('Bandingkan','pulse')]:
     _nav(nav,title,icon_name)
 label(nav,'UMUM',8,MUTED,bold=True).pack(anchor='w',padx=12,pady=(14,4))
 for title,icon_name in [('Inventaris HP','phone'),('Pengaturan','gear')]:
@@ -3145,6 +3243,14 @@ def get_earnings_vars():
                               sort=tk.StringVar(value='Saldo terbesar'),q=tk.StringVar(),
                               month=tk.StringVar(value=_last_full_month()))
     return _earnings_vars
+
+_compare_vars={}
+def get_compare_vars():
+    """Pilihan halaman Bandingkan (tetap selama aplikasi terbuka)."""
+    if not _compare_vars:
+        _compare_vars.update(period=tk.StringVar(value='28 hari'),sort=tk.StringVar(value='Streams terbanyak'),
+                             q=tk.StringVar())
+    return _compare_vars
 
 def open_region_warnings():
     """Buka Analytics dengan filter "Ada peringatan"."""

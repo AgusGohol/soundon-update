@@ -519,3 +519,10 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
 - "Perlu login" di legenda status kini kuning (amber) agar tetap beda dari hijau "Berhasil".
 - Tata letak lebih ringkas: kartu KPI & TikTok lebih pendek, jarak antarbagian dirapatkan, tinggi grafik/daftar dikurangi — lebih banyak muat tanpa banyak menggulir.
 - Tutup-buka aplikasi (pastikan 4.17.0) untuk melihatnya.
+
+4.18.0: Halaman baru "Bandingkan" (tahap 1 meniru konsol web).
+- Menu baru di sidebar (setelah Penghasilan): Bandingkan.
+- Grafik satu layar berisi tren Streams harian SEMUA akun (8 akun teratas sebagai garis berwarna), pilihan periode 7/28/90/180 hari.
+- Tabel peringkat akun: total Streams + batang porsi, persen porsi, dan perubahan vs periode sebelumnya (naik hijau / turun merah). Tombol "Harian" membuka rincian per hari akun itu.
+- Pencarian akun + urutan (Streams terbanyak / Pertumbuhan tertinggi / Nama A-Z).
+- Data dari daily_streams SoundOn; distributor lain menyusul saat pembacaan harian didukung.
