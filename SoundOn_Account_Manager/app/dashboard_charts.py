@@ -13,10 +13,10 @@ Semua komponen menggambar ulang sendiri saat ukurannya berubah.
 import math
 import tkinter as tk
 
-from ui_theme import (PANEL, CARD, WHITE, DIM, MUTED, PURPLE, GREEN, RED, INK, THEME, FONT,
+from ui_theme import (PANEL, CARD, WHITE, DIM, MUTED, PURPLE, GREEN, RED, AMBER, INK, THEME, FONT,
                       mix, rounded_rect, draw_icon, text_width)
 
-ACCENT = PURPLE                     # aksen utama (merah-oranye pada mode gelap)
+ACCENT = PURPLE                     # aksen utama (hijau pada mode gelap)
 GLOW = 0.13 if THEME == 'dark' else 0    # kekuatan gradien putih di bagian atas panel (mode gelap)
 # Batas peringatan Asal Streams per artis (persen, "lebih dari").
 WARN_US = 80
@@ -170,7 +170,7 @@ class MetricTile(_Surface):
     """Kartu metrik ringkas untuk dashboard baru: lencana ikon, label, nilai besar,
     chip delta, dan grafik mini. Mendukung status 'belum tersedia' yang rapi."""
 
-    def __init__(self, parent, title, icon, accent=ACCENT, height=112):
+    def __init__(self, parent, title, icon, accent=ACCENT, height=98):
         super().__init__(parent, height, CARD, 16, width=150)
         self.title, self.icon, self.accent = title, icon, accent
         self.value, self.sub, self.delta, self.delta_color = '—', '', '', GREEN
@@ -444,7 +444,7 @@ class BarList(_Surface):
 # ---------------------------------------------------------------- aktivitas & status
 STATUS_STYLE = {
     'OK': ('Berhasil', GREEN, 'check'),
-    'LOGIN': ('Perlu login', ACCENT, 'key'),
+    'LOGIN': ('Perlu login', AMBER, 'key'),
     'GAGAL': ('Gagal', RED, 'alert'),
     'LEWATI': ('Dilewati', MUTED, 'circle'),
 }

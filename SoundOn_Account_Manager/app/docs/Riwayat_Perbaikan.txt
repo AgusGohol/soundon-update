@@ -513,3 +513,9 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
 4.16.0: Poles tampilan (UI) — tetap gelap modern + aksen oranye.
 - Grafik garis yang belum cukup data kini menampilkan keadaan kosong yang rapi (ikon + pesan di tengah), bukan kotak kosong dengan grid/label bulan yang tampak rusak. Berlaku di Dashboard, Daftar Akun, dan Penghasilan.
 - Ikon menu aktif di sidebar kini berwarna oranye (aksen) agar item yang sedang dibuka lebih menonjol.
+
+4.17.0: Warna aksen HIJAU + tata letak lebih ringkas (sesuai permintaan).
+- Aksen utama diubah dari oranye menjadi hijau (tombol, menu aktif, ikon, grafik) — berlaku di mode gelap & terang.
+- "Perlu login" di legenda status kini kuning (amber) agar tetap beda dari hijau "Berhasil".
+- Tata letak lebih ringkas: kartu KPI & TikTok lebih pendek, jarak antarbagian dirapatkan, tinggi grafik/daftar dikurangi — lebih banyak muat tanpa banyak menggulir.
+- Tutup-buka aplikasi (pastikan 4.17.0) untuk melihatnya.

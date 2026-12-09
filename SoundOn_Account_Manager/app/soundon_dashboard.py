@@ -52,7 +52,7 @@ import ui_theme as UI
 from date_picker import PeriodButton, MonthButton
 from ui_theme import (bg_of, BG, SIDE, PANEL, CARD, LINE, WHITE, DIM, MUTED, PURPLE, GREEN, RED, BLUE, AMBER,
                       FONT, RoundedPanel, RoundButton, icon_badge, avatar, pill, menu_button, ACCENTS)
-APP_VERSION='4.16.0'
+APP_VERSION='4.17.0'
 CATEGORY_FILE=os.path.join(BASE,'categories.json')
 INVENTORY_FILE=os.path.join(BASE,'phone_inventory.json')
 DEFAULT_CATEGORIES=['Indonesia','Negara Lain','Belum dikategorikan']
@@ -2977,18 +2977,18 @@ _ov_canvas.bind('<Configure>',_ov_set_width)
 
 def _ov_section(title,icon,sub=''):
     """Judul bagian + bingkai isi (dikembalikan)."""
-    head=tk.Frame(ov_inner,bg=BG);head.pack(fill='x',pady=(6,8))
+    head=tk.Frame(ov_inner,bg=BG);head.pack(fill='x',pady=(2,5))
     badge=tk.Canvas(head,width=22,height=22,bg=BG,highlightthickness=0);badge.pack(side='left')
     UI.draw_icon(badge,icon,3,3,16,PURPLE)
     tk.Label(head,text='  '+title,font=(FONT,13,'bold'),fg=WHITE,bg=BG).pack(side='left')
     if sub:tk.Label(head,text=sub,font=(FONT,9),fg=MUTED,bg=BG).pack(side='left',padx=(10,0),pady=(4,0))
-    body=tk.Frame(ov_inner,bg=BG);body.pack(fill='x',pady=(0,8))
+    body=tk.Frame(ov_inner,bg=BG);body.pack(fill='x',pady=(0,6))
     return body
 
 # Bagian: Streaming (grafik bulanan + akun teratas)
 _sec_stream=_ov_section('Streaming','music','Streams per bulan & akun teratas')
-line_chart=DC.LineChart(_sec_stream,'Streams per bulan',height=210)
-bar_chart=DC.BarChart(_sec_stream,'Akun teratas · periode ini',height=210)
+line_chart=DC.LineChart(_sec_stream,'Streams per bulan',height=182)
+bar_chart=DC.BarChart(_sec_stream,'Akun teratas · periode ini',height=182)
 # Bagian: TikTok (menunggu data sinkron)
 _sec_tt=_ov_section('TikTok','video','Video, tampilan & suka')
 tile_tt_video=DC.MetricTile(_sec_tt,'Video','video')
@@ -2999,14 +2999,14 @@ for t in (tile_tt_video,tile_tt_views,tile_tt_likes):t.set_unavailable('menunggu
 _sec_pay=_ov_section('Penghasilan','coins','Pendapatan, penarikan & saldo')
 tile_income=DC.MetricTile(_sec_pay,'Pendapatan','coins')
 tile_royalti=DC.MetricTile(_sec_pay,'Penarikan','export')
-balance_list=DC.BarList(_sec_pay,'Saldo tersedia',height=184)
+balance_list=DC.BarList(_sec_pay,'Saldo tersedia',height=158)
 # Bagian: Per toko (Spotify, Apple Music, dll. — dari data sinkron)
 _sec_store=_ov_section('Per toko','store','Streams per toko (Spotify, Apple Music, dll.)')
-store_bars=DC.BarList(_sec_store,'Streams per toko',height=340)
+store_bars=DC.BarList(_sec_store,'Streams per toko',height=250)
 # Bagian: Sinkron (aktivitas + status)
 _sec_sync=_ov_section('Sinkron','sync','Aktivitas & status akun')
-activity=DC.Activity(_sec_sync,'Aktivitas sinkron terakhir',on_link=open_sync_log,height=184)
-status_grid=DC.StatusGrid(_sec_sync,'Status sinkron akun',height=184)
+activity=DC.Activity(_sec_sync,'Aktivitas sinkron terakhir',on_link=open_sync_log,height=158)
+status_grid=DC.StatusGrid(_sec_sync,'Status sinkron akun',height=158)
 
 def _reflow_overview():
     """Tata ulang isi tiap bagian menyesuaikan lebar (responsif)."""
