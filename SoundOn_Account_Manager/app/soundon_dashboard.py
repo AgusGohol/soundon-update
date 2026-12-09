@@ -52,7 +52,7 @@ import ui_theme as UI
 from date_picker import PeriodButton, MonthButton
 from ui_theme import (bg_of, BG, SIDE, PANEL, CARD, LINE, WHITE, DIM, MUTED, PURPLE, GREEN, RED, BLUE, AMBER,
                       FONT, RoundedPanel, RoundButton, icon_badge, avatar, pill, menu_button, ACCENTS)
-APP_VERSION='4.30.0'
+APP_VERSION='4.31.0'
 CATEGORY_FILE=os.path.join(BASE,'categories.json')
 INVENTORY_FILE=os.path.join(BASE,'phone_inventory.json')
 DEFAULT_CATEGORIES=['Indonesia','Negara Lain','Belum dikategorikan']
@@ -3276,7 +3276,7 @@ def _nav(parent,title,icon_name):
 _nav(nav,'Semua Distributor','grid')
 # Pemilih distributor: halaman di bawahnya menampilkan distributor ini.
 _dist_head=tk.Frame(nav,bg=SIDE);_dist_head.pack(fill='x',pady=(14,4))
-label(_dist_head,'DISTRIBUTOR',8,MUTED,bold=True).pack(side='left',padx=(12,0))
+label(_dist_head,UI.caps('DISTRIBUTOR'),8,MUTED,bold=True).pack(side='left',padx=(12,0))
 _dist_holder=tk.Frame(nav,bg=SIDE);_dist_holder.pack(fill='x',pady=(0,4))
 def update_distributor_chrome():
     """Sidebar, judul, dan tombol Dashboard mengikuti distributor aktif."""
@@ -3295,10 +3295,10 @@ def update_distributor_chrome():
 # Notifikasi, Bandingkan. (Rilisan & Log sinkron menyusul di tahap berikutnya.)
 for title,icon_name in [('Dashboard','home'),('Daftar Akun','users'),('Lagu','headphones'),('Royalti','coins'),('Rilisan','music'),('Notifikasi','info'),('Bandingkan','pulse')]:
     _nav(nav,title,icon_name)
-label(nav,'LAINNYA',8,MUTED,bold=True).pack(anchor='w',padx=12,pady=(14,4))
+label(nav,UI.caps('LAINNYA'),8,MUTED,bold=True).pack(anchor='w',padx=12,pady=(14,4))
 for title,icon_name in [('Analytics','chart'),('Penghasilan','wallet'),('Negara','globe')]:
     _nav(nav,title,icon_name)
-label(nav,'UMUM',8,MUTED,bold=True).pack(anchor='w',padx=12,pady=(14,4))
+label(nav,UI.caps('UMUM'),8,MUTED,bold=True).pack(anchor='w',padx=12,pady=(14,4))
 for title,icon_name in [('Inventaris HP','phone'),('Pengaturan','gear')]:
     _nav(nav,title,icon_name)
 def launch_upload_manager():

@@ -612,3 +612,15 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
 - Halaman Ringkasan kini punya bagian "Negara teratas": perkiraan Streams per negara (6 teratas),
   seperti konsol web. Rincian lengkap tetap di menu Negara.
 - Terisi otomatis bila "Baca juga Asal Streams" aktif saat Sinkron akun SoundOn.
+
+4.31.0: Perombakan tampilan — gaya lebih modern & bersih (design system baru).
+- Tangga elevasi warna baru (latar → panel → kartu → sorot) agar panel terasa berlapis tanpa bayangan;
+  garis pemisah halus (hairline) menggantikan isian tebal; kilau gradien dibuat tipis.
+- Label kartu, header tabel, dan judul grup sidebar kini HURUF BESAR dengan jarak antar-huruf (gaya dasbor).
+- Kartu KPI: lencana ikon kotak-membulat beraksen emas, angka lebih menonjol.
+- Tabel: header bergaris halus (tanpa bilah terisi), baris tanpa belang, sorot baris lembut,
+  batang proporsi lebih tipis di jalur netral.
+- Tombol-tab (Segmented) memakai gaya netral terangkat (bukan emas penuh); emas kini hanya untuk
+  menu aktif, tombol utama, garis grafik, dan batang proporsi.
+- Menu sidebar aktif: latar bertint emas lembut + garis aksen membulat.
+- Teks tombol utama digelapkan agar kontras di atas emas.

@@ -38,18 +38,26 @@ PALETTES = {
     # Gelap: hitam-grafit dengan aksen hijau (sejak 4.17.0). PURPLE = warna aksen utama (nama token tetap).
     # PURPLE = token aksen utama (dipakai di seluruh app). Disamakan dengan konsol web
     # "Jamal Sound": emas/amber. GREEN tetap untuk status positif (Aktif, bisa ditarik, Terkirim).
-    'dark': dict(BG='#0a0a0b', SIDE='#09090a', PANEL='#141416', CARD='#1b1b1e', CARD_HI='#242428',
-                 LINE='#2b2b30', WHITE='#f4f4f5', DIM='#a1a1aa', MUTED='#6c6c75', PURPLE='#eca23e',
-                 GREEN='#36d07a', RED='#f0435a', BLUE='#6ea8fe', AMBER='#eca23e'),
-    'light': dict(BG='#eef1f7', SIDE='#ffffff', PANEL='#ffffff', CARD='#f5f7fb', CARD_HI='#eaeef5',
-                  LINE='#dfe4ee', WHITE='#18213a', DIM='#56647b', MUTED='#8692a6', PURPLE='#b5790c',
-                  GREEN='#0e9f6e', RED='#dc4560', BLUE='#2b80ea', AMBER='#b5790c'),
+    # Tangga elevasi (4.31.0): tiap tingkat sedikit lebih terang + sedikit lebih hangat
+    # agar panel terasa "mengambang" tanpa bayangan. HOVER untuk sorotan baris/kartu/nav.
+    # LINE_SOFT = garis rambut pemisah di DALAM kartu; LINE = tepi luar kartu.
+    # ACCENT_HI/ACCENT_DIM = turunan emas (sorot & latar lembut); *_DIM = latar lencana status.
+    'dark': dict(BG='#0a0a0c', SIDE='#08080a', PANEL='#151518', CARD='#1c1c21', CARD_HI='#26262c',
+                 HOVER='#2e2e35', LINE='#2a2a30', LINE_SOFT='#201f25', WHITE='#f4f4f5', DIM='#a1a1aa',
+                 MUTED='#6c6c75', PURPLE='#eca23e', ACCENT_HI='#f2b85f', ACCENT_DIM='#3a2f1c',
+                 GREEN='#36d07a', GREEN_DIM='#17311f', RED='#f0435a', RED_DIM='#331a1f', BLUE='#6ea8fe', AMBER='#eca23e'),
+    'light': dict(BG='#f6f6f7', SIDE='#efeff1', PANEL='#ffffff', CARD='#ffffff', CARD_HI='#f3f3f5',
+                  HOVER='#ececef', LINE='#e3e3e7', LINE_SOFT='#eeeef1', WHITE='#18181b', DIM='#52525b',
+                  MUTED='#8a8a93', PURPLE='#d8881f', ACCENT_HI='#b86f12', ACCENT_DIM='#fbf1dd',
+                  GREEN='#1a9e56', GREEN_DIM='#e4f5ea', RED='#d83049', RED_DIM='#fbe6e9', BLUE='#2b80ea', AMBER='#d8881f'),
 }
 THEME = 'light' if load_settings().get('theme') == 'light' else 'dark'
 _P = PALETTES[THEME]
 BG, SIDE, PANEL, CARD, CARD_HI, LINE = _P['BG'], _P['SIDE'], _P['PANEL'], _P['CARD'], _P['CARD_HI'], _P['LINE']
+HOVER, LINE_SOFT = _P['HOVER'], _P['LINE_SOFT']
 WHITE, DIM, MUTED = _P['WHITE'], _P['DIM'], _P['MUTED']   # WHITE = warna teks utama
 PURPLE, GREEN, RED, BLUE, AMBER = _P['PURPLE'], _P['GREEN'], _P['RED'], _P['BLUE'], _P['AMBER']
+ACCENT_HI, ACCENT_DIM, GREEN_DIM, RED_DIM = _P['ACCENT_HI'], _P['ACCENT_DIM'], _P['GREEN_DIM'], _P['RED_DIM']
 # Arah "angkat" permukaan (hover/tombol) dan warna untuk mempertegas teks aksen.
 INK = '#ffffff' if THEME == 'dark' else '#0b1220'
 TINT = '#ffffff' if THEME == 'dark' else '#000000'
@@ -70,6 +78,12 @@ ON_ACCENT = '#211604' if _luma(PURPLE) > 0.55 else '#ffffff'
 
 FONT = 'Segoe UI'
 FONT_SEMI = 'Segoe UI Semibold'
+
+
+def caps(s, sp=' '):
+    """Label gaya dasbor: HURUF BESAR dengan sedikit jarak antar-huruf (thin space).
+    Dipakai untuk label kartu, header tabel, dan judul grup sidebar."""
+    return sp.join(str(s or '').upper())
 
 
 def mix(a, b, t):
@@ -603,11 +617,11 @@ class NavItem(tk.Canvas):
         if w <= 1:
             return
         if self.active:
-            # Menu aktif: permukaan abu netral + garis aksen kecil (gaya hitam-grafit).
-            rounded_rect(self, 0.5, 0.5, w - 0.5, h - 0.5, 10, mix(SIDE, INK, 0.09) if THEME == 'dark' else mix(SIDE, PURPLE, 0.12))
-            rounded_rect(self, 0, h * 0.28, 3.5, h * 0.72, 2, PURPLE)
+            # Menu aktif: latar bertint emas lembut + garis aksen membulat (4.31.0).
+            rounded_rect(self, 0.5, 0.5, w - 0.5, h - 0.5, 9, ACCENT_DIM)
+            rounded_rect(self, 6, h * 0.28, 9, h * 0.72, 1.5, PURPLE)
         elif self._hover:
-            rounded_rect(self, 0.5, 0.5, w - 0.5, h - 0.5, 10, mix(SIDE, INK, 0.05))
+            rounded_rect(self, 0.5, 0.5, w - 0.5, h - 0.5, 9, HOVER)
         color = WHITE if self.active else (WHITE if self._hover else DIM)
         draw_icon(self, self._icon, 16, (h - 18) / 2, 18, PURPLE if self.active else color)
         self.create_text(46, h / 2, text=self._text, anchor='w', fill=color,

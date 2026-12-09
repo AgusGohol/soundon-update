@@ -13,11 +13,11 @@ Semua komponen menggambar ulang sendiri saat ukurannya berubah.
 import math
 import tkinter as tk
 
-from ui_theme import (PANEL, CARD, WHITE, DIM, MUTED, PURPLE, GREEN, RED, AMBER, INK, THEME, FONT,
-                      mix, rounded_rect, draw_icon, text_width)
+from ui_theme import (PANEL, CARD, CARD_HI, HOVER, LINE, LINE_SOFT, WHITE, DIM, MUTED, PURPLE, GREEN, RED,
+                      AMBER, ACCENT_HI, ACCENT_DIM, ON_ACCENT, INK, THEME, FONT, mix, rounded_rect, draw_icon, text_width, caps)
 
 ACCENT = PURPLE                     # aksen utama (hijau pada mode gelap)
-GLOW = 0.13 if THEME == 'dark' else 0    # kekuatan gradien putih di bagian atas panel (mode gelap)
+GLOW = 0.05 if THEME == 'dark' else 0    # kilau atas panel dibuat tipis (4.31.0) — kedalaman dari tangga elevasi, bukan gradien
 # Batas peringatan Asal Streams per artis (persen, "lebih dari").
 WARN_US = 80
 WARN_ID = 30
@@ -105,11 +105,11 @@ class _Surface(tk.Canvas):
         pass
 
     def _title(self, title, value=None, x=20, y=22, sub=None):
-        self.create_text(x, y, text=title, fill=DIM, font=_font(10), anchor='w')
+        self.create_text(x, y, text=caps(title), fill=DIM, font=_font(9, True), anchor='w')
         if value is not None:
-            self.create_text(x, y + 30, text=value, fill=WHITE, font=_font(19, True), anchor='w')
+            self.create_text(x, y + 30, text=value, fill=WHITE, font=_font(20, True), anchor='w')
         if sub:
-            self.create_text(x, y + 56, text=sub, fill=MUTED, font=_font(8), anchor='w')
+            self.create_text(x, y + 56, text=sub, fill=MUTED, font=_font(9), anchor='w')
 
 
 # ---------------------------------------------------------------- kartu angka
@@ -140,9 +140,9 @@ class StatCard(_Surface):
         if not GLOW:
             rounded_rect(self, 0.5, 0.5, w - 0.5, h - 0.5, 16, '', mix(c, INK, 0.07))
         # ikon dalam lingkaran bergaris + judul
-        self.create_oval(16, 14, 44, 42, outline=mix(c, INK, 0.25), width=1.2)
+        rounded_rect(self, 16, 14, 44, 42, 8, mix(c, self.accent, 0.20))
         draw_icon(self, self.icon, 22, 20, 16, mix(self.accent, INK, 0.1))
-        self.create_text(54, 28, text=self.title, fill=WHITE, font=_font(10, True), anchor='w')
+        self.create_text(54, 28, text=caps(self.title), fill=DIM, font=_font(9, True), anchor='w')
         size = 18                         # kecilkan huruf bila angka panjang (mis. saldo Rupiah)
         while size > 11 and text_width(_font(size, True), self.value) > w - 36:
             size -= 1
@@ -201,8 +201,8 @@ class MetricTile(_Surface):
         # lencana ikon (kotak membulat bertint aksen)
         rounded_rect(self, 16, 15, 44, 43, 9, mix(c, acc, 0.22 if self.available else 0.12))
         draw_icon(self, self.icon, 22, 21, 16, acc)
-        self.create_text(54, 24, text=self.title, fill=DIM if self.available else MUTED,
-                         font=_font(10, True), anchor='w')
+        self.create_text(54, 24, text=caps(self.title), fill=DIM if self.available else MUTED,
+                         font=_font(9, True), anchor='w')
         if not self.available:
             self.create_text(18, h - 40, text='—', fill=mix(WHITE, c, 0.5), font=_font(18, True), anchor='w')
             self.create_text(18, h - 17, text=self.hint, fill=MUTED, font=_font(8), anchor='w')
@@ -438,10 +438,10 @@ class BarList(_Surface):
         for name, text, part, col in self.rows:
             if y > h - 26:
                 break
-            self.create_text(20, y, text=name, fill=WHITE, font=_font(9), anchor='w', width=w * 0.55)
-            self.create_text(w - 20, y, text=text, fill=DIM, font=_font(9, True), anchor='e')
-            rounded_rect(self, 20, y + 12, w - 20, y + 18, 3, mix(PANEL, INK, 0.07))
-            rounded_rect(self, 20, y + 12, 20 + max(6, (w - 40) * min(1, part)), y + 18, 3, col)
+            self.create_text(20, y, text=name, fill=WHITE, font=_font(10), anchor='w', width=w * 0.55)
+            self.create_text(w - 20, y, text=text, fill=WHITE, font=_font(10, True), anchor='e')
+            rounded_rect(self, 20, y + 13, w - 20, y + 19, 3, CARD_HI)
+            rounded_rect(self, 20, y + 13, 20 + max(6, (w - 40) * min(1, part)), y + 19, 3, col)
             y += 36
 
 
@@ -585,10 +585,10 @@ class RegionTable(tk.Canvas):
         if w < 50:
             return
         cols = self._cols(w)
-        rounded_rect(self, 0, 0, w, self.HEAD, 10, mix(self._bg, INK, 0.06))
+        self.create_line(8, self.HEAD - 1, w - 8, self.HEAD - 1, fill=LINE_SOFT)
         for key, (x, cw, title) in cols.items():
             if title:
-                self.create_text(x + 14, self.HEAD / 2, text=title, fill=MUTED, font=_font(8, True), anchor='w')
+                self.create_text(x + 14, self.HEAD / 2, text=caps(title), fill=MUTED, font=_font(8, True), anchor='w')
         self._hits = []
         if not self.rows:
             self.create_text(w / 2, self.HEAD + 26, text='Tidak ada data yang cocok dengan filter.', fill=MUTED, font=_font(10))
@@ -642,7 +642,7 @@ class RegionTable(tk.Canvas):
                 bw = text_width(_font(9, True), text) + 26
                 fill = ACCENT if primary else mix(self._bg, INK, 0.1)
                 rounded_rect(self, right - bw, cy - 14, right, cy + 14, 14, fill)
-                self.create_text(right - bw / 2, cy, text=text, fill='#ffffff' if primary else WHITE, font=_font(9, True))
+                self.create_text(right - bw / 2, cy, text=text, fill=ON_ACCENT if primary else WHITE, font=_font(9, True))
                 self._hits.append((right - bw, cy - 14, right, cy + 14, key, r['account']))
                 right -= bw + 8
 
@@ -712,10 +712,10 @@ class BalanceTable(tk.Canvas):
         if w < 50:
             return
         cols = self._cols(w)
-        rounded_rect(self, 0, 0, w, self.HEAD, 10, mix(self._bg, INK, 0.06))
+        self.create_line(8, self.HEAD - 1, w - 8, self.HEAD - 1, fill=LINE_SOFT)
         for key, (x, cw, title) in cols.items():
             if title:
-                self.create_text(x + 14, self.HEAD / 2, text=title, fill=MUTED, font=_font(8, True), anchor='w')
+                self.create_text(x + 14, self.HEAD / 2, text=caps(title), fill=MUTED, font=_font(8, True), anchor='w')
         self._hits, self._ys = [], []
         if not self.rows:
             self.create_text(w / 2, self.HEAD + 26, text='Tidak ada akun yang cocok dengan filter.', fill=MUTED, font=_font(10))
@@ -738,9 +738,9 @@ class BalanceTable(tk.Canvas):
 
     def _row(self, i, r, n, y0, cols, w):
         cy = y0 + self.ROW / 2
-        bg = mix(self._bg, INK, 0.05) if i == self._hover else self._bg
-        self.create_rectangle(0, y0, w, y0 + self.ROW, fill=bg, outline='', tags=('rowbg%d' % i,))
-        self.create_line(8, y0, w - 8, y0, fill=mix(self._bg, INK, 0.07))
+        bg = HOVER if i == self._hover else self._bg
+        self.create_rectangle(6, y0 + 3, w - 6, y0 + self.ROW - 3, fill=bg, outline='', tags=('rowbg%d' % i,))
+        self.create_line(14, y0, w - 14, y0, fill=LINE_SOFT)
         x, cw, _ = cols['no']
         self.create_text(x + 14, cy, text=str(n), fill=MUTED, font=_font(9), anchor='w')
         x, cw, _ = cols['akun']
@@ -755,10 +755,10 @@ class BalanceTable(tk.Canvas):
         val_w = 130
         bx0, bx1 = x + 14, x + cw - val_w - 10
         if bx1 > bx0 + 20:
-            rounded_rect(self, bx0, cy - 3, bx1, cy + 3, 3, mix(self._bg, INK, 0.08))
+            rounded_rect(self, bx0, cy - 3, bx1, cy + 3, 3, CARD_HI)
             if known and r.get('part', 0) > 0:
                 rounded_rect(self, bx0, cy - 3, bx0 + max(6, (bx1 - bx0) * min(1, r['part'])), cy + 3, 3,
-                             GREEN if r.get('top') else mix(GREEN, self._bg, 0.35))
+                             GREEN if r.get('top') else mix(GREEN, self._bg, 0.45))
         zero = known and not r.get('part')
         self.create_text(x + cw - 10, cy, text=r['value'] if known else self.empty_text,
                          fill=(MUTED if (not known or zero) else GREEN), font=_font(10, bool(known and not zero)), anchor='e')
@@ -769,7 +769,7 @@ class BalanceTable(tk.Canvas):
         for key, text, primary in (('read', self.read_text, True), ('open', 'Buka', False)):
             bw = text_width(_font(9, True), text) + 24
             rounded_rect(self, right - bw, cy - 14, right, cy + 14, 14, ACCENT if primary else mix(self._bg, INK, 0.1))
-            self.create_text(right - bw / 2, cy, text=text, fill='#ffffff' if primary else WHITE, font=_font(9, True))
+            self.create_text(right - bw / 2, cy, text=text, fill=ON_ACCENT if primary else WHITE, font=_font(9, True))
             self._hits.append((right - bw, cy - 14, right, cy + 14, key, r['account']))
             right -= bw + 8
 
@@ -783,7 +783,7 @@ class BalanceTable(tk.Canvas):
         if i != self._hover:
             for j in (self._hover, i):
                 if j is not None:
-                    self.itemconfigure('rowbg%d' % j, fill=mix(self._bg, INK, 0.05) if j == i else self._bg)
+                    self.itemconfigure('rowbg%d' % j, fill=HOVER if j == i else self._bg)
             self._hover = i
 
     def _motion(self, e):
@@ -840,11 +840,11 @@ class GroupTable(tk.Canvas):
         if w < 50:
             return
         cols, ax = self._cols(w)
-        rounded_rect(self, 0, 0, w, self.HEAD, 10, mix(self._bg, INK, 0.06))
+        self.create_line(8, self.HEAD - 1, w - 8, self.HEAD - 1, fill=LINE_SOFT)
         for key, (x, cw, title, align) in cols.items():
             if title:
                 tx = x + cw - 12 if align == 'e' else x + 14
-                self.create_text(tx, self.HEAD / 2, text=title, fill=MUTED, font=_font(8, True), anchor=align)
+                self.create_text(tx, self.HEAD / 2, text=caps(title), fill=MUTED, font=_font(8, True), anchor=align)
         self._hits, self._ys = [], []
         if not self.rows:
             self.create_text(w / 2, self.HEAD + 26, text=self.empty_text, fill=MUTED, font=_font(10))
@@ -864,7 +864,7 @@ class GroupTable(tk.Canvas):
         for label, fn, primary in reversed(actions or []):
             bw = text_width(_font(9, True), label) + 22
             rounded_rect(self, right - bw, cy - 13, right, cy + 13, 13, ACCENT if primary else mix(self._bg, INK, 0.1))
-            self.create_text(right - bw / 2, cy, text=label, fill='#ffffff' if primary else WHITE, font=_font(9, True))
+            self.create_text(right - bw / 2, cy, text=label, fill=ON_ACCENT if primary else WHITE, font=_font(9, True))
             self._hits.append((right - bw, cy - 13, right, cy + 13, fn))
             right -= bw + 6
         return right
@@ -881,9 +881,9 @@ class GroupTable(tk.Canvas):
 
     def _item(self, i, r, y0, cols, ax, w):
         cy = y0 + self.ROW / 2
-        bg = mix(self._bg, INK, 0.05) if i == self._hover else self._bg
-        self.create_rectangle(0, y0, w, y0 + self.ROW, fill=bg, outline='', tags=('rowbg%d' % i,))
-        self.create_line(8, y0, w - 8, y0, fill=mix(self._bg, INK, 0.07))
+        bg = HOVER if i == self._hover else self._bg
+        self.create_rectangle(6, y0 + 3, w - 6, y0 + self.ROW - 3, fill=bg, outline='', tags=('rowbg%d' % i,))
+        self.create_line(14, y0, w - 14, y0, fill=LINE_SOFT)
         cells, subs, bars = r.get('cells', {}), r.get('subs', {}), r.get('bars', {})
         for n, (key, (x, cw, title, align)) in enumerate(cols.items()):
             val = cells.get(key, '')
@@ -908,9 +908,9 @@ class GroupTable(tk.Canvas):
             if key in bars:
                 bx1 = x + cw - 12
                 bx0 = max(x0, bx1 - avail)
-                rounded_rect(self, bx0, cy + 9, bx1, cy + 13, 2, mix(self._bg, INK, 0.08))
+                rounded_rect(self, bx0, cy + 8, bx1, cy + 14, 3, CARD_HI)
                 if bars[key] > 0:
-                    rounded_rect(self, bx1 - max(4, (bx1 - bx0) * min(1, bars[key])), cy + 9, bx1, cy + 13, 2, mix(ACCENT, self._bg, 0.5))
+                    rounded_rect(self, bx1 - max(4, (bx1 - bx0) * min(1, bars[key])), cy + 8, bx1, cy + 14, 3, ACCENT)
             elif sub:
                 self.create_text(tx, cy + 10, text=_fit(sub, _font(8), avail), fill=MUTED, font=_font(8), anchor=align)
         self._actions(r.get('actions'), w - 10, cy)
@@ -925,7 +925,7 @@ class GroupTable(tk.Canvas):
         if i != self._hover:
             for j in (self._hover, i):
                 if j is not None:
-                    self.itemconfigure('rowbg%d' % j, fill=mix(self._bg, INK, 0.05) if j == i else self._bg)
+                    self.itemconfigure('rowbg%d' % j, fill=HOVER if j == i else self._bg)
             self._hover = i
 
     def _motion(self, e):
@@ -1237,15 +1237,15 @@ class Segmented(tk.Canvas):
         w, h = self.winfo_width(), self.winfo_height()
         if w < 10:
             return
-        rounded_rect(self, 0.5, 0.5, w - 0.5, h - 0.5, h / 2, mix(self._outer, INK, 0.07))
+        rounded_rect(self, 0.5, 0.5, w - 0.5, h - 0.5, 10, CARD, LINE)
         x = 4
         self._spans = []
         for o in self.options:
             ow = text_width(_font(10, True), o) + 36
             if o == self.value:
-                rounded_rect(self, x, 4, x + ow, h - 4, (h - 8) / 2, WHITE if THEME == 'dark' else PURPLE)
+                rounded_rect(self, x, 4, x + ow, h - 4, 8, CARD_HI)
             self.create_text(x + ow / 2, h / 2, text=o, font=_font(10, o == self.value),
-                             fill=('#111113' if THEME == 'dark' else '#ffffff') if o == self.value else DIM)
+                             fill=WHITE if o == self.value else DIM)
             self._spans.append((x, x + ow, o))
             x += ow
 
