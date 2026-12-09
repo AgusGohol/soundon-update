@@ -52,7 +52,7 @@ import ui_theme as UI
 from date_picker import PeriodButton, MonthButton
 from ui_theme import (bg_of, BG, SIDE, PANEL, CARD, LINE, LINE_SOFT, HOVER, WHITE, DIM, MUTED, PURPLE, GREEN, RED, BLUE, AMBER,
                       FONT, RoundedPanel, RoundButton, icon_badge, avatar, pill, menu_button, ACCENTS)
-APP_VERSION='4.34.0'
+APP_VERSION='4.35.0'
 CATEGORY_FILE=os.path.join(BASE,'categories.json')
 INVENTORY_FILE=os.path.join(BASE,'phone_inventory.json')
 DEFAULT_CATEGORIES=['Indonesia','Negara Lain','Belum dikategorikan']
@@ -3359,6 +3359,15 @@ _hero_manual=[button(hero_actions,'＋  Tambah akun',lambda:add_account(),True),
               button(hero_actions,'Buka situs distributor',_open_dist_site,icon='external'),
               button(hero_actions,'Semua distributor',lambda:switch_page('Semua Distributor'),icon='grid')]
 for _w in _hero_soundon:_w.pack(side='left',padx=(0,8))
+# Tampilan web baru (4.35.0, beta): HTML/CSS di jendela aplikasi Chrome; data tetap dari aplikasi ini.
+def open_new_ui():
+    try:
+        import webui
+        webui.open_window(APP_VERSION)
+        _set_sync_status('Tampilan baru dibuka di jendela Chrome terpisah.')
+    except Exception as exc:
+        messagebox.showerror('Tampilan baru','Tampilan baru tidak bisa dibuka:\n'+str(exc)[:300],parent=root)
+button(topbar,'Tampilan baru (beta)',open_new_ui,icon='external').pack(side='right',padx=(0,8))
 # ---- Judul besar gaya "Departments at a glance": kata terakhir miring serif berwarna aksen.
 hero=tk.Frame(dash,bg=BG);hero.pack(fill='x',pady=(4,14))
 left_head=tk.Frame(hero,bg=BG);left_head.pack(side='left',anchor='sw')

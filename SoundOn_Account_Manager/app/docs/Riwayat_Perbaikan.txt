@@ -651,3 +651,14 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
 - "Lagu teratas" dan "Negara teratas" digabung berdampingan dalam satu bagian.
 - Judul tiap halaman kini bergaya dua kata dengan kata kedua miring (mis. "Rincian royalti", "Katalog lagu").
 - Tidak perlu sinkron ulang; cukup tutup-buka aplikasi.
+
+4.35.0: Tampilan web baru (beta) — Ringkasan dibangun ulang dengan HTML/CSS, dibuka di jendela Chrome.
+- Tombol baru "Tampilan baru (beta)" di kanan atas Dashboard membuka tampilan web modern di jendela aplikasi Chrome
+  (tanpa bilah alamat). Tidak perlu memasang apa pun: memakai Chrome yang sudah ada.
+- Tahap 1: halaman Ringkasan — kartu KPI dengan grafik mini, kartu akun dengan ring porsi & grafik 14 hari
+  (klik untuk rincian), tren streams 6 bulan (arahkan kursor untuk angka), donat Per toko, TikTok, Penghasilan,
+  Lagu teratas, Negara teratas. Pilih bulan di kanan atas.
+- Data dibaca langsung dari aplikasi ini (folder SoundOnAccounts) dan dimuat ulang otomatis setelah Sinkron.
+  Aman: hanya bisa dibuka dari komputer ini (127.0.0.1) dengan kunci acak; tidak ada data yang dikirim ke internet.
+- Aplikasi lama tetap dipakai untuk Sinkron, Unggah, dan halaman lain. Halaman lain (Akun, Lagu, Royalti,
+  Rilisan, Notifikasi, Bandingkan, Pengaturan) menyusul bertahap di tampilan baru.

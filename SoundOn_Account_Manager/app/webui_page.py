@@ -1,0 +1,675 @@
+"""Halaman tampilan web baru (HTML/CSS/JS dalam satu string; disajikan oleh webui.py).
+
+Satu file .py (bukan .html/.css/.js terpisah) agar ikut terpasang oleh updater, yang hanya
+memasang *.py di folder app/. Tidak memuat apa pun dari internet: font sistem, ikon & grafik SVG.
+"""
+
+PAGE = r'''<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dashboard Distributor</title>
+<style>
+:root{
+  --bg:#eef0f8; --panel:#ffffff; --soft:#f5f6fc; --soft2:#eceef8; --line:#e3e6f3; --line2:#eef0f7;
+  --ink:#141a33; --ink2:#3a4166; --dim:#5b6283; --muted:#9298b5;
+  --accent:#4f5fe6; --accent2:#6f7ff0; --accent-soft:#e8ebfd; --accent-ink:#2c37b8;
+  --green:#16a368; --green-soft:#e1f5ec; --red:#e5484d; --red-soft:#fde8e9; --amber:#e39a1f; --amber-soft:#fdf1dc;
+  --blue:#3b82f6; --teal:#14b8a6;
+  --side:#1d2760; --side2:#26327a; --side-ink:#f1f3ff; --side-dim:#aab3df; --side-muted:#7480b8;
+  --shadow:0 1px 2px rgba(22,28,66,.05), 0 8px 24px -12px rgba(22,28,66,.16);
+  --shadow-hi:0 2px 4px rgba(22,28,66,.06), 0 18px 36px -16px rgba(22,28,66,.28);
+  --r:20px; --r-sm:14px;
+  --font: "Segoe UI Variable Text","Segoe UI",Inter,system-ui,-apple-system,Roboto,"Helvetica Neue",Arial,sans-serif;
+  --serif: Georgia,"Times New Roman",serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font-family:var(--font);font-size:14px;line-height:1.45;
+  -webkit-font-smoothing:antialiased;overflow:hidden}
+button{font:inherit;color:inherit;cursor:pointer;border:0;background:none}
+select{font:inherit}
+.app{display:flex;height:100vh;gap:20px;padding:16px}
+
+/* ---------- sidebar */
+.side{width:248px;flex:none;background:linear-gradient(180deg,#212c6b 0%,var(--side) 55%,#19224f 100%);
+  border-radius:26px;color:var(--side-ink);display:flex;flex-direction:column;padding:22px 14px 16px;
+  box-shadow:0 20px 40px -24px rgba(20,26,70,.6);overflow:hidden}
+.brand{display:flex;align-items:center;gap:12px;padding:0 8px 22px}
+.logo{width:40px;height:40px;border-radius:12px;display:grid;place-items:center;
+  background:linear-gradient(135deg,#7d8bff,#4f5fe6);box-shadow:0 6px 14px -6px rgba(79,95,230,.9)}
+.brand b{display:block;font-size:15px;letter-spacing:.1px}
+.brand small{display:block;color:var(--side-dim);font-size:12px;margin-top:1px}
+.navlabel{font-size:11px;letter-spacing:1.2px;text-transform:uppercase;color:var(--side-muted);
+  padding:14px 12px 6px;font-weight:600}
+.nav{display:flex;flex-direction:column;gap:2px}
+.nav button{display:flex;align-items:center;gap:12px;width:100%;padding:7px 10px 7px 7px;border-radius:999px;
+  color:var(--side-dim);font-size:14px;text-align:left;transition:background .15s,color .15s}
+.nav button .ic{width:30px;height:30px;border-radius:50%;display:grid;place-items:center;flex:none}
+.nav button:hover{background:rgba(255,255,255,.07);color:var(--side-ink)}
+.nav button.on{background:#fff;color:var(--side);font-weight:650;box-shadow:0 8px 18px -10px rgba(0,0,0,.5)}
+.nav button.on .ic{background:var(--accent);color:#fff}
+.nav .soon{margin-left:auto;font-size:10px;font-weight:600;letter-spacing:.3px;color:var(--side-muted);
+  border:1px solid rgba(255,255,255,.12);border-radius:999px;padding:1px 7px}
+.side-foot{margin-top:auto;padding:14px 6px 0}
+.sidecard{background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);border-radius:18px;padding:14px}
+.sidecard .row{display:flex;justify-content:space-between;gap:10px}
+.sidecard b{font-size:18px;display:block}
+.sidecard small{color:var(--side-dim);font-size:12px}
+.sidecard .ok{color:#6fe3a8}
+.ver{color:var(--side-muted);font-size:11.5px;padding:12px 8px 0;display:flex;justify-content:space-between}
+
+/* ---------- main */
+.main{flex:1;min-width:0;overflow-y:auto;overflow-x:hidden;padding:4px 8px 40px 4px;scroll-behavior:smooth}
+.main::-webkit-scrollbar{width:10px}
+.main::-webkit-scrollbar-thumb{background:#cfd3e8;border-radius:10px;border:3px solid var(--bg)}
+.topbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:4px 0 22px}
+.crumb{display:flex;align-items:center;gap:8px;background:var(--panel);border-radius:999px;padding:8px 16px;
+  box-shadow:var(--shadow);font-size:13px;color:var(--dim)}
+.crumb b{color:var(--ink);font-weight:650}
+.live{display:flex;align-items:center;gap:8px;color:var(--dim);font-size:13px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--green);box-shadow:0 0 0 4px var(--green-soft)}
+.spacer{flex:1}
+.ctl{display:flex;align-items:center;gap:8px;background:var(--panel);border-radius:999px;padding:4px 6px 4px 14px;
+  box-shadow:var(--shadow);font-size:13px;color:var(--dim)}
+.ctl select{border:0;background:var(--soft);border-radius:999px;padding:6px 12px;color:var(--ink);font-weight:600;outline:none;cursor:pointer}
+.btn{display:inline-flex;align-items:center;gap:8px;height:38px;padding:0 16px;border-radius:999px;font-weight:600;
+  background:var(--panel);box-shadow:var(--shadow);font-size:13px;transition:transform .12s,box-shadow .12s}
+.btn:hover{box-shadow:var(--shadow-hi);transform:translateY(-1px)}
+.btn.primary{background:var(--accent);color:#fff;box-shadow:0 10px 22px -12px rgba(79,95,230,.9)}
+
+.hero{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;flex-wrap:wrap;margin-bottom:22px}
+h1{margin:0;font-size:40px;line-height:1.05;letter-spacing:-.8px;font-weight:750}
+h1 em{font-family:var(--serif);font-style:italic;font-weight:400;color:var(--accent);letter-spacing:-.3px}
+.sub{color:var(--dim);margin-top:8px;font-size:14px}
+.chip{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:650;border-radius:999px;padding:4px 10px}
+.chip.up{background:var(--green-soft);color:var(--green)}
+.chip.down{background:var(--red-soft);color:var(--red)}
+.chip.neutral{background:var(--soft2);color:var(--dim)}
+.chip.warn{background:var(--amber-soft);color:#a86a06}
+
+.grid{display:grid;gap:18px}
+.kpis{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:28px}
+.card{background:var(--panel);border-radius:var(--r);box-shadow:var(--shadow);position:relative}
+.kpi{padding:18px 18px 16px;min-height:150px;display:flex;flex-direction:column;overflow:hidden}
+.kpi .head{display:flex;align-items:center;gap:10px;color:var(--dim);font-size:13px;font-weight:600}
+.badge{width:36px;height:36px;border-radius:12px;display:grid;place-items:center;flex:none}
+.kpi .val{font-size:30px;font-weight:750;letter-spacing:-.6px;margin-top:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kpi .foot{display:flex;align-items:center;gap:8px;margin-top:auto;padding-top:8px;color:var(--muted);font-size:12px;min-height:24px}
+.kpi .spark{position:absolute;right:14px;top:18px;opacity:.95}
+.kpi.na .val{color:var(--muted);font-size:20px;font-weight:600;margin-top:20px}
+
+.sechead{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:6px 0 14px}
+.sechead h2{margin:0;font-size:22px;font-weight:720;letter-spacing:-.3px}
+.sechead h2 em{font-family:var(--serif);font-style:italic;font-weight:400;color:var(--accent)}
+.sechead p{margin:3px 0 0;color:var(--muted);font-size:13px}
+.link{color:var(--accent);font-weight:650;font-size:13px}
+.link:hover{text-decoration:underline}
+
+/* account cards */
+.accs{grid-template-columns:repeat(auto-fill,minmax(270px,1fr));margin-bottom:12px}
+.acc{padding:18px;cursor:pointer;transition:transform .15s,box-shadow .15s;display:flex;flex-direction:column}
+.acc:hover{transform:translateY(-3px);box-shadow:var(--shadow-hi)}
+.acc .top{display:flex;align-items:center;gap:12px}
+.avatar{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;color:#fff;font-weight:700;font-size:17px;flex:none}
+.acc .nm{min-width:0;flex:1}
+.acc .nm b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.acc .nm small{color:var(--muted);font-size:12px}
+.acc .mid{display:flex;align-items:center;gap:16px;margin:16px 0 12px}
+.ring{position:relative;width:96px;height:96px;flex:none}
+.ring .c{position:absolute;inset:0;display:grid;place-items:center;text-align:center}
+.ring .c b{font-size:19px;display:block;letter-spacing:-.3px;line-height:1.1}
+.ring .c small{font-size:11px;color:var(--muted)}
+.stats{flex:1;min-width:0;display:flex;flex-direction:column;gap:9px}
+.stat{display:flex;align-items:center;gap:8px;font-size:13px;color:var(--dim)}
+.stat svg{flex:none;color:var(--muted)}
+.stat span{flex:1;min-width:0}
+.stat b{color:var(--ink);font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:110px}
+.acc .bot{display:flex;align-items:center;justify-content:space-between;gap:8px;border-top:1px solid var(--line2);padding-top:12px;margin-top:auto}
+.acc .bot small{color:var(--muted);font-size:12px}
+.more{display:flex;justify-content:center;margin:6px 0 30px}
+
+/* panels */
+.two{grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);margin-bottom:28px}
+.halves{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:28px}
+.panel{padding:20px 22px}
+.panel h3{margin:0;font-size:16px;font-weight:700}
+.panel .ph{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;margin-bottom:14px}
+.panel .ph small{color:var(--muted);font-size:12.5px;display:block;margin-top:2px}
+.big{font-size:26px;font-weight:750;letter-spacing:-.5px}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--dim);flex-wrap:wrap}
+.legend i{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.chart{width:100%;height:230px;display:block}
+.tip{position:fixed;pointer-events:none;background:#141a33;color:#fff;font-size:12px;border-radius:10px;padding:8px 10px;
+  box-shadow:0 10px 24px -10px rgba(0,0,0,.5);opacity:0;transition:opacity .1s;z-index:50;white-space:nowrap}
+.rows{display:flex;flex-direction:column;gap:12px}
+.rowi{display:grid;grid-template-columns:28px minmax(0,1fr) auto;align-items:center;gap:12px}
+.rank{width:28px;height:28px;border-radius:9px;background:var(--soft);display:grid;place-items:center;font-size:12px;font-weight:700;color:var(--dim)}
+.rowi .t{min-width:0}
+.rowi .t b{display:block;font-size:13.5px;font-weight:620;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.rowi .t small{color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block}
+.rowi .v{text-align:right;font-weight:650;font-size:13.5px}
+.rowi .v small{display:block;color:var(--muted);font-weight:500;font-size:11.5px}
+.bar{height:6px;border-radius:6px;background:var(--soft2);margin-top:6px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:6px;background:var(--accent)}
+.storewrap{display:flex;gap:18px;align-items:center}
+.minis{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.mini{background:var(--soft);border-radius:var(--r-sm);padding:14px}
+.mini small{color:var(--dim);font-size:12px;font-weight:600;display:flex;align-items:center;gap:6px}
+.mini b{display:block;font-size:22px;margin-top:8px;letter-spacing:-.4px}
+.mini .na{color:var(--muted);font-size:13px;font-weight:600}
+.empty{color:var(--muted);font-size:13px;padding:22px 6px;text-align:center;line-height:1.6}
+.empty b{display:block;color:var(--dim);font-size:14px;margin-bottom:2px}
+
+/* modal + toast */
+.veil{position:fixed;inset:0;background:rgba(20,26,51,.38);backdrop-filter:blur(4px);display:none;align-items:center;justify-content:center;z-index:40;padding:20px}
+.veil.show{display:flex}
+.modal{width:min(640px,100%);max-height:90vh;overflow:auto;padding:24px}
+.modal .x{position:absolute;right:16px;top:16px;width:34px;height:34px;border-radius:50%;background:var(--soft);display:grid;place-items:center}
+.toast{position:fixed;left:50%;bottom:26px;transform:translate(-50%,20px);background:#141a33;color:#fff;border-radius:999px;
+  padding:11px 18px;font-size:13px;opacity:0;transition:all .2s;z-index:60;box-shadow:0 16px 30px -14px rgba(0,0,0,.6)}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+.skel{background:linear-gradient(90deg,var(--soft) 0%,var(--soft2) 50%,var(--soft) 100%);background-size:200% 100%;animation:sk 1.2s infinite;border-radius:10px}
+@keyframes sk{to{background-position:-200% 0}}
+.err{background:var(--red-soft);color:#9b1c22;border-radius:14px;padding:12px 16px;margin-bottom:18px;display:none}
+.fade{animation:fade .35s ease both}
+@keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
+
+@media (max-width:1240px){#reload{padding:0 11px}#reload .lbl{display:none}}
+@media (max-width:1180px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.two{grid-template-columns:1fr}}
+@media (max-width:860px){
+  body{overflow:auto}.app{flex-direction:column;height:auto;padding:12px;gap:14px}
+  .side{width:auto;border-radius:20px;padding:14px}.nav{flex-direction:row;overflow-x:auto}.nav button{width:auto;white-space:nowrap}
+  .navlabel,.side-foot,.nav .soon{display:none}.brand{padding-bottom:10px}
+  .main{overflow:visible;padding:0}.halves{grid-template-columns:1fr}.minis{grid-template-columns:1fr 1fr 1fr}
+  h1{font-size:30px}
+}
+@media (max-width:520px){.kpis{grid-template-columns:1fr}.minis{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="app">
+  <aside class="side">
+    <div class="brand">
+      <div class="logo" id="logo"></div>
+      <div><b>Dashboard Distributor</b><small id="distName">SoundOn</small></div>
+    </div>
+    <div class="navlabel">Menu</div>
+    <nav class="nav" id="nav"></nav>
+    <div class="navlabel">Lainnya</div>
+    <nav class="nav" id="nav2"></nav>
+    <div class="side-foot">
+      <div class="sidecard">
+        <div class="row">
+          <div><b id="sAcc">—</b><small>Akun</small></div>
+          <div style="text-align:right"><b class="ok" id="sSync">—</b><small>Tersinkron</small></div>
+        </div>
+      </div>
+      <div class="ver"><span>Tampilan baru · beta</span><span id="ver"></span></div>
+    </div>
+  </aside>
+
+  <main class="main" id="main">
+    <div class="topbar">
+      <div class="crumb"><span id="crumbDist">SoundOn</span><span>›</span><b>Ringkasan</b></div>
+      <div class="live"><span class="dot"></span><span id="liveText">Memuat data…</span></div>
+      <div class="spacer"></div>
+      <label class="ctl">Bulan <select id="month"></select></label>
+      <button class="btn" id="reload" title="Muat ulang data"></button>
+    </div>
+
+    <div class="err" id="err"></div>
+
+    <section class="hero">
+      <div>
+        <h1 id="title">Akun SoundOn <em>sekilas</em></h1>
+        <div class="sub" id="sub">&nbsp;</div>
+      </div>
+      <div id="heroChips" style="display:flex;gap:8px;flex-wrap:wrap"></div>
+    </section>
+
+    <section class="grid kpis" id="kpis"></section>
+
+    <div class="sechead">
+      <div><h2>Akun <em>Anda</em></h2><p id="accSub">&nbsp;</p></div>
+    </div>
+    <section class="grid accs" id="accs"></section>
+    <div class="more" id="more"></div>
+
+    <section class="grid two">
+      <div class="card panel">
+        <div class="ph">
+          <div><h3>Tren streams</h3><small>6 bulan terakhir · total per bulan</small></div>
+          <div class="legend" id="trendLegend"></div>
+        </div>
+        <div class="big" id="trendBig">—</div>
+        <svg class="chart" id="trend"></svg>
+      </div>
+      <div class="card panel">
+        <div class="ph"><div><h3>Per toko</h3><small id="storeSub">&nbsp;</small></div></div>
+        <div id="stores"></div>
+      </div>
+    </section>
+
+    <section class="grid halves">
+      <div class="card panel">
+        <div class="ph"><div><h3>TikTok</h3><small>Bulan yang dipilih</small></div></div>
+        <div class="grid minis" id="tiktok"></div>
+      </div>
+      <div class="card panel">
+        <div class="ph"><div><h3>Penghasilan</h3><small id="earnSub">&nbsp;</small></div></div>
+        <div class="grid minis" id="earn" style="grid-template-columns:repeat(2,minmax(0,1fr))"></div>
+      </div>
+    </section>
+
+    <section class="grid halves">
+      <div class="card panel">
+        <div class="ph"><div><h3>Lagu teratas</h3><small id="songSub">&nbsp;</small></div></div>
+        <div class="rows" id="songs"></div>
+      </div>
+      <div class="card panel">
+        <div class="ph"><div><h3>Negara teratas</h3><small id="ctySub">&nbsp;</small></div></div>
+        <div class="rows" id="countries"></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<div class="veil" id="veil"><div class="card modal" id="modal"></div></div>
+<div class="tip" id="tip"></div>
+<div class="toast" id="toast"></div>
+
+<script>
+const TOKEN = "__TOKEN__";
+const $ = s => document.querySelector(s);
+const nf = new Intl.NumberFormat('id-ID');
+const num = v => (v === null || v === undefined) ? '—' : nf.format(Math.round(v));
+const compact = v => {
+  if (v === null || v === undefined) return '—';
+  const a = Math.abs(v);
+  if (a >= 1e9) return (v/1e9).toFixed(1).replace('.', ',').replace(',0','') + ' M';
+  if (a >= 1e6) return (v/1e6).toFixed(1).replace('.', ',').replace(',0','') + ' jt';
+  if (a >= 1e4) return (v/1e3).toFixed(1).replace('.', ',').replace(',0','') + ' rb';
+  return nf.format(Math.round(v));
+};
+const money = (v, c) => {
+  c = (c || 'IDR').toUpperCase();
+  if (c === 'IDR') return 'Rp ' + nf.format(Math.round(v));
+  if (c === 'USD') return '$' + new Intl.NumberFormat('en-US', {minimumFractionDigits:2, maximumFractionDigits:2}).format(v);
+  return c + ' ' + nf.format(v);
+};
+const moneyMap = m => {
+  const parts = Object.keys(m || {}).sort().filter(k => m[k]).map(k => money(m[k], k));
+  return parts.length ? parts.join(' · ') : null;
+};
+const esc = s => String(s ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
+const shortTime = s => {
+  if (!s) return 'belum pernah';
+  const m = String(s).match(/^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/);
+  return m ? `${m[3]}/${m[2]} ${m[4]}:${m[5]}` : String(s).slice(0,16);
+};
+const tglPanjang = s => {
+  const b = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+  const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+  return m ? `${+m[3]} ${b[+m[2]-1]} ${m[1]}` : '';
+};
+
+/* ---------- icons (garis 1.8px, 24x24) */
+const P = {
+  home:'<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/>',
+  users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.3-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.6"/><path d="M17.5 14.6c2.2.4 3.7 2 4 4.4"/>',
+  music:'<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
+  wallet:'<rect x="3" y="6" width="18" height="14" rx="3"/><path d="M3 10h18"/><circle cx="16.5" cy="15" r="1.2"/><path d="M6 6l9-3 1.5 3"/>',
+  disc:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/>',
+  bell:'<path d="M6 9a6 6 0 1 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9"/><path d="M10 20a2 2 0 0 0 4 0"/>',
+  compare:'<path d="M4 20V10"/><path d="M10 20V4"/><path d="M16 20v-7"/><path d="M22 20H2"/>',
+  gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+  headphones:'<path d="M3 18v-6a9 9 0 0 1 18 0v6"/><rect x="2.5" y="14" width="5" height="7" rx="2"/><rect x="16.5" y="14" width="5" height="7" rx="2"/>',
+  bookmark:'<path d="M6 3h12v18l-6-4-6 4z"/>',
+  refresh:'<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',
+  globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.8 3 2.8 15 0 18M12 3c-2.8 3-2.8 15 0 18"/>',
+  video:'<rect x="3" y="6" width="13" height="12" rx="3"/><path d="m16 10 5-3v10l-5-3"/>',
+  eye:'<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+  heart:'<path d="M20.8 8.6a5 5 0 0 0-8.8-3.2 5 5 0 0 0-8.8 3.2c0 5.4 8.8 11 8.8 11s8.8-5.6 8.8-11z"/>',
+  arrowin:'<path d="M12 4v12"/><path d="m6 10 6 6 6-6"/><path d="M4 20h16"/>',
+  arrowout:'<path d="M12 20V8"/><path d="m6 14 6-6 6 6"/><path d="M4 4h16"/>',
+  sync:'<path d="M21 12a9 9 0 0 1-15.5 6.2"/><path d="M3 12A9 9 0 0 1 18.5 5.8"/><path d="M18 2v4h-4"/><path d="M6 22v-4h4"/>',
+  x:'<path d="M6 6l12 12M18 6 6 18"/>',
+  chevron:'<path d="m6 9 6 6 6-6"/>',
+  store:'<path d="M3 9 5 4h14l2 5"/><path d="M4 9v11h16V9"/><path d="M3 9h18"/><path d="M9 20v-6h6v6"/>'
+};
+const ic = (n, s = 18, w = 1.8) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${P[n] || ''}</svg>`;
+
+const NAV = [
+  ['Ringkasan','home',true],['Akun','users'],['Lagu','music'],['Royalti','wallet'],['Rilisan','disc'],
+  ['Notifikasi','bell'],['Bandingkan','compare']
+];
+const NAV2 = [['Pengaturan','gear']];
+function buildNav() {
+  const mk = (items, el) => el.innerHTML = items.map(([n, i, ready]) =>
+    `<button class="${ready ? 'on' : ''}" data-page="${n}" data-ready="${ready ? 1 : 0}"><span class="ic">${ic(i, 17)}</span>${n}${ready ? '' : '<span class="soon">segera</span>'}</button>`).join('');
+  mk(NAV, $('#nav')); mk(NAV2, $('#nav2'));
+  document.querySelectorAll('.nav button').forEach(b => b.onclick = () => {
+    if (b.dataset.ready !== '1') toast(`Halaman ${b.dataset.page} segera hadir di tampilan baru — sementara buka lewat aplikasi lama.`);
+  });
+  $('#logo').innerHTML = `<span style="color:#fff">${ic('music', 20, 2)}</span>`;
+  $('#reload').innerHTML = ic('refresh', 16, 2) + '<span class="lbl">Muat ulang</span>';
+}
+
+function toast(t) {
+  const el = $('#toast'); el.textContent = t; el.classList.add('show');
+  clearTimeout(toast._t); toast._t = setTimeout(() => el.classList.remove('show'), 3200);
+}
+
+/* ---------- API */
+async function api(path) {
+  const r = await fetch(path, {headers: {'X-Token': TOKEN}, cache: 'no-store'});
+  if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || ('HTTP ' + r.status));
+  return r.json();
+}
+
+/* ---------- SVG helpers */
+const PALETTE = ['#4f5fe6','#14b8a6','#f59e0b','#ec4899','#3b82f6','#8b5cf6','#10b981','#f97316'];
+const AVA = ['#4f5fe6','#0ea5a4','#e86a3a','#d946a8','#2f80ed','#7c5ce6','#16a368','#e0a21b'];
+function spark(vals, color, w = 96, h = 34) {
+  const v = vals.map(x => (x === null || x === undefined) ? null : +x);
+  const real = v.filter(x => x !== null);
+  if (real.length < 2) return '';
+  const lo = Math.min(...real), hi = Math.max(...real), span = (hi - lo) || 1;
+  const pts = [];
+  v.forEach((x, i) => { if (x !== null) pts.push([i * (w - 4) / (v.length - 1) + 2, h - 4 - (x - lo) / span * (h - 8)]); });
+  const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+  const id = 'g' + Math.random().toString(36).slice(2, 8);
+  return `<svg width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${color}" stop-opacity=".25"/><stop offset="1" stop-color="${color}" stop-opacity="0"/></linearGradient></defs>
+    <path d="${d} L${pts[pts.length-1][0].toFixed(1)} ${h} L${pts[0][0].toFixed(1)} ${h} Z" fill="url(#${id})"/>
+    <path d="${d}" fill="none" stroke="${color}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+}
+function ring(pct, color, size = 96, stroke = 10) {
+  const r = (size - stroke) / 2, c = 2 * Math.PI * r, p = Math.max(0, Math.min(100, pct || 0));
+  return `<svg width="${size}" height="${size}" viewBox="0 0 ${size} ${size}" style="transform:rotate(-90deg)">
+    <circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="#eceef8" stroke-width="${stroke}"/>
+    <circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="${color}" stroke-width="${stroke}" stroke-linecap="round"
+      stroke-dasharray="${(c * p / 100).toFixed(2)} ${c.toFixed(2)}"/></svg>`;
+}
+
+/* ---------- render */
+let DATA = null, SHOW_ALL = false;
+
+function kpiCard(o) {
+  const na = o.value === null || o.value === undefined;
+  return `<div class="card kpi ${na ? 'na' : ''} fade">
+    <div class="head"><span class="badge" style="background:${o.soft};color:${o.color}">${ic(o.icon, 18, 2)}</span>${o.label}</div>
+    ${o.spark && !na ? `<div class="spark">${spark(o.spark, o.color)}</div>` : ''}
+    <div class="val" style="${!na && String(o.value).length > 13 ? 'font-size:24px' : ''}" title="${esc(na ? '' : o.full || o.value)}">${na ? (o.naText || 'Menunggu sinkron') : o.value}</div>
+    <div class="foot">${o.chip || ''}<span>${o.foot || ''}</span></div>
+  </div>`;
+}
+function changeChip(ch, label) {
+  if (ch === null || ch === undefined) return '';
+  const up = ch >= 0;
+  return `<span class="chip ${up ? 'up' : 'down'}">${up ? '↗' : '↘'} ${up ? '+' : ''}${String(ch).replace('.', ',')}%</span>`;
+}
+
+function render(d) {
+  DATA = d;
+  const k = d.kpi;
+  $('#distName').textContent = d.distributor;
+  $('#crumbDist').textContent = d.distributor;
+  $('#title').innerHTML = `Akun ${esc(d.distributor)} <em>sekilas</em>`;
+  document.title = `Ringkasan · ${d.distributor}`;
+  $('#sAcc').textContent = d.account_count;
+  $('#sSync').textContent = d.synced_count;
+  $('#liveText').textContent = d.data_until ? `Data ${d.month_label} s.d. ${tglPanjang(d.data_until)}` : `Belum ada data ${d.month_label}`;
+  $('#sub').textContent = `${d.account_count} akun · ${num(k.streams.value)} streams · Indonesia ${num(k.streams.id)} · Amerika Serikat ${num(k.streams.us)}`;
+  const prevMonth = d.months[d.months.length - 2];
+  $('#heroChips').innerHTML =
+    (k.streams.change !== null ? `<span class="chip ${k.streams.change >= 0 ? 'up' : 'down'}">${k.streams.change >= 0 ? '↗' : '↘'} ${k.streams.change >= 0 ? '+' : ''}${String(k.streams.change).replace('.', ',')}% streams ${prevMonth}</span>` : '') +
+    `<span class="chip neutral">${d.synced_count}/${d.account_count} akun ada data bulan ini</span>`;
+
+  const curs = Object.keys(k.balance || {}).filter(c => k.balance[c]).sort((a, b) => a === 'IDR' ? -1 : b === 'IDR' ? 1 : a.localeCompare(b));
+  const bal = curs.length ? money(k.balance[curs[0]], curs[0]) : null;
+  const balExtra = curs.slice(1).map(c => '+ ' + money(k.balance[c], c)).join(' · ');
+  $('#kpis').innerHTML = [
+    kpiCard({label:'Streams', icon:'music', color:'#4f5fe6', soft:'#e8ebfd', value: num(k.streams.value),
+             spark: k.streams.series, chip: changeChip(k.streams.change), foot: `vs bulan sebelumnya`}),
+    kpiCard({label:'Pendengar', icon:'headphones', color:'#0ea5a4', soft:'#ddf5f3', value: num(k.listeners.value),
+             spark: k.listeners.series, chip: changeChip(k.listeners.change), foot: 'pendengar bulan ini'}),
+    kpiCard({label:'Disimpan', icon:'bookmark', color:'#e39a1f', soft:'#fdf1dc', value: k.saves === null ? null : num(k.saves),
+             foot: 'disimpan ke pustaka'}),
+    kpiCard({label:'Saldo', icon:'wallet', color:'#16a368', soft:'#e1f5ec', value: bal, full: bal,
+             naText:'Belum disinkron', foot: (balExtra ? balExtra + ' · ' : '') + (k.balance_synced ? 'Sinkron ' + shortTime(k.balance_synced) : 'Aktifkan "Baca juga Saldo"')})
+  ].join('');
+
+  renderAccounts();
+  renderTrend();
+  renderStores();
+  renderTikTok();
+  renderEarnings();
+  renderSongs();
+  renderCountries();
+}
+
+function statusChip(st) {
+  const map = {OK:['Berhasil','up'], LOGIN:['Perlu login','warn'], GAGAL:['Gagal','down'], LEWATI:['Dilewati','neutral']};
+  const [t, c] = map[st] || ['Belum sinkron', 'neutral'];
+  return `<span class="chip ${c}">${t}</span>`;
+}
+function renderAccounts() {
+  const list = DATA.accounts;
+  $('#accSub').textContent = list.length ? `${list.length} akun · diurutkan dari streams terbanyak · klik kartu untuk rincian` : '';
+  if (!list.length) {
+    $('#accs').innerHTML = `<div class="card empty" style="grid-column:1/-1"><b>Belum ada akun</b>Tambahkan akun lewat aplikasi lama (Akun › Tambah akun).</div>`;
+    $('#more').innerHTML = ''; return;
+  }
+  const show = SHOW_ALL ? list : list.slice(0, 6);
+  $('#accs').innerHTML = show.map((a, i) => {
+    const col = AVA[i % AVA.length];
+    const cur = a.currency || 'IDR';
+    return `<div class="card acc fade" data-id="${esc(a.id)}" style="animation-delay:${Math.min(i, 8) * 30}ms">
+      <div class="top">
+        <div class="avatar" style="background:${col}">${esc((a.name || '?').trim().charAt(0).toUpperCase())}</div>
+        <div class="nm"><b title="${esc(a.name)}">${esc(a.name)}</b><small>${esc(a.category)} · #${esc(a.id)}</small></div>
+      </div>
+      <div class="mid">
+        <div class="ring">${ring(a.share, col)}<div class="c"><div><b>${a.streams === null ? '—' : (a.share >= 10 ? Math.round(a.share) : a.share.toFixed(1).replace('.', ','))+'%'}</b><small>porsi</small></div></div></div>
+        <div class="stats">
+          <div class="stat">${ic('music', 15)}<span>Streams</span><b>${a.streams === null ? '—' : num(a.streams)}</b></div>
+          <div class="stat">${ic('headphones', 15)}<span>Pendengar</span><b>${a.listeners === null || a.listeners === undefined ? '—' : num(a.listeners)}</b></div>
+          <div class="stat">${ic('wallet', 15)}<span>Saldo</span><b title="${a.balance === null ? '' : esc(money(a.balance, cur))}">${a.balance === null ? '—' : money(a.balance, cur)}</b></div>
+        </div>
+      </div>
+      <div class="bot">
+        <div>${statusChip(a.status)}<small style="display:block;margin-top:6px">Sinkron ${shortTime(a.last_sync)}</small></div>
+        <div title="Streams 14 hari terakhir">${spark(a.spark, col, 92, 32)}</div>
+      </div>
+    </div>`;
+  }).join('');
+  document.querySelectorAll('.acc').forEach(el => el.onclick = () => openAccount(el.dataset.id));
+  $('#more').innerHTML = list.length > 6
+    ? `<button class="btn" id="toggleAll">${ic('chevron', 16, 2)}${SHOW_ALL ? 'Tampilkan lebih sedikit' : `Tampilkan semua ${list.length} akun`}</button>` : '';
+  const t = $('#toggleAll'); if (t) t.onclick = () => { SHOW_ALL = !SHOW_ALL; renderAccounts(); };
+}
+
+function renderTrend() {
+  const svg = $('#trend'), tr = DATA.trend, labels = DATA.months;
+  const series = [
+    {name:'Semua akun', color:'#4f5fe6', vals: tr.all, area: true},
+    {name:'Indonesia', color:'#14b8a6', vals: tr.id},
+    {name:'Amerika Serikat', color:'#f59e0b', vals: tr.us}
+  ].filter(s => s.vals.some(v => v !== null && v > 0));
+  const last = tr.all[tr.all.length - 1];
+  $('#trendBig').innerHTML = last === null ? '—' : `${num(last)} <span style="font-size:13px;color:var(--muted);font-weight:600">streams ${DATA.month_label}</span>`;
+  $('#trendLegend').innerHTML = series.map(s => `<span><i style="background:${s.color}"></i>${s.name}</span>`).join('');
+  const W = svg.clientWidth || 600, H = 230, L = 52, R = 12, T = 16, B = 30;
+  const all = series.flatMap(s => s.vals.filter(v => v !== null));
+  if (!all.length) {
+    svg.innerHTML = `<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="#9298b5" font-size="13">Belum ada data bulanan — jalankan Sinkron.</text>`; return;
+  }
+  let hi = Math.max(...all) || 1; const mag = Math.pow(10, Math.floor(Math.log10(hi)));
+  hi = Math.ceil(hi / mag) * mag;
+  const x = i => L + i * (W - L - R) / (labels.length - 1), y = v => T + (1 - v / hi) * (H - T - B);
+  let g = '';
+  for (let i = 0; i <= 4; i++) {
+    const v = hi * i / 4, yy = y(v);
+    g += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="#eef0f7" stroke-dasharray="${i ? '4 5' : ''}"/>
+          <text x="${L - 10}" y="${yy + 4}" text-anchor="end" fill="#9298b5" font-size="11">${compact(v)}</text>`;
+  }
+  labels.forEach((m, i) => g += `<text x="${x(i)}" y="${H - 8}" text-anchor="middle" fill="#9298b5" font-size="11.5">${m}</text>`);
+  series.forEach(s => {
+    const pts = s.vals.map((v, i) => v === null ? null : [x(i), y(v)]).filter(Boolean);
+    if (!pts.length) return;
+    const d = pts.map((p, i) => (i ? 'L' : 'M') + p[0].toFixed(1) + ' ' + p[1].toFixed(1)).join(' ');
+    if (s.area && pts.length > 1) g += `<defs><linearGradient id="ta" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${s.color}" stop-opacity=".22"/><stop offset="1" stop-color="${s.color}" stop-opacity="0"/></linearGradient></defs>
+      <path d="${d} L${pts[pts.length-1][0]} ${H - B} L${pts[0][0]} ${H - B} Z" fill="url(#ta)"/>`;
+    g += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="${s.area ? 2.6 : 2}" stroke-linecap="round" stroke-linejoin="round"/>`;
+    pts.forEach(p => g += `<circle cx="${p[0]}" cy="${p[1]}" r="3.5" fill="#fff" stroke="${s.color}" stroke-width="2"/>`);
+  });
+  labels.forEach((m, i) => g += `<rect class="hit" data-i="${i}" x="${x(i) - (W - L - R) / (labels.length - 1) / 2}" y="${T}" width="${(W - L - R) / (labels.length - 1)}" height="${H - T - B}" fill="transparent"/>`);
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.innerHTML = g;
+  const tip = $('#tip');
+  svg.querySelectorAll('.hit').forEach(r => {
+    r.onmousemove = e => {
+      const i = +r.dataset.i;
+      tip.innerHTML = `<b>${DATA.month_keys[i]}</b><br>` + series.map(s => `<span style="color:${s.color}">●</span> ${s.name}: ${num(s.vals[i])}`).join('<br>');
+      tip.style.left = (e.clientX + 14) + 'px'; tip.style.top = (e.clientY + 14) + 'px'; tip.style.opacity = 1;
+    };
+    r.onmouseleave = () => tip.style.opacity = 0;
+  });
+}
+
+function renderStores() {
+  const st = DATA.stores, el = $('#stores');
+  $('#storeSub').textContent = st.length ? `${DATA.store_count} toko · ${num(DATA.store_total)} streams` : 'Streams per platform';
+  if (!st.length) {
+    el.innerHTML = `<div class="empty"><b>Belum tersedia</b>${DATA.auto ? 'Jalankan Sinkron untuk mengisi (Spotify, Apple Music, dll.).' : 'Rincian per toko baru tersedia untuk SoundOn.'}</div>`; return;
+  }
+  const size = 150, stroke = 18, r = (size - stroke) / 2, c = 2 * Math.PI * r;
+  let off = 0, arcs = '';
+  st.forEach((s, i) => {
+    const len = c * s.share / 100;
+    arcs += `<circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="${PALETTE[i % PALETTE.length]}" stroke-width="${stroke}"
+      stroke-dasharray="${Math.max(0, len - 2).toFixed(2)} ${c.toFixed(2)}" stroke-dashoffset="${(-off).toFixed(2)}"/>`;
+    off += len;
+  });
+  el.innerHTML = `<div class="storewrap">
+    <div style="position:relative;width:${size}px;height:${size}px;flex:none">
+      <svg width="${size}" height="${size}" style="transform:rotate(-90deg)"><circle cx="${size/2}" cy="${size/2}" r="${r}" fill="none" stroke="#eceef8" stroke-width="${stroke}"/>${arcs}</svg>
+      <div style="position:absolute;inset:0;display:grid;place-items:center;text-align:center"><div><b style="font-size:18px">${compact(DATA.store_total)}</b><br><small style="color:var(--muted)">streams</small></div></div>
+    </div>
+    <div class="rows" style="flex:1;min-width:0;gap:9px">${st.slice(0, 6).map((s, i) => `
+      <div style="display:flex;align-items:center;gap:8px;font-size:13px">
+        <i style="width:10px;height:10px;border-radius:3px;background:${PALETTE[i % PALETTE.length]};flex:none"></i>
+        <span style="flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${esc(s.name)}</span>
+        <b>${s.share >= 1 ? Math.round(s.share) : s.share.toFixed(1).replace('.', ',')}%</b>
+      </div>`).join('')}</div>
+  </div>`;
+}
+
+function mini(icon, label, val, color) {
+  return `<div class="mini"><small><span style="color:${color}">${ic(icon, 15, 2)}</span>${label}</small>${val === null ? '<b class="na">Menunggu sinkron</b>' : `<b>${val}</b>`}</div>`;
+}
+function renderTikTok() {
+  const t = DATA.tiktok;
+  $('#tiktok').innerHTML = mini('video', 'Video', t.tiktok_videos === null ? null : num(t.tiktok_videos), '#ec4899') +
+    mini('eye', 'Tampilan', t.tiktok_views === null ? null : num(t.tiktok_views), '#4f5fe6') +
+    mini('heart', 'Suka', t.tiktok_likes === null ? null : num(t.tiktok_likes), '#e5484d');
+}
+function renderEarnings() {
+  const e = DATA.earnings;
+  $('#earnSub').textContent = 'Riwayat transaksi · ' + e.month;
+  $('#earn').innerHTML = mini('arrowin', 'Pendapatan', e.income === null ? null : (moneyMap(e.income) || 'Rp 0'), '#16a368') +
+    mini('arrowout', 'Penarikan', e.withdraw === null ? null : (moneyMap(e.withdraw) || 'Rp 0'), '#e39a1f');
+}
+function renderSongs() {
+  const s = DATA.songs;
+  $('#songSub').textContent = s.length ? `${num(DATA.song_count)} lagu dari semua akun` : 'Katalog lagu';
+  if (!s.length) { $('#songs').innerHTML = `<div class="empty"><b>Belum ada data lagu</b>${DATA.auto ? 'Sinkron akun SoundOn untuk membaca daftar lagu.' : 'Katalog lagu otomatis baru tersedia untuk SoundOn.'}</div>`; return; }
+  const hi = s[0].streams || 1;
+  $('#songs').innerHTML = s.slice(0, 6).map((x, i) => `<div class="rowi">
+    <span class="rank">${i + 1}</span>
+    <div class="t"><b title="${esc(x.title)}">${esc(x.title)}</b><small>${esc(x.artist && x.artist !== x.account ? x.artist + ' · ' + x.account : x.account)}</small>
+      <div class="bar"><i style="width:${Math.max(2, x.streams / hi * 100)}%;background:${i ? '#a9b2f5' : 'var(--accent)'}"></i></div></div>
+    <div class="v">${num(x.streams)}<small>streams</small></div></div>`).join('');
+}
+function renderCountries() {
+  const c = DATA.countries;
+  $('#ctySub').textContent = c.length ? `${DATA.country_count} negara · perkiraan dari Asal Streams` : 'Asal streams';
+  if (!c.length) { $('#countries').innerHTML = `<div class="empty"><b>Belum ada data negara</b>${DATA.auto ? 'Aktifkan "Baca juga Asal Streams" di Pengaturan lalu Sinkron.' : 'Perkiraan negara otomatis baru tersedia untuk SoundOn.'}</div>`; return; }
+  const hi = c[0].streams || 1;
+  $('#countries').innerHTML = c.slice(0, 6).map((x, i) => `<div class="rowi">
+    <span class="rank">${esc(x.code.slice(0, 2))}</span>
+    <div class="t"><b>${esc(x.name)}</b><small>${x.share.toFixed(1).replace('.', ',')}% dari streams</small>
+      <div class="bar"><i style="width:${Math.max(2, x.streams / hi * 100)}%;background:${i ? '#7dd8cf' : 'var(--teal)'}"></i></div></div>
+    <div class="v">${num(x.streams)}<small>${x.revenue ? '≈ ' + money(x.revenue, 'IDR') : 'streams'}</small></div></div>`).join('');
+}
+
+function openAccount(id) {
+  const a = DATA.accounts.find(x => String(x.id) === String(id)); if (!a) return;
+  const days = [], today = new Date();
+  for (let i = 13; i >= 0; i--) { const d = new Date(today); d.setDate(d.getDate() - i); days.push(d); }
+  const vals = a.spark, hi = Math.max(1, ...vals.filter(v => v !== null));
+  const bars = vals.map((v, i) => `<div title="${days[i].toLocaleDateString('id-ID')}: ${v === null ? 'tidak ada data' : num(v)}" style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px">
+      <div style="height:120px;width:100%;display:flex;align-items:flex-end"><div style="width:100%;border-radius:6px 6px 3px 3px;background:${v === null ? '#eceef8' : 'linear-gradient(180deg,#7d8bff,#4f5fe6)'};height:${v === null ? 4 : Math.max(4, v / hi * 120)}px"></div></div>
+      <small style="color:var(--muted);font-size:10.5px">${days[i].getDate()}</small></div>`).join('');
+  const total14 = vals.reduce((s, v) => s + (v || 0), 0);
+  $('#modal').innerHTML = `<button class="x" id="mx">${ic('x', 16, 2)}</button>
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:18px">
+      <div class="avatar" style="background:var(--accent)">${esc((a.name || '?').charAt(0).toUpperCase())}</div>
+      <div><h3 style="margin:0;font-size:19px">${esc(a.name)}</h3><small style="color:var(--muted)">${esc(a.category)} · #${esc(a.id)} · ${DATA.month_label}</small></div>
+    </div>
+    <div class="grid minis" style="margin-bottom:18px">
+      ${mini('music', 'Streams', a.streams === null ? null : num(a.streams), '#4f5fe6')}
+      ${mini('headphones', 'Pendengar', a.listeners === null || a.listeners === undefined ? null : num(a.listeners), '#0ea5a4')}
+      ${mini('wallet', 'Saldo', a.balance === null ? null : money(a.balance, a.currency), '#16a368')}
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px">
+      <b>Streams 14 hari terakhir</b><small style="color:var(--muted)">total ${num(total14)}</small></div>
+    <div style="display:flex;gap:6px">${bars}</div>
+    <p style="color:var(--muted);font-size:12.5px;margin:16px 0 0">Rincian per artis & ekspor CSV masih di aplikasi lama (klik kartu akun di Ringkasan).</p>`;
+  $('#veil').classList.add('show');
+  $('#mx').onclick = closeModal;
+}
+function closeModal() { $('#veil').classList.remove('show'); }
+$('#veil').addEventListener('click', e => { if (e.target.id === 'veil') closeModal(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
+
+/* ---------- load + auto refresh */
+let STAMP = null;
+function skeleton() {
+  $('#kpis').innerHTML = Array(4).fill('<div class="card kpi"><div class="skel" style="height:36px;width:60%"></div><div class="skel" style="height:30px;width:70%;margin-top:18px"></div></div>').join('');
+  $('#accs').innerHTML = Array(3).fill('<div class="card acc"><div class="skel" style="height:190px"></div></div>').join('');
+}
+async function load(quiet) {
+  if (!quiet) skeleton();
+  try {
+    const d = await api('/api/overview?month=' + encodeURIComponent($('#month').value || ''));
+    $('#err').style.display = 'none';
+    render(d);
+  } catch (e) {
+    $('#err').textContent = 'Gagal memuat data: ' + e.message + '. Pastikan aplikasi utama masih terbuka.';
+    $('#err').style.display = 'block';
+  }
+}
+async function init() {
+  buildNav();
+  try {
+    const m = await api('/api/meta');
+    STAMP = m.stamp;
+    $('#ver').textContent = m.version ? 'v' + m.version : '';
+    $('#month').innerHTML = m.months.map(x => `<option value="${x.key}">${x.label}</option>`).join('');
+  } catch (e) { $('#err').textContent = 'Tidak bisa terhubung ke aplikasi: ' + e.message; $('#err').style.display = 'block'; }
+  $('#month').onchange = () => load();
+  $('#reload').onclick = () => { load(); toast('Data dimuat ulang'); };
+  let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => DATA && renderTrend(), 120); });
+  await load();
+  setInterval(async () => {
+    try { const s = (await api('/api/stamp')).stamp; if (STAMP && s !== STAMP) { STAMP = s; await load(true); toast('Data baru dari sinkron dimuat'); } STAMP = s; } catch (e) {}
+  }, 15000);
+}
+init();
+</script>
+</body>
+</html>
+'''

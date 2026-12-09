@@ -1,0 +1,411 @@
+"""Tampilan web baru (4.35.0, tahap 1: Ringkasan).
+
+Tampilan dibuat dengan HTML/CSS/JS (lihat webui_page.py) dan dibuka di jendela aplikasi Chrome
+(--app, tanpa bilah alamat). Bagian Python tetap sama: sinkron, unggah, dan data di ~/SoundOnAccounts.
+
+Keamanan: server hanya mendengar di 127.0.0.1, memeriksa header Host, dan setiap permintaan
+wajib membawa token acak yang dibuat saat aplikasi dibuka. Data tidak dikirim ke mana pun.
+
+Semua file berada di folder app/ (bukan subfolder) karena updater hanya memasang *.py di sana.
+"""
+import json
+import os
+import re
+import secrets
+import subprocess
+import threading
+import webbrowser
+from datetime import date, datetime, timedelta
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlsplit
+
+import transactions as TX
+
+BASE = os.path.join(os.path.expanduser('~'), 'SoundOnAccounts')
+FILE = os.path.join(BASE, 'accounts.json')
+SETTINGS = os.path.join(BASE, 'ui_settings.json')
+SYNC_LOG = os.path.join(BASE, 'sync_log.txt')
+DEFAULT_DIST = 'SoundOn'
+SYNC_LINE = re.compile(r'(\d{4}-\d{2}-\d{2} \d{2}:\d{2}):\d{2}\s+\[(OK|LOGIN|LEWATI|GAGAL)\] (.*) \(#([^)]+)\): (.*)$')
+BULAN = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September',
+         'Oktober', 'November', 'Desember']
+BULAN_PENDEK = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des']
+US_NAMES = ('amerika serikat', 'united states', 'usa', 'us')
+COUNTRY_NAMES = {
+    'ID': 'Indonesia', 'IDN': 'Indonesia', 'US': 'Amerika Serikat', 'USA': 'Amerika Serikat', 'GB': 'Inggris',
+    'UK': 'Inggris', 'MY': 'Malaysia', 'SG': 'Singapura', 'PH': 'Filipina', 'TH': 'Thailand', 'VN': 'Vietnam',
+    'IN': 'India', 'BR': 'Brasil', 'MX': 'Meksiko', 'JP': 'Jepang', 'KR': 'Korea Selatan', 'DE': 'Jerman',
+    'FR': 'Prancis', 'NL': 'Belanda', 'AU': 'Australia', 'CA': 'Kanada', 'SA': 'Arab Saudi',
+    'AE': 'Uni Emirat Arab', 'TR': 'Turki', 'RU': 'Rusia', 'IT': 'Italia', 'ES': 'Spanyol', 'TW': 'Taiwan',
+    'HK': 'Hong Kong', 'PT': 'Portugal', 'PL': 'Polandia', 'SE': 'Swedia', 'NO': 'Norwegia', 'EG': 'Mesir',
+    'NG': 'Nigeria', 'ZA': 'Afrika Selatan', 'CL': 'Cile', 'CO': 'Kolombia', 'AR': 'Argentina'}
+
+
+# ---------------------------------------------------------------- data (hanya baca)
+def _read_json(path, default):
+    try:
+        with open(path, encoding='utf-8') as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return default
+
+
+def active_distributor():
+    s = _read_json(SETTINGS, {})
+    return (s.get('active_distributor') if isinstance(s, dict) else None) or DEFAULT_DIST
+
+
+def load_accounts(dist):
+    data = _read_json(FILE, [])
+    if not isinstance(data, list):
+        return []
+    return [a for a in data if isinstance(a, dict) and (a.get('distributor') or DEFAULT_DIST) == dist]
+
+
+def data_stamp():
+    """Berubah setiap data disimpan (dipakai halaman untuk memuat ulang otomatis)."""
+    out = []
+    for p in (FILE, SETTINGS, SYNC_LOG):
+        try:
+            out.append(int(os.stat(p).st_mtime))
+        except OSError:
+            out.append(0)
+    return '-'.join(map(str, out))
+
+
+def sync_results():
+    """[(waktu, STATUS, id, nama, catatan)] dari 4 MB terakhir sync_log.txt."""
+    try:
+        with open(SYNC_LOG, 'rb') as f:
+            f.seek(0, 2)
+            f.seek(max(0, f.tell() - 4_000_000))
+            lines = f.read().decode('utf-8', 'replace').splitlines()
+    except OSError:
+        return []
+    out = []
+    for line in lines:
+        m = SYNC_LINE.match(line)
+        if m:
+            out.append((m.group(1), m.group(2), m.group(4), m.group(3), m.group(5)))
+    return out
+
+
+def category(a):
+    return a.get('category') or 'Belum dikategorikan'
+
+
+def in_country(a, country):
+    cat = category(a).casefold()
+    return cat in US_NAMES if country == 'Amerika Serikat' else cat == country.casefold()
+
+
+def month_keys(n=6, end=None):
+    """n bulan terakhir (YYYY-MM), terlama dulu."""
+    t = end or date.today()
+    y, m = t.year, t.month
+    seq = []
+    for _ in range(n):
+        seq.append('%04d-%02d' % (y, m))
+        m -= 1
+        if m == 0:
+            y, m = y - 1, 12
+    return seq[::-1]
+
+
+def month_record(a, month, platform):
+    """Catatan bulanan terlengkap (tanggal akhir terbaru) untuk bulan YYYY-MM."""
+    best = None
+    for r in a.get('records', []) or []:
+        if (r.get('start') == month + '-01' and str(r.get('end', ''))[:7] == month
+                and r.get('platform', 'Semua Platform') == platform):
+            if best is None or (r.get('end', ''), r.get('updated', '')) > (best.get('end', ''), best.get('updated', '')):
+                best = r
+    return best
+
+
+def monthly_series(members, key, platform, months):
+    out = []
+    for m in months:
+        total = None
+        for a in members:
+            r = month_record(a, m, platform)
+            if r:
+                total = (total or 0) + (r.get(key, 0) or 0)
+        out.append(total)
+    return out
+
+
+def change_pct(series):
+    """Perubahan bulan lalu vs bulan sebelumnya (sama dengan aplikasi lama), atau None."""
+    if len(series) >= 3 and series[-2] and series[-3]:
+        return round((series[-2] - series[-3]) / series[-3] * 100, 1)
+    return None
+
+
+def store_name(sid):
+    try:
+        import auto_sync
+        return auto_sync.store_name(sid)
+    except Exception:
+        return 'Toko %s' % sid
+
+
+def country_rows(members, recs, platform, last_month):
+    """Perkiraan Streams per negara (Asal Streams per artis × Streams akun)."""
+    cstreams, crev = {}, {}
+    for a in members:
+        rec = recs.get(str(a['id']))
+        if not rec:
+            continue
+        a_streams = rec.get('streams', 0) or 0
+        uniq = {}
+        for r in sorted(a.get('region_records', []) or [], key=lambda x: x.get('updated', '')):
+            if r.get('platform') == platform and r.get('start') == rec.get('start') and r.get('end') == rec.get('end'):
+                uniq[r.get('artist_id') or r.get('artist_name')] = r
+        if not uniq or not a_streams:
+            continue
+        per_artist = a_streams / len(uniq)
+        inc = sum(v.get('income', 0) for c, v in TX.month_summary(a.get('transactions'), last_month).items() if c == 'IDR')
+        rate = inc / a_streams if a_streams else 0
+        for r in uniq.values():
+            for v in r.get('regions', []) or []:
+                code = str(v.get('code', '')).upper()
+                try:
+                    pct = float(v.get('percent'))
+                except (TypeError, ValueError):
+                    continue
+                st = per_artist * pct / 100.0
+                cstreams[code] = cstreams.get(code, 0) + st
+                crev[code] = crev.get(code, 0) + st * rate
+    rows = [{'code': c, 'name': COUNTRY_NAMES.get(c, c or 'Lainnya'), 'streams': int(v), 'revenue': crev.get(c, 0)}
+            for c, v in cstreams.items()]
+    rows.sort(key=lambda x: x['streams'], reverse=True)
+    return rows
+
+
+def overview(month=None, platform='Semua Platform'):
+    """Semua angka halaman Ringkasan untuk satu bulan. Hanya data yang benar-benar tersimpan;
+    angka yang belum pernah disinkron dikirim sebagai null (halaman menampilkan 'menunggu sinkron')."""
+    dist = active_distributor()
+    accts = load_accounts(dist)
+    today = date.today()
+    month = month if (month and re.fullmatch(r'\d{4}-\d{2}', month)) else today.strftime('%Y-%m')
+    y, m = int(month[:4]), int(month[5:])
+    months = month_keys(6, date(y, m, 1))
+    recs = {str(a['id']): month_record(a, month, platform) for a in accts}
+
+    def total(members, key):
+        return sum((recs[str(a['id'])] or {}).get(key, 0) or 0 for a in members)
+
+    def have(key):
+        return any((recs[str(a['id'])] or {}).get(key) is not None for a in accts)
+
+    ind = [a for a in accts if in_country(a, 'Indonesia')]
+    usa = [a for a in accts if in_country(a, 'Amerika Serikat')]
+    all_streams = total(accts, 'streams')
+    s_series = monthly_series(accts, 'streams', platform, months)
+    l_series = monthly_series(accts, 'listeners', platform, months)
+    ends = [r.get('end') for r in recs.values() if r and r.get('end')]
+
+    # Saldo (per mata uang, tidak dijumlahkan antar mata uang)
+    bal = {}
+    synced = []
+    for a in accts:
+        if a.get('balance_updated'):
+            c = str(a.get('currency') or 'IDR').upper()
+            bal[c] = bal.get(c, 0) + float(a.get('balance', 0) or 0)
+            synced.append(a['balance_updated'])
+
+    # Penghasilan bulan lalu (riwayat transaksi)
+    lm = (date(y, m, 1) - timedelta(days=1)).strftime('%Y-%m')
+    income, withdraw = {}, {}
+    has_tx = any(a.get('transactions') for a in accts)
+    for a in accts:
+        for c, v in TX.month_summary(a.get('transactions'), lm).items():
+            income[c] = income.get(c, 0) + v['income']
+            withdraw[c] = withdraw.get(c, 0) + v['out']
+
+    # Status sinkron terbaru tiap akun
+    status = {}
+    for when, st, aid, _name, _note in sync_results():
+        status[aid] = (st, when)
+
+    days = [today - timedelta(days=13 - i) for i in range(14)]
+    cards = []
+    for a in sorted(accts, key=lambda a: (recs[str(a['id'])] or {}).get('streams', 0) or 0, reverse=True):
+        r = recs[str(a['id'])] or {}
+        st = r.get('streams', 0) or 0
+        ds = a.get('daily_streams') or {}
+        s_state, s_when = status.get(str(a['id']), (None, None))
+        when = a.get('balance_updated') or r.get('updated') or (s_when + ':00' if s_when else '')
+        cards.append({
+            'id': a['id'], 'name': a.get('name', ''), 'category': category(a),
+            'streams': st if r else None, 'listeners': r.get('listeners') if r else None,
+            'share': (st / all_streams * 100) if all_streams else 0,
+            'balance': float(a.get('balance', 0) or 0) if a.get('balance_updated') else None,
+            'currency': str(a.get('currency') or 'IDR').upper(),
+            'status': s_state if dist == DEFAULT_DIST else ('OK' if r else None),
+            'last_sync': when or None,
+            'spark': [ds.get(d.isoformat()) for d in days],
+        })
+
+    # Per toko
+    store_tot = {}
+    for a in accts:
+        ps = (recs[str(a['id'])] or {}).get('per_store') or {}
+        if isinstance(ps, dict):
+            for sid, v in ps.items():
+                try:
+                    store_tot[str(sid)] = store_tot.get(str(sid), 0) + int(v)
+                except (TypeError, ValueError):
+                    pass
+    store_sum = sum(store_tot.values())
+    stores = [{'name': store_name(sid), 'streams': v, 'share': (v / store_sum * 100) if store_sum else 0}
+              for sid, v in sorted(store_tot.items(), key=lambda x: x[1], reverse=True)]
+
+    # Lagu teratas
+    songs = [(a, s) for a in accts for s in (a.get('songs') or []) if isinstance(s, dict)]
+    songs.sort(key=lambda x: x[1].get('stream', 0) or 0, reverse=True)
+    top_songs = [{'title': s.get('title') or '(tanpa judul)', 'artist': s.get('artist') or '',
+                  'account': a.get('name', ''), 'streams': s.get('stream', 0) or 0,
+                  'tiktok': s.get('tiktok_views')} for a, s in songs[:8]]
+
+    countries = country_rows(accts, recs, platform, lm) if dist == DEFAULT_DIST else []
+    c_total = sum(r['streams'] for r in countries)
+    for r in countries:
+        r['share'] = (r['streams'] / c_total * 100) if c_total else 0
+
+    return {
+        'distributor': dist, 'auto': dist == DEFAULT_DIST,
+        'month': month, 'month_label': BULAN[m - 1] + ' ' + str(y),
+        'months': [BULAN_PENDEK[int(k[5:]) - 1] for k in months], 'month_keys': months,
+        'data_until': max(ends) if ends else None,
+        'account_count': len(accts), 'synced_count': sum(1 for r in recs.values() if r),
+        'kpi': {
+            'streams': {'value': all_streams, 'id': total(ind, 'streams'), 'us': total(usa, 'streams'),
+                        'series': s_series, 'change': change_pct(s_series)},
+            'listeners': {'value': total(accts, 'listeners'), 'series': l_series, 'change': change_pct(l_series)},
+            'saves': total(accts, 'saves') if have('saves') else None,
+            'balance': bal, 'balance_synced': max(synced) if synced else None,
+        },
+        'tiktok': {k: (total(accts, k) if have(k) else None) for k in ('tiktok_videos', 'tiktok_views', 'tiktok_likes')},
+        'earnings': {'month': BULAN[int(lm[5:]) - 1] + ' ' + lm[:4], 'income': income if has_tx else None,
+                     'withdraw': withdraw if has_tx else None},
+        'trend': {'id': monthly_series(ind, 'streams', platform, months),
+                  'us': monthly_series(usa, 'streams', platform, months), 'all': s_series},
+        'accounts': cards,
+        'stores': stores[:8], 'store_count': len(stores), 'store_total': store_sum,
+        'songs': top_songs, 'song_count': len(songs),
+        'countries': countries[:8], 'country_count': len(countries),
+        'generated': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
+    }
+
+
+def available_months(n=12):
+    t = date.today()
+    keys = month_keys(n, t)[::-1]
+    return [{'key': k, 'label': BULAN[int(k[5:]) - 1] + ' ' + k[:4]} for k in keys]
+
+
+# ---------------------------------------------------------------- server
+class _Handler(BaseHTTPRequestHandler):
+    server_version = 'SoundOnWeb'
+
+    def log_message(self, *_):
+        pass
+
+    def _send(self, code, body, ctype='application/json; charset=utf-8'):
+        data = body.encode('utf-8') if isinstance(body, str) else body
+        self.send_response(code)
+        self.send_header('Content-Type', ctype)
+        self.send_header('Content-Length', str(len(data)))
+        self.send_header('Cache-Control', 'no-store')
+        self.send_header('X-Content-Type-Options', 'nosniff')
+        self.send_header('Referrer-Policy', 'no-referrer')
+        self.send_header('Content-Security-Policy',
+                         "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; "
+                         "img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'")
+        self.end_headers()
+        self.wfile.write(data)
+
+    def _allowed(self, query):
+        host = self.headers.get('Host', '')
+        if host not in ('127.0.0.1:%d' % self.server.server_port, 'localhost:%d' % self.server.server_port):
+            return False
+        token = self.headers.get('X-Token') or (query.get('t') or [''])[0]
+        return secrets.compare_digest(token, self.server.token)
+
+    def do_GET(self):
+        url = urlsplit(self.path)
+        q = parse_qs(url.query)
+        if not self._allowed(q):
+            return self._send(403, '{"error":"forbidden"}')
+        try:
+            if url.path == '/':
+                import webui_page
+                html = webui_page.PAGE.replace('__TOKEN__', self.server.token)
+                return self._send(200, html, 'text/html; charset=utf-8')
+            if url.path == '/api/overview':
+                plat = (q.get('platform') or ['Semua Platform'])[0]
+                return self._send(200, json.dumps(overview((q.get('month') or [None])[0], plat), ensure_ascii=False))
+            if url.path == '/api/meta':
+                return self._send(200, json.dumps({'months': available_months(), 'stamp': data_stamp(),
+                                                   'version': self.server.app_version}, ensure_ascii=False))
+            if url.path == '/api/stamp':
+                return self._send(200, json.dumps({'stamp': data_stamp()}))
+        except Exception as exc:          # jangan sampai jendela kosong tanpa penjelasan
+            return self._send(500, json.dumps({'error': str(exc)[:300]}))
+        return self._send(404, '{"error":"not found"}')
+
+
+_server = [None]
+
+
+def start_server(app_version=''):
+    """Jalankan server sekali per proses (thread latar). Mengembalikan URL lengkap dengan token."""
+    if _server[0] is None:
+        srv = ThreadingHTTPServer(('127.0.0.1', 0), _Handler)
+        srv.daemon_threads = True
+        srv.token = secrets.token_urlsafe(24)
+        srv.app_version = app_version
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        _server[0] = srv
+    srv = _server[0]
+    return 'http://127.0.0.1:%d/?t=%s' % (srv.server_port, srv.token)
+
+
+def chrome_path():
+    candidates = [os.path.expandvars(p) for p in (
+        r'%ProgramFiles%\Google\Chrome\Application\chrome.exe',
+        r'%ProgramFiles(x86)%\Google\Chrome\Application\chrome.exe',
+        r'%LocalAppData%\Google\Chrome\Application\chrome.exe')]
+    return next((p for p in candidates if os.path.isfile(p)), None)
+
+
+def open_window(app_version=''):
+    """Buka tampilan baru di jendela aplikasi Chrome (profil terpisah, tanpa bilah alamat)."""
+    url = start_server(app_version)
+    chrome = chrome_path()
+    if chrome:
+        prof = os.path.join(BASE, 'WebUI_Profile')
+        os.makedirs(prof, exist_ok=True)
+        subprocess.Popen([chrome, '--user-data-dir=' + prof, '--app=' + url, '--window-size=1440,900',
+                          '--no-first-run', '--no-default-browser-check'],
+                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    else:
+        webbrowser.open(url)
+    return url
+
+
+if __name__ == '__main__':
+    import sys
+    import time
+    u = start_server()
+    print(u, flush=True)
+    if '--no-open' not in sys.argv:
+        open_window()
+    try:
+        while True:
+            time.sleep(3600)
+    except KeyboardInterrupt:
+        pass
