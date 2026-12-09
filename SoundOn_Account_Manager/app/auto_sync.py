@@ -890,12 +890,87 @@ def _fmt_notice_time(v):
     return str(v)[:19]
 
 
+# JS dijalankan di dalam tab SoundOn (sudah login) untuk mengambil SELURUH notifikasi
+# langsung dari API. Header SoundOn hanya memanggil notice/list dengan filter sempit
+# (category=11, isRead=0, count=1) sehingga tak pernah memuat daftar lengkap. Di sini
+# kita minta banyak item, tanpa batas isRead, dan menelusuri beberapa kategori/jenis.
+NOTICE_FETCH_JS = r"""
+async () => {
+  const base = '/api/notice/list';
+  const knownTypes = [1603,1604,1605,1606,1607,1601,1602,1608,1609,1610];
+  const tparam = knownTypes.map((t,i)=>`types[${i}]=${t}`).join('&');
+  const cats = [11,1,2,3,4,5,6,7,8,9,10,12,13,14,15];
+  const queries = [];
+  for (const c of cats) {
+    queries.push(`${base}?category=${c}&count=50&offset=0`);        // semua jenis, baca+belum
+    queries.push(`${base}?category=${c}&count=50&offset=0&${tparam}`);
+  }
+  const out = [];
+  for (const q of queries) {
+    try {
+      const r = await fetch(q, {credentials:'include', headers:{'accept':'application/json'}});
+      const txt = await r.text();
+      out.push({url: location.origin + q, status: r.status, body: (txt||'').slice(0, 800000)});
+    } catch (e) {
+      out.push({url: q, status: 0, body: '', error: String(e)});
+    }
+  }
+  return out;
+}
+"""
+
+
+def _notice_items_from_obj(obj):
+    """Ambil daftar item dari satu respons notice/list (toleran variasi field)."""
+    if not isinstance(obj, dict):
+        return [], 0, 0
+    lst = obj.get('noticeList')
+    if not isinstance(lst, list):
+        lst = obj.get('list') if isinstance(obj.get('list'), list) else []
+        if not lst and isinstance(obj.get('data'), dict):
+            d = obj['data']
+            lst = d.get('noticeList') or d.get('list') or []
+    items = []
+    for r in lst:
+        if not isinstance(r, dict):
+            continue
+
+        def pick(keys):
+            for k in keys:
+                val = r.get(k)
+                if isinstance(val, str) and val.strip():
+                    return val.strip()
+                if isinstance(val, dict):
+                    for kk in ('text', 'content', 'value', 'en', 'default', 'enUS', 'en_US'):
+                        if isinstance(val.get(kk), str) and val[kk].strip():
+                            return val[kk].strip()
+            return ''
+        title = pick(['title', 'noticeTitle', 'subject', 'name', 'header', 'pushTitle'])
+        body = pick(['content', 'text', 'body', 'desc', 'description', 'message', 'summary', 'pushContent'])
+        tval = None
+        for k in ('createTime', 'create_time', 'time', 'createdAt', 'ctime',
+                  'timestamp', 'ts', 'publishTime', 'sendTime', 'updateTime'):
+            if r.get(k) not in (None, ''):
+                tval = r.get(k)
+                break
+        read = bool(r.get('isRead') or r.get('read') or (str(r.get('status', '')).lower() == 'read'))
+        items.append({'title': title or (body[:40] if body else 'Notifikasi'), 'body': body,
+                      'time': _fmt_notice_time(tval), 'read': read,
+                      'type': str(r.get('type') or r.get('category') or r.get('noticeType') or '')})
+    total = int(obj.get('total') or 0)
+    unread = int(obj.get('messageCount') or 0)
+    return items, total, unread
+
+
 def read_notices(urls, texts):
-    """Baca notifikasi dari /api/notice/list. Mengembalikan dict
-    {'total','unread','items':[{title,body,time,read,type}]} atau None bila endpoint
-    tidak tertangkap. Toleran terhadap variasi nama field (struktur SoundOn bisa berbeda)."""
+    """Baca & GABUNGKAN notifikasi dari semua respons /api/notice/list yang tertangkap.
+    Mengembalikan dict {'total','unread','items':[{title,body,time,read,type}]} atau None
+    bila endpoint tidak tertangkap. Item digabung lintas kategori/jenis lalu di-dedupe."""
     seen = False
-    best = None
+    merged = []
+    seen_keys = set()
+    total_max = 0
+    unread_max = 0
     for u, t in zip(urls, texts):
         if not _ep_path(u).lower().endswith('/notice/list'):
             continue
@@ -906,41 +981,23 @@ def read_notices(urls, texts):
         if not isinstance(obj, dict):
             continue
         seen = True
-        lst = obj.get('noticeList')
-        if not isinstance(lst, list):
-            lst = obj.get('list') if isinstance(obj.get('list'), list) else []
-        items = []
-        for r in lst:
-            if not isinstance(r, dict):
+        items, total, unread = _notice_items_from_obj(obj)
+        total_max = max(total_max, total)
+        unread_max = max(unread_max, unread)
+        for it in items:
+            key = (it['type'], it['title'], it['body'][:80], it['time'])
+            if key in seen_keys:
                 continue
-
-            def pick(keys):
-                for k in keys:
-                    val = r.get(k)
-                    if isinstance(val, str) and val.strip():
-                        return val.strip()
-                    if isinstance(val, dict):
-                        for kk in ('text', 'content', 'value', 'en', 'default'):
-                            if isinstance(val.get(kk), str) and val[kk].strip():
-                                return val[kk].strip()
-                return ''
-            title = pick(['title', 'noticeTitle', 'subject', 'name', 'header'])
-            body = pick(['content', 'text', 'body', 'desc', 'description', 'message', 'summary'])
-            tval = None
-            for k in ('createTime', 'create_time', 'time', 'createdAt', 'ctime', 'timestamp', 'ts', 'publishTime'):
-                if r.get(k) not in (None, ''):
-                    tval = r.get(k)
-                    break
-            read = bool(r.get('isRead') or r.get('read') or (str(r.get('status', '')).lower() == 'read'))
-            items.append({'title': title or (body[:40] if body else 'Notifikasi'), 'body': body,
-                          'time': _fmt_notice_time(tval), 'read': read,
-                          'type': str(r.get('type') or r.get('category') or '')})
-        meta = {'total': int(obj.get('total') or len(items) or 0),
-                'unread': int(obj.get('messageCount') or sum(1 for i in items if not i['read']) or 0),
-                'items': items}
-        if best is None or len(items) > len(best['items']):
-            best = meta
-    return best if seen else None
+            seen_keys.add(key)
+            merged.append(it)
+    if not seen:
+        return None
+    # Urutkan terbaru dahulu bila ada waktu.
+    merged.sort(key=lambda i: i['time'], reverse=True)
+    unread_count = sum(1 for i in merged if not i['read'])
+    return {'total': max(total_max, len(merged)),
+            'unread': max(unread_max, unread_count),
+            'items': merged}
 
 
 def read_card_fallback(page, kind):
@@ -1239,6 +1296,37 @@ class Syncer:
                 fpath = os.path.join(ddir, 'royalty_%s.json' % safe)
                 dump_endpoints(urls, texts, fpath)
                 self.log('  %s: struktur royalti belum dikenali — direkam ke %s' % (a.get('name', ''), fpath))
+        except Exception:
+            pass
+
+    def _dump_notices(self, a, fetched):
+        """Rekam seluruh respons API notifikasi (mentah) ke berkas diagnostik,
+        agar isi notifikasi bisa diperiksa/dipetakan bila strukturnya berbeda."""
+        try:
+            if not fetched:
+                return
+            # Hanya simpan respons yang benar-benar berisi daftar (agar berkas ringkas & berguna).
+            useful = []
+            for rec in fetched:
+                b = (rec or {}).get('body') or ''
+                if not b:
+                    continue
+                try:
+                    obj = json.loads(b)
+                except Exception:
+                    continue
+                items, total, _unread = _notice_items_from_obj(obj)
+                if items or total:
+                    useful.append(rec)
+            if not useful:
+                return
+            ddir = os.path.join(os.path.expanduser('~'), 'SoundOnAccounts', 'diagnostics')
+            os.makedirs(ddir, exist_ok=True)
+            safe = re.sub(r'[^\w.-]+', '_', str(a.get('name', a.get('id', 'akun')))).strip('_') or 'akun'
+            fpath = os.path.join(ddir, 'notices_%s.json' % safe)
+            with open(fpath, 'w', encoding='utf-8') as f:
+                json.dump(fetched, f, ensure_ascii=False, indent=2)
+            self.log('  %s: isi notifikasi direkam ke %s' % (a.get('name', ''), fpath))
         except Exception:
             pass
 
@@ -1635,8 +1723,28 @@ class Syncer:
             except Exception as exc:
                 self.log('  %s: baca daftar lagu gagal — %s' % (a.get('name', ''), str(exc)[:120]))
             # Notifikasi (notice/list) — untuk halaman Notifikasi.
+            # Header SoundOn hanya mengambil 1 item belum-dibaca; di sini kita minta
+            # SELURUH notifikasi langsung dari API (banyak item, semua kategori/jenis),
+            # lalu rekam isi mentahnya ke berkas diagnostik.
+            n_urls = list(cap_urls)
+            n_texts = list(captured)
             try:
-                notices = read_notices(cap_urls, captured)
+                fetched = page.evaluate(NOTICE_FETCH_JS) or []
+                ok = 0
+                for rec in fetched:
+                    b = (rec or {}).get('body') or ''
+                    if b and len(b) > 2:
+                        n_urls.append((rec.get('url') or 'https://www.soundon.global/api/notice/list'))
+                        n_texts.append(b)
+                        ok += 1
+                if ok:
+                    self.log('  %s: ambil notifikasi penuh — %d respons API' % (a.get('name', ''), ok))
+                # Selalu rekam isi mentah ke diagnostics agar bisa diperiksa/dipetakan.
+                self._dump_notices(a, fetched)
+            except Exception as exc:
+                self.log('  %s: ambil notifikasi penuh gagal — %s' % (a.get('name', ''), str(exc)[:120]))
+            try:
+                notices = read_notices(n_urls, n_texts)
                 if notices is not None:
                     extra['notices'] = notices
                     self.log('  %s: %d notifikasi (%d belum dibaca)'

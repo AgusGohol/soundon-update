@@ -559,3 +559,13 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
 - Menu baru "Notifikasi": kotak masuk gabungan semua akun, yang belum dibaca ditandai, filter Semua/Belum dibaca + pencarian.
 - Ringkasan: total notifikasi, belum dibaca, akun dengan notifikasi.
 - Toleran terhadap variasi struktur SoundOn; tampil rapi saat kosong.
+
+4.25.0: Notifikasi kini merekam SELURUH isi (bukan cuma badge lonceng).
+- Temuan: header SoundOn hanya memanggil notice/list dengan filter sempit
+  (category=11, isRead=0, count=1) sehingga daftar lengkap tak pernah termuat.
+- Sinkron kini meminta seluruh notifikasi langsung ke API (banyak item, semua
+  kategori/jenis, baca+belum dibaca), menggabungkan & men-dedupe hasilnya.
+- Isi mentah notifikasi direkam ke SoundOnAccounts/diagnostics/notices_<akun>.json
+  (untuk pemetaan bila ada struktur baru).
+- Cara pakai: tutup-buka aplikasi (4.25.0), lalu Sinkron akun SoundOn; buka menu
+  Notifikasi. Bila masih 0, kirim berkas notices_<akun>.json agar saya sesuaikan.

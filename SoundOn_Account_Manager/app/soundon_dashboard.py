@@ -52,7 +52,7 @@ import ui_theme as UI
 from date_picker import PeriodButton, MonthButton
 from ui_theme import (bg_of, BG, SIDE, PANEL, CARD, LINE, WHITE, DIM, MUTED, PURPLE, GREEN, RED, BLUE, AMBER,
                       FONT, RoundedPanel, RoundButton, icon_badge, avatar, pill, menu_button, ACCENTS)
-APP_VERSION='4.24.0'
+APP_VERSION='4.25.0'
 CATEGORY_FILE=os.path.join(BASE,'categories.json')
 INVENTORY_FILE=os.path.join(BASE,'phone_inventory.json')
 DEFAULT_CATEGORIES=['Indonesia','Negara Lain','Belum dikategorikan']
@@ -2775,7 +2775,7 @@ def render_active_page():
                       ('Akun dengan notifikasi','users',str(sum(1 for a in accounts if (a.get('notices') or {}).get('items'))),f'dari {len(accounts)} akun'),
                       ('Akun tersinkron','sync',f'{with_data}/{len(accounts)}','notifikasi terbaca saat Sinkron')])
         tbl=DC.GroupTable(page_body,[('notif','NOTIFIKASI',74,'w'),('waktu','WAKTU',26,'e')],
-                          actions_width=18,empty_text=('Tidak ada notifikasi. (Notifikasi dibaca otomatis saat Sinkron akun SoundOn 4.24.0+.)'
+                          actions_width=18,empty_text=('Tidak ada notifikasi. (Notifikasi dibaca otomatis saat Sinkron akun SoundOn 4.25.0+.)'
                                                        if is_soundon() else 'Notifikasi otomatis baru tersedia untuk SoundOn.'))
         tbl.pack(fill='x',padx=12,pady=(0,12))
         def fill_notif(*_):
@@ -2801,7 +2801,7 @@ def render_active_page():
         fill_notif()
         if not accounts:label(page_body,'Belum ada akun.',12,DIM).pack(pady=20)
         elif with_data==0 and is_soundon():
-            label(page_body,'Notifikasi dibaca otomatis saat Sinkron (versi 4.24.0+). Sinkron akun SoundOn sekali lagi agar kotak masuk terisi.',
+            label(page_body,'Notifikasi dibaca otomatis saat Sinkron (versi 4.25.0+). Sinkron akun SoundOn sekali lagi agar kotak masuk terisi.',
                   10,DIM,wraplength=800,justify='left').pack(anchor='w',padx=24,pady=(2,10))
     elif active_page=='Inventaris HP':
         assigned=assigned_phone_count()
