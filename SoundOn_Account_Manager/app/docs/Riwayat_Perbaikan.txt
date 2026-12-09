@@ -680,3 +680,13 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
 - Rilisan: kisi Album & single (klik untuk daftar lagu) dan tabel Semua lagu, filter akun, pencarian.
 - Angka Akun/Tersinkron di sidebar kini langsung terisi di halaman mana pun.
 - Cara pakai: tutup-buka aplikasi (4.37.0), klik "Tampilan baru (beta)", buka menu Royalti atau Rilisan.
+
+4.38.0: Tampilan baru (beta) — halaman Notifikasi, Bandingkan, dan Pengaturan kini tersedia.
+- Notifikasi: kotak masuk semua akun, tanda belum dibaca, filter Semua/Belum dibaca, filter akun,
+  pencarian, klik untuk membaca isi lengkap.
+- Bandingkan: grafik streams harian 8 akun teratas (7/28/90/180 hari), tabel peringkat dengan porsi,
+  perubahan vs periode sebelumnya, rata-rata per hari; klik akun untuk grafik per hari.
+- Pengaturan: semua pilihan Sinkron otomatis bisa diubah langsung (tersimpan di ui_settings.json yang sama),
+  info versi & pembaruan, daftar distributor, dan Riwayat sinkron (filter Berhasil/Perlu perhatian).
+- Semua menu tampilan baru kini aktif (tidak ada lagi tanda "segera").
+- Cara pakai: tutup-buka aplikasi (4.38.0), klik "Tampilan baru (beta)".

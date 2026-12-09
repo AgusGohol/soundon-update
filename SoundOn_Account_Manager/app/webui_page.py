@@ -241,6 +241,49 @@ h1 em{font-family:var(--serif);font-style:italic;font-weight:400;color:var(--acc
   h1{font-size:30px}
 }
 @media (max-width:520px){.kpis{grid-template-columns:1fr}.minis{grid-template-columns:1fr}}
+
+.nt{display:grid;grid-template-columns:12px 40px minmax(0,1fr) 130px;align-items:start;gap:12px;padding:14px 16px;border-bottom:1px solid var(--line2);cursor:pointer;transition:background .12s}
+.nt:last-child{border-bottom:0}
+.nt:hover{background:#f8f9fe}
+.nt .ud{width:9px;height:9px;border-radius:50%;background:var(--accent);margin-top:15px;box-shadow:0 0 0 4px var(--accent-soft)}
+.nt.read .ud{background:transparent;box-shadow:none}
+.nt .av{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;color:#fff;font-weight:700}
+.nt b{display:block;font-weight:680;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nt.read b{font-weight:560;color:var(--ink2)}
+.nt p{margin:3px 0 0;color:var(--dim);font-size:13px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.nt small{color:var(--muted);font-size:12px}
+.nt .when{text-align:right;color:var(--muted);font-size:12px;white-space:nowrap;padding-top:2px}
+.cp-grid{grid-template-columns:30px minmax(200px,2.2fr) minmax(130px,1.4fr) 64px 110px 96px 104px}
+.legend.wrap{flex-wrap:wrap;row-gap:6px}
+.setgrid{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:18px;margin-bottom:18px;align-items:start}
+.sets{display:flex;flex-direction:column}
+.set{display:flex;align-items:center;gap:14px;padding:13px 0;border-bottom:1px solid var(--line2)}
+.set:last-child{border-bottom:0}
+.set .tx{flex:1;min-width:0}
+.set .tx b{display:block;font-weight:620;font-size:13.5px}
+.set .tx small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
+.sw{position:relative;width:44px;height:26px;flex:none;cursor:pointer}
+.sw input{position:absolute;opacity:0;width:100%;height:100%;margin:0;cursor:pointer;z-index:1}
+.sw i{position:absolute;inset:0;border-radius:999px;background:#d7dbee;transition:background .18s}
+.sw i:after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(20,26,51,.25);transition:transform .18s}
+.sw input:checked+i{background:var(--accent)}
+.sw input:checked+i:after{transform:translateX(18px)}
+.sw input:focus-visible+i{outline:2px solid var(--accent);outline-offset:2px}
+.set select{border:0;background:var(--soft);border-radius:999px;padding:7px 12px;font:inherit;font-weight:600;color:var(--ink);cursor:pointer;outline:none}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:10px 18px;font-size:13.5px}
+.kv span{color:var(--muted)}
+.kv b{font-weight:620;text-align:right;word-break:break-all}
+.dist{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line2)}
+.dist:last-child{border-bottom:0}
+.dist .tx{flex:1;min-width:0}
+.dist .tx b{display:block;font-weight:620;font-size:13.5px}
+.dist .tx small{display:block;color:var(--muted);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.lg2{grid-template-columns:110px 112px minmax(160px,1fr) minmax(0,2fr)}
+.lg2 .note{color:var(--dim);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:1180px){.setgrid{grid-template-columns:1fr}}
+@media (max-width:1120px){.cp-grid{grid-template-columns:minmax(180px,2fr) minmax(120px,1.4fr) 100px 90px}.c-cprank,.c-cpsh,.c-cpsp{display:none}
+  .lg2{grid-template-columns:100px 104px minmax(0,1fr)}.lg2 .note{display:none}}
+@media (max-width:720px){.nt{grid-template-columns:12px 40px minmax(0,1fr)}.nt .when{display:none}}
 </style>
 </head>
 <body>
@@ -423,6 +466,78 @@ h1 em{font-family:var(--serif);font-style:italic;font-weight:400;color:var(--acc
         <div class="tfoot" id="lgFoot"></div>
       </div>
     </div>
+    <div class="page" id="pg-notifikasi" hidden>
+      <section class="hero">
+        <div><h1>Kotak <em>masuk</em></h1><div class="sub" id="ntSub">&nbsp;</div></div>
+      </section>
+      <section class="grid kpis" id="ntKpis"></section>
+      <div class="card tablecard">
+        <div class="toolbar">
+          <div class="seg" id="ntShow"><button data-s="all">Semua</button><button data-s="unread">Belum dibaca</button></div>
+          <label class="ctl flat">Akun <select id="ntAcc"></select></label>
+          <div class="spacer"></div>
+          <label class="search"><span id="ntQi"></span><input id="ntQ" placeholder="Cari notifikasi…" autocomplete="off"></label>
+        </div>
+        <div id="ntList"></div>
+        <div class="tfoot" id="ntFoot"></div>
+      </div>
+    </div>
+
+    <div class="page" id="pg-bandingkan" hidden>
+      <section class="hero">
+        <div><h1>Bandingkan <em>akun</em></h1><div class="sub" id="cpSub">&nbsp;</div></div>
+      </section>
+      <section class="grid kpis" id="cpKpis"></section>
+      <div class="card panel" style="margin-bottom:18px">
+        <div class="ph">
+          <div><h3>Tren streams harian</h3><small id="cpChartSub">8 akun teratas · arahkan kursor untuk rincian</small></div>
+          <div class="seg" id="cpDays"><button data-d="7">7 hari</button><button data-d="28">28 hari</button><button data-d="90">90 hari</button><button data-d="180">180 hari</button></div>
+        </div>
+        <svg class="chart" id="cpChart" style="height:280px"></svg>
+        <div class="legend wrap" id="cpLegend" style="margin-top:6px"></div>
+      </div>
+      <div class="card tablecard">
+        <div class="toolbar">
+          <label class="search"><span id="cpQi"></span><input id="cpQ" placeholder="Cari akun…" autocomplete="off"></label>
+          <div class="spacer"></div>
+          <label class="ctl flat">Urutkan <select id="cpSort">
+            <option value="total">Streams terbanyak</option><option value="growth">Pertumbuhan tertinggi</option>
+            <option value="drop">Penurunan terbesar</option><option value="name">Nama A–Z</option></select></label>
+        </div>
+        <div id="cpTable"></div>
+      </div>
+    </div>
+
+    <div class="page" id="pg-pengaturan" hidden>
+      <section class="hero">
+        <div><h1>Pengaturan <em>aplikasi</em></h1><div class="sub" id="stSub">&nbsp;</div></div>
+      </section>
+      <div class="setgrid">
+        <div class="card panel">
+          <div class="ph"><div><h3>Sinkron otomatis</h3><small>Disimpan langsung dan dipakai aplikasi pada sinkron berikutnya</small></div></div>
+          <div class="sets" id="stSync"></div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:18px">
+          <div class="card panel">
+            <div class="ph"><div><h3>Aplikasi</h3><small>Versi dan pembaruan otomatis</small></div></div>
+            <div class="kv" id="stApp"></div>
+          </div>
+          <div class="card panel">
+            <div class="ph"><div><h3>Distributor</h3><small id="stDistSub">&nbsp;</small></div></div>
+            <div id="stDist"></div>
+          </div>
+        </div>
+      </div>
+      <div class="card tablecard">
+        <div class="toolbar">
+          <div><h3 style="margin:0 6px 0 4px;font-size:16px">Riwayat sinkron</h3><small class="muted" id="stLogSub" style="margin-left:4px"></small></div>
+          <div class="spacer"></div>
+          <div class="seg" id="stLogF"><button data-f="all">Semua</button><button data-f="ok">Berhasil</button><button data-f="bad">Perlu perhatian</button></div>
+        </div>
+        <div id="stLog"></div>
+      </div>
+      <p class="muted" style="font-size:12.5px;margin:-6px 4px 24px">Mengubah distributor, alamat situs, mode tampilan, dan pembaruan masih lewat aplikasi lama › Pengaturan.</p>
+    </div>
   </main>
 </div>
 
@@ -487,15 +602,16 @@ const P = {
   sync:'<path d="M21 12a9 9 0 0 1-15.5 6.2"/><path d="M3 12A9 9 0 0 1 18.5 5.8"/><path d="M18 2v4h-4"/><path d="M6 22v-4h4"/>',
   x:'<path d="M6 6l12 12M18 6 6 18"/>',
   chevron:'<path d="m6 9 6 6 6-6"/>',
+  flag:'<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>',
   store:'<path d="M3 9 5 4h14l2 5"/><path d="M4 9v11h16V9"/><path d="M3 9h18"/><path d="M9 20v-6h6v6"/>'
 };
 const ic = (n, s = 18, w = 1.8) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${P[n] || ''}</svg>`;
 
 const NAV = [
   ['Ringkasan','home',true],['Akun','users',true],['Lagu','music',true],['Royalti','wallet',true],['Rilisan','disc',true],
-  ['Notifikasi','bell'],['Bandingkan','compare']
+  ['Notifikasi','bell',true],['Bandingkan','compare',true]
 ];
-const NAV2 = [['Pengaturan','gear']];
+const NAV2 = [['Pengaturan','gear',true]];
 function buildNav() {
   const mk = (items, el) => el.innerHTML = items.map(([n, i, ready]) =>
     `<button data-page="${n}" data-ready="${ready ? 1 : 0}"><span class="ic">${ic(i, 17)}</span>${n}${ready ? '' : '<span class="soon">segera</span>'}</button>`).join('');
@@ -1134,13 +1250,271 @@ async function loadRilisan(quiet) {
   renderRilisan();
 }
 
+/* ---------- halaman Notifikasi */
+let NT = null, NT_SHOW = 'all', NT_LIMIT = 60;
+function renderNotif() {
+  if (!NT) return;
+  $('#ntSub').textContent = NT.with_data ? `${num(NT.total)} notifikasi dari ${NT.with_data} akun yang sudah disinkron` : `${NT.account_count} akun · notifikasi dibaca saat Sinkron`;
+  $('#liveText').textContent = NT.unread ? `${NT.unread} belum dibaca` : 'Semua notifikasi terbaca';
+  $('#ntKpis').innerHTML = [
+    kpiCard({label:'Total notifikasi', icon:'bell', color:'#4f5fe6', soft:'#e8ebfd', value: NT.with_data ? num(NT.total) : null, naText:'Belum disinkron', foot: `dari ${NT.with_data} akun bersinkron`}),
+    kpiCard({label:'Belum dibaca', icon:'eye', color:'#e5484d', soft:'#fde8e9', value: NT.with_data ? num(NT.unread) : null, naText:'—', foot: NT.unread ? 'perlu diperiksa' : 'semua terbaca'}),
+    kpiCard({label:'Akun dengan notifikasi', icon:'users', color:'#0ea5a4', soft:'#ddf5f3', value: NT.with_data ? String(NT.accounts_with_items) : null, naText:'—', foot: `dari ${NT.account_count} akun`}),
+    kpiCard({label:'Akun tersinkron', icon:'sync', color:'#16a368', soft:'#e1f5ec', value: `${NT.with_data} / ${NT.account_count}`, foot: 'kotak masuk terbaca saat Sinkron'})
+  ].join('');
+  document.querySelectorAll('#ntShow button').forEach(b => b.classList.toggle('on', b.dataset.s === NT_SHOW));
+  const q = $('#ntQ').value.trim().toLowerCase(), acc = $('#ntAcc').value;
+  const rows = NT.items.filter(it => (NT_SHOW === 'all' || !it.read) && (!acc || it.account_id === acc) &&
+    (!q || (it.title + ' ' + it.body + ' ' + it.account).toLowerCase().includes(q)));
+  if (!rows.length) {
+    const why = !NT.auto ? 'Notifikasi otomatis baru tersedia untuk SoundOn.'
+      : !NT.with_data ? 'Sinkron akun SoundOn sekali lagi agar kotak masuk terisi.'
+      : NT.total ? 'Ubah filter atau kata pencarian.' : 'SoundOn belum mengirim notifikasi ke akun-akun Anda.';
+    $('#ntList').innerHTML = `<div class="empty" style="padding:48px 6px"><b>${NT.total && NT.with_data ? 'Tidak ada yang cocok' : 'Tidak ada notifikasi'}</b>${why}</div>`;
+    $('#ntFoot').innerHTML = ''; return;
+  }
+  $('#ntList').innerHTML = rows.slice(0, NT_LIMIT).map((it, i) => `<div class="nt ${it.read ? 'read' : ''}" data-i="${NT.items.indexOf(it)}">
+      <span class="ud"></span>
+      <span class="av" style="background:${AVA[it.color % AVA.length]}">${esc((it.account || '?').trim().charAt(0).toUpperCase())}</span>
+      <div style="min-width:0"><b>${esc(it.title)}</b>${it.body ? `<p>${esc(it.body)}</p>` : ''}<small>${esc(it.account)}</small></div>
+      <span class="when">${esc(it.time ? shortTime(it.time) : '—')}</span></div>`).join('');
+  $('#ntList').querySelectorAll('.nt').forEach(el => el.onclick = () => openNotice(NT.items[+el.dataset.i]));
+  $('#ntFoot').innerHTML = `<span>Menampilkan <b>${Math.min(NT_LIMIT, rows.length)}</b> dari <b>${rows.length}</b> notifikasi</span>` +
+    (rows.length > NT_LIMIT ? `<button class="btn" id="ntMore">${ic('chevron', 16, 2)}Tampilkan 60 lagi</button>` : '');
+  const mb = $('#ntMore'); if (mb) mb.onclick = () => { NT_LIMIT += 60; renderNotif(); };
+}
+function openNotice(it) {
+  $('#modal').innerHTML = `<button class="x" id="mx">${ic('x', 16, 2)}</button>
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:14px;padding-right:36px">
+      <div class="avatar" style="background:${AVA[it.color % AVA.length]}">${esc((it.account || '?').trim().charAt(0).toUpperCase())}</div>
+      <div style="min-width:0"><h3 style="margin:0;font-size:18px">${esc(it.title)}</h3><small style="color:var(--muted)">${esc(it.account)} · ${esc(it.time || 'waktu tidak diketahui')} · ${it.read ? 'sudah dibaca' : 'belum dibaca'}</small></div>
+    </div>
+    <div style="white-space:pre-wrap;color:var(--ink2);font-size:14px;line-height:1.6;max-height:50vh;overflow:auto">${esc(it.body || 'Tidak ada isi pesan.')}</div>
+    <p style="color:var(--muted);font-size:12.5px;margin:16px 0 0">Status baca mengikuti SoundOn. Untuk menandai terbaca, buka notifikasi di situs SoundOn lalu Sinkron ulang.</p>`;
+  $('#veil').classList.add('show');
+  $('#mx').onclick = closeModal;
+}
+async function loadNotif(quiet) {
+  if (!quiet) $('#ntList').innerHTML = Array(5).fill('<div class="nt"><span></span><div class="skel" style="height:38px;border-radius:12px"></div><div class="skel" style="height:38px"></div></div>').join('');
+  NT = await api('/api/notices');
+  const cur = $('#ntAcc').value, accs = new Map();
+  NT.items.forEach(it => accs.set(it.account_id, it.account));
+  $('#ntAcc').innerHTML = '<option value="">Semua akun</option>' + [...accs].sort((a, b) => a[1].localeCompare(b[1])).map(([id, n]) => `<option value="${esc(id)}">${esc(n)}</option>`).join('');
+  if ([...$('#ntAcc').options].some(o => o.value === cur)) $('#ntAcc').value = cur;
+  renderNotif();
+}
+
+/* ---------- halaman Bandingkan (Streams harian antar akun) */
+let CP = null, CP_DAYS = 28;
+function cpBuckets() {
+  const n = CP.dates.length, size = Math.max(1, Math.ceil(n / 30)), out = [];
+  for (let i = 0; i < n; i += size) out.push([i, Math.min(n, i + size)]);
+  return out;
+}
+function renderCompare() {
+  if (!CP) return;
+  document.querySelectorAll('#cpDays button').forEach(b => b.classList.toggle('on', +b.dataset.d === CP.days));
+  const rows = CP.rows, best = rows[0];
+  $('#cpSub').textContent = `${rows.length} dari ${CP.account_count} akun punya data harian · ${CP.days} hari terakhir`;
+  $('#liveText').textContent = CP.dates.length ? `${tglPanjang(CP.dates[0])} – ${tglPanjang(CP.dates[CP.dates.length - 1])}` : '';
+  const growers = rows.filter(r => r.change !== null).sort((a, b) => b.change - a.change);
+  $('#cpKpis').innerHTML = [
+    kpiCard({label:'Total streams', icon:'music', color:'#4f5fe6', soft:'#e8ebfd', value: rows.length ? num(CP.total) : null, naText:'Belum ada data harian', foot: `${CP.days} hari · semua platform`,
+             spark: cpBuckets().map(([a, b]) => rows.reduce((s, r) => s + r.values.slice(a, b).reduce((t, v) => t + (v || 0), 0), 0))}),
+    kpiCard({label:'Rata-rata per hari', icon:'compare', color:'#0ea5a4', soft:'#ddf5f3', value: rows.length ? num(CP.avg) : null, naText:'—', foot: 'gabungan semua akun'}),
+    kpiCard({label:'Akun teratas', icon:'flag', color:'#e39a1f', soft:'#fdf1dc', value: best ? esc(best.name) : null, naText:'—', full: best ? best.name : '', foot: best ? `${num(best.total)} streams` : ''}),
+    kpiCard({label:'Tumbuh tercepat', icon:'arrowout', color:'#16a368', soft:'#e1f5ec', value: growers.length ? esc(growers[0].name) : null, naText:'—', full: growers.length ? growers[0].name : '',
+             chip: growers.length ? changeChip(Math.round(growers[0].change)) : '', foot: growers.length ? `vs ${CP.days} hari sebelumnya` : 'butuh data periode sebelumnya'})
+  ].join('');
+  drawCompare();
+  renderCpTable();
+}
+function drawCompare() {
+  const svg = $('#cpChart'), top = CP.rows.slice(0, 8), bk = cpBuckets();
+  const series = top.map((r, i) => ({name: r.name, color: PALETTE[i % PALETTE.length],
+    vals: bk.map(([a, b]) => { const seg = r.values.slice(a, b).filter(v => v !== null); return seg.length ? seg.reduce((s, v) => s + v, 0) : null; })}));
+  const labels = bk.map(([a, b]) => b - a > 1 ? CP.labels[a] + '–' + CP.labels[b - 1] : CP.labels[a]);
+  $('#cpLegend').innerHTML = series.map(s => `<span><i style="background:${s.color}"></i>${esc(s.name)}</span>`).join('');
+  $('#cpChartSub').textContent = (bk[0] && bk[0][1] - bk[0][0] > 1 ? `per ${bk[0][1] - bk[0][0]} hari · ` : 'per hari · ') + `${top.length} akun teratas · arahkan kursor untuk rincian`;
+  const W = svg.clientWidth || 800, H = 280, L = 56, R = 14, T = 14, B = 30;
+  const all = series.flatMap(s => s.vals.filter(v => v !== null));
+  if (!all.length) {
+    svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+    svg.innerHTML = `<text x="${W/2}" y="${H/2}" text-anchor="middle" fill="#9298b5" font-size="13">${CP.auto ? 'Belum ada data harian — jalankan Sinkron akun SoundOn.' : 'Data harian baru tersedia untuk SoundOn.'}</text>`;
+    return;
+  }
+  const raw = (Math.max(...all) || 1) / 4, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const hi = [1, 2, 2.5, 5, 10].find(f => f * mag >= raw) * mag * 4;
+  const n = labels.length, x = i => L + (n === 1 ? (W - L - R) / 2 : i * (W - L - R) / (n - 1)), y = v => T + (1 - v / hi) * (H - T - B);
+  const every = Math.ceil(n / Math.max(2, Math.floor((W - L - R) / 70)));
+  let g = '';
+  for (let i = 0; i <= 4; i++) {
+    const v = hi * i / 4, yy = y(v);
+    g += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="#eef0f7" stroke-dasharray="${i ? '4 5' : ''}"/>
+      <text x="${L - 10}" y="${yy + 4}" text-anchor="end" fill="#9298b5" font-size="11">${compact(v)}</text>`;
+  }
+  bk.forEach(([a], i) => { if (i % every === 0) g += `<text x="${x(i)}" y="${H - 8}" text-anchor="middle" fill="#9298b5" font-size="11">${CP.labels[a]}</text>`; });
+  series.slice().reverse().forEach(s => {
+    let d = '', pen = false;
+    s.vals.forEach((v, i) => { if (v === null) { pen = false; return; } d += (pen ? 'L' : 'M') + x(i).toFixed(1) + ' ' + y(v).toFixed(1); pen = true; });
+    g += `<path d="${d}" fill="none" stroke="${s.color}" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" opacity=".95"/>`;
+    if (n <= 31) s.vals.forEach((v, i) => { if (v !== null) g += `<circle cx="${x(i)}" cy="${y(v)}" r="2.6" fill="#fff" stroke="${s.color}" stroke-width="1.6"/>`; });
+  });
+  const slot = n > 1 ? (W - L - R) / (n - 1) : W - L - R;
+  g += `<line id="cpCross" x1="0" x2="0" y1="${T}" y2="${H - B}" stroke="#c9cee6" stroke-dasharray="3 4" opacity="0"/>`;
+  labels.forEach((_, i) => g += `<rect class="hit" data-i="${i}" x="${x(i) - slot / 2}" y="${T}" width="${slot}" height="${H - T - B}" fill="transparent"/>`);
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.innerHTML = g;
+  const tip = $('#tip'), cross = $('#cpCross');
+  svg.querySelectorAll('.hit').forEach(r => {
+    r.onmousemove = e => {
+      const i = +r.dataset.i, rows = series.map(s => [s, s.vals[i]]).filter(z => z[1] !== null).sort((a, b) => b[1] - a[1]);
+      cross.setAttribute('x1', x(i)); cross.setAttribute('x2', x(i)); cross.setAttribute('opacity', 1);
+      tip.innerHTML = `<b>${labels[i]}</b><br>` + (rows.length ? rows.map(([s, v]) => `<span style="color:${s.color}">●</span> ${esc(s.name)}: ${num(v)}`).join('<br>') : 'tidak ada data');
+      tip.style.left = Math.min(e.clientX + 14, innerWidth - 260) + 'px'; tip.style.top = (e.clientY + 14) + 'px'; tip.style.opacity = 1;
+    };
+    r.onmouseleave = () => { tip.style.opacity = 0; cross.setAttribute('opacity', 0); };
+  });
+}
+function renderCpTable() {
+  const q = $('#cpQ').value.trim().toLowerCase(), sort = $('#cpSort').value;
+  const color = {}; CP.rows.forEach((r, i) => color[r.id] = i < 8 ? PALETTE[i % PALETTE.length] : '#a9b0cf');
+  let rows = CP.rows.filter(r => !q || (r.name + ' ' + r.id).toLowerCase().includes(q));
+  const ch = r => r.change === null ? -Infinity : r.change;
+  if (sort === 'growth') rows = rows.slice().sort((a, b) => ch(b) - ch(a));
+  else if (sort === 'drop') rows = rows.slice().sort((a, b) => (a.change === null ? Infinity : a.change) - (b.change === null ? Infinity : b.change));
+  else if (sort === 'name') rows = rows.slice().sort((a, b) => a.name.localeCompare(b.name));
+  const hi = Math.max(1, ...CP.rows.map(r => r.total));
+  if (!rows.length) {
+    $('#cpTable').innerHTML = `<div class="empty" style="padding:40px 6px"><b>${CP.rows.length ? 'Tidak ada yang cocok' : 'Belum ada data harian'}</b>${CP.rows.length ? 'Ubah kata pencarian.' : CP.auto ? 'Data harian dibaca saat Sinkron akun SoundOn.' : 'Data harian baru tersedia untuk SoundOn.'}</div>`;
+    return;
+  }
+  $('#cpTable').innerHTML = `<div class="tr h cp-grid"><span class="c-cprank">#</span><span>Akun</span><span class="num">Streams</span><span class="num c-cpsh">Porsi</span><span class="num">Perubahan</span><span class="num">Per hari</span><span class="num c-cpsp">${CP.days} hari</span></div>` +
+    rows.map(r => {
+      const rank = CP.rows.indexOf(r) + 1, chg = r.change === null ? '<span class="muted">—</span>' : changeChip(Math.round(r.change));
+      return `<div class="tr r click cp-grid" data-id="${esc(r.id)}">
+        <span class="rank c-cprank">${rank}</span>
+        <div class="who"><span class="av" style="background:${color[r.id]}">${esc(r.name.trim().charAt(0).toUpperCase())}</span><div><b title="${esc(r.name)}">${esc(r.name)}</b><small>${esc(r.category)} · #${esc(r.id)}</small></div></div>
+        <div class="num"><b>${num(r.total)}</b><div class="mbar"><i style="width:${Math.max(2, r.total / hi * 100)}%;background:${color[r.id]}"></i></div></div>
+        <span class="num muted c-cpsh">${r.share.toFixed(1).replace('.', ',')}%</span>
+        <span class="num">${chg}</span>
+        <span class="num">${num(r.total / CP.days)}</span>
+        <span class="num c-cpsp">${spark(r.values, color[r.id], 96, 30)}</span></div>`;
+    }).join('');
+  $('#cpTable').querySelectorAll('.tr.r').forEach(el => el.onclick = () => openCompare(CP.rows.find(r => r.id === el.dataset.id), color[el.dataset.id]));
+}
+function openCompare(r, col) {
+  if (!r) return;
+  const vals = r.values, hiv = Math.max(1, ...vals.filter(v => v !== null)), many = vals.length > 31;
+  const bars = vals.map((v, i) => `<div title="${tglPanjang(CP.dates[i])}: ${v === null ? 'tidak ada data' : num(v)}" style="flex:1;min-width:0;display:flex;flex-direction:column;align-items:center;gap:6px">
+      <div style="height:130px;width:100%;display:flex;align-items:flex-end"><div style="width:100%;border-radius:${many ? 2 : 5}px ${many ? 2 : 5}px 2px 2px;background:${v === null ? '#eceef8' : col};height:${v === null ? 3 : Math.max(3, v / hiv * 130)}px"></div></div>
+      ${many ? '' : `<small style="color:var(--muted);font-size:10px">${+CP.dates[i].slice(8)}</small>`}</div>`).join('');
+  const days = vals.filter(v => v !== null).length;
+  $('#modal').innerHTML = `<button class="x" id="mx">${ic('x', 16, 2)}</button>
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:18px;padding-right:36px">
+      <div class="avatar" style="background:${col}">${esc(r.name.trim().charAt(0).toUpperCase())}</div>
+      <div><h3 style="margin:0;font-size:19px">${esc(r.name)}</h3><small style="color:var(--muted)">${esc(r.category)} · #${esc(r.id)} · ${CP.days} hari terakhir</small></div>
+    </div>
+    <div class="grid minis" style="margin-bottom:18px">
+      ${mini('music', 'Streams', num(r.total), '#4f5fe6')}
+      ${mini('compare', 'Per hari', num(r.total / CP.days), '#0ea5a4')}
+      ${mini('arrowout', 'vs periode lalu', r.change === null ? null : (r.change >= 0 ? '+' : '') + Math.round(r.change) + '%', r.change !== null && r.change < 0 ? '#e5484d' : '#16a368')}
+    </div>
+    <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px">
+      <b>Streams per hari</b><small style="color:var(--muted)">${days} dari ${vals.length} hari ada data · ${tglPanjang(CP.dates[0])} – ${tglPanjang(CP.dates[vals.length - 1])}</small></div>
+    <div style="display:flex;gap:${many ? 1 : 5}px">${bars}</div>`;
+  $('#veil').classList.add('show');
+  $('#mx').onclick = closeModal;
+}
+async function loadCompare(quiet) {
+  if (!quiet) $('#cpKpis').innerHTML = Array(4).fill('<div class="card kpi"><div class="skel" style="height:36px;width:60%"></div><div class="skel" style="height:30px;width:70%;margin-top:18px"></div></div>').join('');
+  CP = await api('/api/compare?days=' + CP_DAYS);
+  renderCompare();
+}
+
+/* ---------- halaman Pengaturan */
+let ST = null, ST_LOG = 'all';
+const SYNC_OPTS = [
+  ['sync_enabled', 'Sinkron harian otomatis', 'Membaca semua akun SoundOn sekali sehari pada jam yang dipilih.'],
+  ['sync_balance', 'Baca juga Saldo & Royalti', 'Mengisi Saldo, halaman Royalti, dan Bisa tarik dana.'],
+  ['sync_regions', 'Baca juga Asal Streams', 'Streams per negara (Indonesia / Amerika Serikat), maks. 12 artis per akun.'],
+  ['sync_transactions', 'Baca juga Riwayat Transaksi', 'Untuk rekap pendapatan bulanan.'],
+  ['sync_open_closed', 'Buka Chrome akun yang tertutup', 'Dibuka diperkecil, lalu ditutup lagi setelah dibaca.'],
+  ['sync_hidden', 'Sembunyikan Chrome sinkron', 'Tanpa jendela; bila SoundOn menolak, akun itu dibaca dengan Chrome diperkecil.'],
+  ['sync_retry_failed', 'Ulangi akun yang gagal', 'Sekali lagi di akhir sinkron untuk akun yang perlu login, dilewati, atau gagal.']
+];
+function renderSettings() {
+  if (!ST) return;
+  const s = ST.sync;
+  $('#stSub').textContent = `Versi ${ST.version || '—'} · ${ST.last_summary ? 'sinkron terakhir: ' + ST.last_summary : 'belum pernah sinkron'}`;
+  $('#liveText').textContent = ST.last_date ? 'Sinkron terakhir ' + tglPanjang(ST.last_date) : 'Belum pernah sinkron';
+  const hours = Array.from({length: 24}, (_, h) => `<option value="${h}" ${h === s.sync_hour ? 'selected' : ''}>${String(h).padStart(2, '0')}:00</option>`).join('');
+  $('#stSync').innerHTML = SYNC_OPTS.map(([k, t, d]) => `<div class="set">
+      <div class="tx"><b>${t}</b><small>${d}</small></div>
+      ${k === 'sync_enabled' ? `<select data-k="sync_hour" title="Jam sinkron" ${s.sync_enabled ? '' : 'disabled'}>${hours}</select>` : ''}
+      <label class="sw"><input type="checkbox" data-k="${k}" ${s[k] ? 'checked' : ''} aria-label="${esc(t)}"><i></i></label></div>`).join('') +
+    `<div class="set"><div class="tx"><b>Chrome berjalan bersamaan</b><small>Lebih banyak = lebih cepat, tetapi komputer lebih berat.</small></div>
+      <select data-k="sync_workers">${[1, 2, 3].map(n => `<option value="${n}" ${n === s.sync_workers ? 'selected' : ''}>${n}</option>`).join('')}</select></div>`;
+  $('#stSync').querySelectorAll('input[data-k]').forEach(el => el.onchange = () => saveSetting(el.dataset.k, el.checked, el));
+  $('#stSync').querySelectorAll('select[data-k]').forEach(el => el.onchange = () => saveSetting(el.dataset.k, +el.value, el));
+  $('#stApp').innerHTML = `<span>Versi terpasang</span><b>${esc(ST.version || '—')}</b>
+    <span>Pembaruan otomatis</span><b style="color:${ST.auto_update ? 'var(--green)' : 'var(--red)'}">${ST.auto_update ? 'Aktif' : 'Mati'}</b>
+    <span>Sumber pembaruan</span><b>${esc(ST.repo || 'Belum diatur')}</b>
+    <span>Folder data</span><b style="font-weight:500;color:var(--dim);font-size:12.5px">${esc(ST.data_dir)}</b>`;
+  const used = ST.distributors.filter(d => d.count || d.active);
+  $('#stDistSub').textContent = `${used.length} dipakai · ${ST.distributors.length} tersedia`;
+  $('#stDist').innerHTML = used.map((d, i) => `<div class="dist">
+      <span class="rank" style="background:${AVA[i % AVA.length]};color:#fff">${esc(d.name.charAt(0).toUpperCase())}</span>
+      <div class="tx"><b>${esc(d.name)}</b><small>${d.count} akun${d.url ? ' · ' + esc(d.url.replace(/^https?:\/\//, '').replace(/\/$/, '')) : ''}</small></div>
+      ${d.active ? '<span class="chip neutral">Aktif</span>' : ''}<span class="chip ${d.auto ? 'up' : 'warn'}">${d.auto ? 'Otomatis' : 'Manual'}</span></div>`).join('')
+    || '<div class="empty">Belum ada akun di distributor mana pun.</div>';
+  renderLog();
+}
+function renderLog() {
+  document.querySelectorAll('#stLogF button').forEach(b => b.classList.toggle('on', b.dataset.f === ST_LOG));
+  const map = {OK:['Berhasil','up'], LOGIN:['Perlu login','warn'], GAGAL:['Gagal','down'], LEWATI:['Dilewati','neutral']};
+  const rows = ST.log.filter(l => ST_LOG === 'all' || (ST_LOG === 'ok') === (l.status === 'OK'));
+  const bad = ST.log.filter(l => l.status !== 'OK').length;
+  $('#stLogSub').textContent = ST.log.length ? `${ST.log.length} catatan terakhir · ${bad} perlu perhatian` : '';
+  $('#stLog').innerHTML = rows.length ? `<div class="tr h lg2"><span>Waktu</span><span>Status</span><span>Akun</span><span class="note">Catatan</span></div>` +
+    rows.map(l => `<div class="tr r lg2"><span class="muted" style="font-size:12.5px">${esc(shortTime(l.time))}</span>
+      <span><span class="chip ${map[l.status][1]}">${map[l.status][0]}</span></span>
+      <div class="who"><div><b style="font-weight:600">${esc(l.name)}</b><small>#${esc(l.id)}</small></div></div>
+      <span class="note" title="${esc(l.note)}">${esc(l.note)}</span></div>`).join('')
+    : `<div class="empty" style="padding:36px 6px"><b>${ST.log.length ? 'Tidak ada catatan' : 'Belum ada riwayat sinkron'}</b>${ST.log.length ? 'Semua sinkron terakhir berhasil.' : 'Riwayat muncul setelah Sinkron pertama.'}</div>`;
+}
+async function saveSetting(key, value, el) {
+  el.disabled = true;
+  try {
+    const r = await fetch('/api/settings', {method: 'POST', cache: 'no-store',
+      headers: {'X-Token': TOKEN, 'Content-Type': 'application/json'}, body: JSON.stringify({[key]: value})});
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
+    ST.sync[key] = value;
+    STAMP = null;           // perubahan ini menulis ui_settings.json; jangan dianggap "data baru"
+    toast('Pengaturan disimpan');
+  } catch (e) {
+    toast('Gagal menyimpan: ' + e.message);
+  }
+  el.disabled = false;
+  renderSettings();
+}
+async function loadSettings(quiet) {
+  if (!quiet) $('#stSync').innerHTML = Array(5).fill('<div class="set"><div class="skel" style="height:34px;flex:1"></div></div>').join('');
+  ST = await api('/api/settings');
+  renderSettings();
+}
+
 /* ---------- navigasi + muat ulang otomatis */
 const PAGES = {
   ringkasan: {name: 'Ringkasan', month: true, load: q => loadOverview(q)},
   akun: {name: 'Akun', month: true, load: q => loadAkun(q)},
   lagu: {name: 'Lagu', month: false, load: q => loadLagu(q)},
   royalti: {name: 'Royalti', month: false, load: q => loadRoyalti(q)},
-  rilisan: {name: 'Rilisan', month: false, load: q => loadRilisan(q)}
+  rilisan: {name: 'Rilisan', month: false, load: q => loadRilisan(q)},
+  notifikasi: {name: 'Notifikasi', month: false, load: q => loadNotif(q)},
+  bandingkan: {name: 'Bandingkan', month: false, load: q => loadCompare(q)},
+  pengaturan: {name: 'Pengaturan', month: false, load: q => loadSettings(q)}
 };
 let CUR = 'ringkasan', STAMP = null;
 function setSide(total, synced) { $('#sAcc').textContent = total; $('#sSync').textContent = synced; }
@@ -1176,7 +1550,10 @@ function route() {
 }
 async function init() {
   buildNav();
-  ['#akQi', '#lgQi', '#ryQi', '#rlQi'].forEach(x => $(x).innerHTML = searchIcon());
+  ['#akQi', '#lgQi', '#ryQi', '#rlQi', '#ntQi', '#cpQi'].forEach(x => $(x).innerHTML = searchIcon());
+  document.querySelectorAll('#ntShow button').forEach(b => b.onclick = () => { NT_SHOW = b.dataset.s; NT_LIMIT = 60; renderNotif(); });
+  document.querySelectorAll('#cpDays button').forEach(b => b.onclick = () => { CP_DAYS = +b.dataset.d; loadCompare(true).catch(e => toast(e.message)); });
+  document.querySelectorAll('#stLogF button').forEach(b => b.onclick = () => { ST_LOG = b.dataset.f; ST && renderLog(); });
   document.querySelectorAll('#ryMode button').forEach(b => b.onclick = () => { RY_MODE = b.dataset.m; renderRoyalti(); });
   document.querySelectorAll('#rlTabs button').forEach(b => b.onclick = () => { RL_TAB = b.dataset.t; RL_LIMIT = 48; renderRilisan(); });
   try {
@@ -1197,11 +1574,15 @@ async function init() {
   $('#ryQ').oninput = () => { clearTimeout(qt); qt = setTimeout(() => RY && renderRyDetail(), 120); };
   $('#rlQ').oninput = () => { clearTimeout(qt); qt = setTimeout(() => { RL_LIMIT = 48; renderRilisan(); }, 150); };
   $('#rlAcc').onchange = () => { RL_LIMIT = 48; renderRilisan(); };
-  let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (CUR === 'ringkasan' && DATA) renderTrend(); if (CUR === 'royalti' && RY) renderRoyalti(); }, 120); });
+  $('#ntQ').oninput = () => { clearTimeout(qt); qt = setTimeout(() => { NT_LIMIT = 60; renderNotif(); }, 120); };
+  $('#ntAcc').onchange = () => { NT_LIMIT = 60; renderNotif(); };
+  $('#cpQ').oninput = () => { clearTimeout(qt); qt = setTimeout(() => CP && renderCpTable(), 120); };
+  $('#cpSort').onchange = () => CP && renderCpTable();
+  let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (CUR === 'ringkasan' && DATA) renderTrend(); if (CUR === 'royalti' && RY) renderRoyalti(); if (CUR === 'bandingkan' && CP) drawCompare(); }, 120); });
   window.addEventListener('hashchange', route);
   route();
   setInterval(async () => {
-    try { const s = (await api('/api/stamp')).stamp; if (STAMP && s !== STAMP) { STAMP = s; await load(true); toast('Data baru dari sinkron dimuat'); } STAMP = s; } catch (e) {}
+    try { const s = (await api('/api/stamp')).stamp; if (STAMP && s !== STAMP && !document.querySelector('.sw input:disabled')) { STAMP = s; await load(true); toast('Data baru dari sinkron dimuat'); } STAMP = s; } catch (e) {}
   }, 15000);
 }
 function searchIcon() { return `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>`; }

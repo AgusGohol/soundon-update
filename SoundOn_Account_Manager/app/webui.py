@@ -464,6 +464,140 @@ def royalty_page():
     }
 
 
+def notices_page():
+    """Kotak masuk gabungan: notifikasi SoundOn yang dibaca saat Sinkron (a['notices'])."""
+    accts = load_accounts(active_distributor())
+    items, with_data = [], 0
+    for idx, a in enumerate(accts):
+        nd = a.get('notices')
+        if not isinstance(nd, dict):
+            continue
+        with_data += 1
+        for it in nd.get('items') or []:
+            if isinstance(it, dict):
+                items.append({'account': a.get('name', ''), 'account_id': str(a.get('id', '')), 'color': idx,
+                              'title': str(it.get('title') or 'Notifikasi')[:300],
+                              'body': str(it.get('body') or '')[:2000],
+                              'time': str(it.get('time') or ''), 'read': bool(it.get('read'))})
+    items.sort(key=lambda x: x['time'], reverse=True)
+    return {'auto': active_distributor() == DEFAULT_DIST, 'items': items[:1000], 'total': len(items),
+            'unread': sum(1 for x in items if not x['read']),
+            'accounts_with_items': len({x['account_id'] for x in items}),
+            'with_data': with_data, 'account_count': len(accts)}
+
+
+def compare_page(days=28):
+    """Streams harian per akun (daily_streams) untuk periode `days` + periode sebelumnya."""
+    days = days if days in (7, 28, 90, 180) else 28
+    accts = load_accounts(active_distributor())
+    today = date.today()
+    dates = [today - timedelta(days=days - 1 - i) for i in range(days)]
+    prevd = [d - timedelta(days=days) for d in dates]
+    rows = []
+    for a in accts:
+        store = a.get('daily_streams') or {}
+        vals = [store.get(d.isoformat()) for d in dates]
+        if not any(v is not None for v in vals):
+            continue
+        cur = sum(v or 0 for v in vals)
+        prev_vals = [store.get(d.isoformat()) for d in prevd]
+        prev = sum(v or 0 for v in prev_vals) if any(v is not None for v in prev_vals) else None
+        rows.append({'id': str(a.get('id', '')), 'name': a.get('name', ''), 'category': category(a),
+                     'total': cur, 'prev': prev,
+                     'change': ((cur - prev) / prev * 100) if prev else None,
+                     'values': [int(v) if v is not None else None for v in vals]})
+    rows.sort(key=lambda r: r['total'], reverse=True)
+    grand = sum(r['total'] for r in rows)
+    for r in rows:
+        r['share'] = (r['total'] / grand * 100) if grand else 0
+    return {'auto': active_distributor() == DEFAULT_DIST, 'days': days,
+            'dates': [d.isoformat() for d in dates],
+            'labels': ['%d %s' % (d.day, BULAN_PENDEK[d.month - 1]) for d in dates],
+            'rows': rows, 'total': grand, 'avg': round(grand / days) if days else 0,
+            'account_count': len(accts)}
+
+
+# Kunci Pengaturan yang boleh diubah dari tampilan baru (nilai sama persis dengan aplikasi lama).
+SYNC_BOOL_KEYS = ('sync_enabled', 'sync_open_closed', 'sync_balance', 'sync_regions', 'sync_transactions',
+                  'sync_hidden', 'sync_retry_failed')
+SYNC_DEFAULTS = {k: True for k in SYNC_BOOL_KEYS}
+
+
+def _app_dir():
+    return os.path.dirname(os.path.abspath(__file__))
+
+
+def _distributor_names(settings, all_accts):
+    try:
+        import distributors as D            # butuh tkinter (via ui_theme); selalu ada di aplikasi
+        return D.names(), D.url_for, D.DEFAULT
+    except Exception:
+        extra = [n for n in settings.get('distributors_extra', []) if isinstance(n, str)]
+        seen = [DEFAULT_DIST] + sorted({a.get('distributor') or DEFAULT_DIST for a in all_accts} - {DEFAULT_DIST})
+        urls = settings.get('distributor_urls') if isinstance(settings.get('distributor_urls'), dict) else {}
+        return seen + [n for n in extra if n not in seen], (lambda n: urls.get(n, '')), DEFAULT_DIST
+
+
+def settings_page(app_version=''):
+    st = _read_json(SETTINGS, {})
+    st = st if isinstance(st, dict) else {}
+    all_accts = _read_json(FILE, [])
+    all_accts = [a for a in all_accts if isinstance(a, dict)] if isinstance(all_accts, list) else []
+    try:
+        hour = max(0, min(23, int(st.get('sync_hour', 8))))
+    except (TypeError, ValueError):
+        hour = 8
+    try:
+        workers = max(1, min(3, int(st.get('sync_workers', 1))))
+    except (TypeError, ValueError):
+        workers = 1
+    sync = {k: bool(st.get(k, SYNC_DEFAULTS[k])) for k in SYNC_BOOL_KEYS}
+    sync.update(sync_hour=hour, sync_workers=workers)
+    try:
+        import updater
+        cfg = updater.load_config(_app_dir())
+    except Exception:
+        cfg = {}
+    names, url_for, default = _distributor_names(st, all_accts)
+    active = active_distributor()
+    dists = []
+    for n in names:
+        count = sum(1 for a in all_accts if (a.get('distributor') or DEFAULT_DIST) == n)
+        dists.append({'name': n, 'count': count, 'auto': n == default, 'active': n == active,
+                      'url': url_for(n) or ''})
+    log = [{'time': w, 'status': s, 'id': i, 'name': nm, 'note': note[:200]}
+           for w, s, i, nm, note in sync_results()[-60:]][::-1]
+    return {'version': app_version, 'auto_update': bool(cfg.get('auto_update', True)),
+            'repo': cfg.get('github_repo') or '', 'theme': st.get('theme', 'light'),
+            'sync': sync, 'last_date': st.get('sync_last_date', ''), 'last_summary': st.get('sync_last_summary', ''),
+            'distributors': dists, 'active': active, 'log': log, 'data_dir': BASE}
+
+
+def save_settings(changes):
+    """Simpan hanya kunci sinkron yang dikenal; sisanya ditolak. Tulis atomik, gabung dengan isi lama."""
+    if not isinstance(changes, dict) or not changes:
+        raise ValueError('tidak ada perubahan')
+    clean = {}
+    for k, v in changes.items():
+        if k in SYNC_BOOL_KEYS and isinstance(v, bool):
+            clean[k] = v
+        elif k == 'sync_hour' and isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= 23:
+            clean[k] = v
+        elif k == 'sync_workers' and isinstance(v, int) and not isinstance(v, bool) and 1 <= v <= 3:
+            clean[k] = v
+        else:
+            raise ValueError('pengaturan tidak dikenal: %s' % str(k)[:40])
+    data = _read_json(SETTINGS, {})
+    data = data if isinstance(data, dict) else {}
+    data.update(clean)
+    os.makedirs(BASE, exist_ok=True)
+    tmp = SETTINGS + '.web.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump(data, f, indent=2)
+    os.replace(tmp, SETTINGS)
+    return clean
+
+
 def available_months(n=12):
     t = date.today()
     keys = month_keys(n, t)[::-1]
@@ -518,6 +652,16 @@ class _Handler(BaseHTTPRequestHandler):
                 return self._send(200, json.dumps(songs_page(), ensure_ascii=False))
             if url.path == '/api/royalty':
                 return self._send(200, json.dumps(royalty_page(), ensure_ascii=False))
+            if url.path == '/api/notices':
+                return self._send(200, json.dumps(notices_page(), ensure_ascii=False))
+            if url.path == '/api/compare':
+                try:
+                    days = int((q.get('days') or ['28'])[0])
+                except ValueError:
+                    days = 28
+                return self._send(200, json.dumps(compare_page(days), ensure_ascii=False))
+            if url.path == '/api/settings':
+                return self._send(200, json.dumps(settings_page(self.server.app_version), ensure_ascii=False))
             if url.path == '/api/meta':
                 accts = load_accounts(active_distributor())
                 cur = date.today().strftime('%Y-%m')
@@ -529,6 +673,28 @@ class _Handler(BaseHTTPRequestHandler):
             if url.path == '/api/stamp':
                 return self._send(200, json.dumps({'stamp': data_stamp()}))
         except Exception as exc:          # jangan sampai jendela kosong tanpa penjelasan
+            return self._send(500, json.dumps({'error': str(exc)[:300]}))
+        return self._send(404, '{"error":"not found"}')
+
+    def do_POST(self):
+        # Hanya token di HEADER (bukan ?t=): halaman lain tidak bisa mengirim header khusus tanpa izin CORS.
+        url = urlsplit(self.path)
+        if not self._allowed({}) or self.headers.get('Content-Type', '').split(';')[0] != 'application/json':
+            return self._send(403, '{"error":"forbidden"}')
+        try:
+            n = int(self.headers.get('Content-Length') or 0)
+        except ValueError:
+            n = 0
+        if n <= 0 or n > 8192:
+            return self._send(400, '{"error":"bad request"}')
+        try:
+            body = json.loads(self.rfile.read(n).decode('utf-8'))
+            if url.path == '/api/settings':
+                saved = save_settings(body)
+                return self._send(200, json.dumps({'ok': True, 'saved': saved}))
+        except ValueError as exc:
+            return self._send(400, json.dumps({'error': str(exc)[:200]}))
+        except Exception as exc:
             return self._send(500, json.dumps({'error': str(exc)[:300]}))
         return self._send(404, '{"error":"not found"}')
 
