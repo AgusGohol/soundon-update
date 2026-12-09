@@ -547,3 +547,9 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
 - Saat "Baca juga Saldo tersedia" aktif, aplikasi membuka /library/royalty (sudah sejak dulu) dan kini MEREKAM data JSON halaman itu ke SoundOnAccounts/diagnostics/royalty_<akun>.json.
 - Tujuannya: memetakan Rincian Royalti (per Toko/Trek/Wilayah) tanpa perlu buka halaman manual lewat "Rekam data situs".
 - Cara pakai: Sinkron satu akun dengan opsi Saldo aktif, lalu kirim berkas royalty_<akun>.json.
+
+4.23.0: Halaman baru "Royalti" — rincian royalti resmi SoundOn (tahap akhir tiru konsol web).
+- Sinkron Saldo kini MEMBACA data royalti (bukan sekadar merekam): total, royalti per toko (royalti + streams + unduhan), tren bulanan, dan saldo tersedia.
+- Menu baru "Royalti": kartu ringkasan, grafik royalti per bulan, dan tabel per toko (batang porsi, streams, unduhan, persen).
+- Nama toko diperbarui dari daftar resmi SoundOn (75 toko) — memperbaiki penamaan di "Per toko" juga (mis. 1028 = YouTube Music/Content ID, 1036 = Apple Music/iTunes, 1039 = Tidal).
+- Cara pakai: aktifkan "Baca juga Saldo" di Pengaturan, lalu Sinkron akun SoundOn.

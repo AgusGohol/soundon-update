@@ -646,10 +646,25 @@ def dump_endpoints(urls, texts, path, max_body=40000):
 
 # Peta ID toko SoundOn → nama. Yang pasti: 1026=Spotify, 1028=Apple Music.
 # Sisanya diberi label "Toko <id>" sampai dikonfirmasi.
+# Peta ID toko → nama, diambil dari /api/renenue/royalty/store/list SoundOn (resmi).
 STORE_NAMES = {
-    '1026': 'Spotify', '1028': 'Apple Music', '1004': 'YouTube Music',
-    '1010': 'Amazon Music', '1013': 'Deezer', '1032': 'TikTok Music',
-    '1036': 'Tidal', '1078': 'Anghami', '1040': 'JioSaavn',
+    '1': 'TikTok', '2': 'TikTok Music (Resso)', '3': 'Capcut', '4': 'Douyin',
+    '5': 'Commercial Music Licensing', '6': 'Soda Music', '7': 'Third Party', '8': 'TikTok Shop',
+    '1007': 'Napster', '1008': 'MediaNet', '1012': 'VerveLife', '1013': 'Amazon Music',
+    '1025': 'iHeartRadio', '1026': 'Spotify', '1028': 'YouTube Music / Content ID', '1032': 'Deezer',
+    '1036': 'Apple Music / iTunes', '1039': 'Tidal', '1041': 'Gracenote', '1042': 'Shazam',
+    '1043': 'Triller / 7Digital', '1044': 'YouSee Musik / Telmore Musik', '1052': 'Anghami', '1053': 'KKBox',
+    '1058': 'Yandex', '1063': 'ClaroMusica', '1064': 'MusicTime', '1067': 'Zvooq', '1068': 'JioSaavn',
+    '1071': 'Q.Sic', '1077': 'Kuack', '1078': 'Pandora', '1079': 'Boomplay Music',
+    '1082': 'TouchTunes / PlayNetwork', '1085': 'Music Island', '1086': 'Tencent', '1088': 'BOOM',
+    '1089': 'NetEase', '1091': 'Gaana', '1092': 'Joox', '1093': 'TIM', '1094': 'Wynk / Hungama',
+    '1095': 'Zed+', '1096': 'Qobuz', '1100': 'Facebook / Instagram story', '1201': 'AWA', '1202': 'Adaptr',
+    '1203': 'Genie Music', '1204': 'Line Music', '1205': 'Naver Music / Vibe', '1206': 'Peloton',
+    '1209': 'SoundCloud', '1210': 'Trebel', '1220': 'Beatport', '1240': 'FLO Music', '1241': 'Bugs!',
+    '1242': 'Melon', '1244': 'Audiomack', '1245': 'Vevo', '1246': 'Juno', '1248': 'ROXI',
+    '1250': 'Traxsource', '1251': 'Audible Magic', '1253': 'Fizy', '1257': 'Volumo', '1261': 'Ami',
+    '1262': 'Jaxsta', '1263': 'Nightlife', '1264': 'Bleep', '1265': 'Canva', '1267': 'Kikan',
+    '1268': 'UtaPass', '1269': 'SnapChat', '1270': 'XITE', '1272': 'Leaplay Music',
 }
 
 
@@ -769,6 +784,98 @@ def read_songs(urls, texts):
     return best
 
 
+def read_royalty(urls, texts):
+    """Baca Rincian Royalti dari endpoint /api/revenue/* yang tertangkap di halaman
+    /library/royalty. Mengembalikan dict (atau None bila tidak ada data royalti):
+      {currency, total, balance, balance_str, withdrawable, min_withdraw,
+       stores:[{id,name,royalty,streams,downloads}], trend:[(YYYY-MM, amount)]}."""
+    def jload(t):
+        try:
+            o = json.loads(t)
+            return o if isinstance(o, dict) else None
+        except Exception:
+            return None
+
+    def num(x, X=1000000):
+        try:
+            return float(x) / (X or 1)
+        except Exception:
+            return 0.0
+    by = {}
+    for u, t in zip(urls, texts):
+        by.setdefault(_ep_path(u).lower(), []).append((u, t))
+
+    def first(path):
+        for suf in by:
+            if suf.endswith(path):
+                return by[suf][0][1]
+        return None
+    out = {'currency': 'USD', 'total': 0.0, 'balance': 0.0, 'balance_str': '', 'withdrawable': False,
+           'min_withdraw': 0, 'stores': [], 'trend': []}
+    found = False
+    # Total + rincian per toko (income saja)
+    tot = jload(first('/revenue/royalty/total') or '')
+    store_income = {}
+    if tot:
+        found = True
+        X = tot.get('currencyX') or 1000000
+        out['currency'] = tot.get('currency') or 'USD'
+        out['total'] = num(tot.get('totalIncome'), X)
+        for s in tot.get('storeIncomeList') or []:
+            try:
+                store_income[str(s.get('storeID'))] = num(s.get('income'), X)
+            except Exception:
+                pass
+    # Per toko lebih kaya (royalty + streams + downloads) dari royalty/list groupField=1
+    stores = {}
+    for suf, items in by.items():
+        if not suf.endswith('/revenue/royalty/list'):
+            continue
+        for u, t in items:
+            if 'groupfield=1' not in (u or '').lower():
+                continue
+            j = jload(t)
+            if not j:
+                continue
+            for r in j.get('revenueData') or []:
+                sid = str(r.get('value'))
+                X = r.get('currencyX') or 1000000
+                stores[sid] = {'id': sid, 'name': store_name(sid), 'royalty': num(r.get('royalty'), X),
+                               'streams': int(r.get('streams') or 0), 'downloads': int(r.get('downloads') or 0)}
+            if stores:
+                found = True
+    if stores:
+        out['stores'] = sorted(stores.values(), key=lambda x: x['royalty'], reverse=True)
+    elif store_income:
+        out['stores'] = sorted(({'id': k, 'name': store_name(k), 'royalty': v, 'streams': 0, 'downloads': 0}
+                                for k, v in store_income.items()), key=lambda x: x['royalty'], reverse=True)
+    # Tren bulanan (jumlah seluruh toko per bulan)
+    tr = jload(first('/revenue/royalty/trend') or '')
+    if tr and isinstance(tr.get('periodData'), dict):
+        found = True
+        X = tr.get('currencyX') or 1000000
+        months = []
+        for day, stores_map in tr['periodData'].items():
+            if not isinstance(stores_map, dict):
+                continue
+            amt = sum(num(v, X) for v in stores_map.values())
+            months.append((str(day)[:7], amt))
+        out['trend'] = sorted(months)
+    # Saldo tersedia
+    bal = jload(first('/revenue/balance') or '')
+    if bal:
+        found = True
+        try:
+            out['balance'] = float(bal.get('balanceStr') or bal.get('balance') or 0)
+        except Exception:
+            out['balance'] = float(bal.get('balance') or 0)
+        out['balance_str'] = str(bal.get('balanceStr') or '')
+        out['withdrawable'] = bool(bal.get('withdrawable'))
+        out['min_withdraw'] = bal.get('minimalWithdraw') or 0
+        out['currency'] = bal.get('currency') or out['currency']
+    return out if found else None
+
+
 def read_card_fallback(page, kind):
     try:
         return page.evaluate(CARD_JS, CARD_LABELS[kind])
@@ -794,7 +901,7 @@ class Syncer:
     def __init__(self, *, start, end, platform, open_closed, chrome_path, profile_dir, port_for, ready,
                  read_card, parse_number, on_progress, on_result, should_stop, busy_account=None, log=None,
                  read_balance=None, on_balance=None, read_regions=None, on_region=None, periods=None,
-                 retry_failed=False, workers=1, hidden=False, on_transactions=None):
+                 retry_failed=False, workers=1, hidden=False, on_transactions=None, on_royalty=None):
         self.retry_failed = retry_failed      # ulang sekali akun yang belum berhasil di akhir sinkron
         self.workers = max(1, min(3, int(workers or 1)))   # jumlah Chrome yang dibaca bersamaan
         self.hidden = hidden                  # Chrome sinkron tanpa jendela (lihat _launch)
@@ -819,6 +926,7 @@ class Syncer:
         self.read_balance, self.on_balance = read_balance, on_balance      # saldo (My Earnings)
         self.read_regions, self.on_region = read_regions, on_region        # asal Streams per artis
         self.on_transactions = on_transactions                             # riwayat transaksi (rekap bulanan)
+        self.on_royalty = on_royalty                                       # rincian royalti (per toko, tren, saldo)
         self._diag_left = 2                 # diagnostik lengkap untuk 2 akun pertama (lihat semua data SoundOn)
         self._diag_lock = threading.Lock()
 
@@ -1037,17 +1145,33 @@ class Syncer:
             self._dump_royalty(a, cap_u, cap)
 
     def _dump_royalty(self, a, urls, texts):
-        """Tulis endpoint JSON halaman royalti ke berkas diagnostik (sekali per sinkron saldo).
-        Dipakai untuk memetakan Rincian Royalti; menimpa berkas lama akun ini agar tidak menumpuk."""
+        """Baca Rincian Royalti dari endpoint yang tertangkap lalu simpan ke akun
+        (per toko, tren bulanan, saldo). Bila struktur tak dikenali, tulis berkas
+        diagnostik agar bisa dipetakan kemudian."""
         try:
             if not texts:
                 return
-            ddir = os.path.join(os.path.expanduser('~'), 'SoundOnAccounts', 'diagnostics')
-            os.makedirs(ddir, exist_ok=True)
-            safe = re.sub(r'[^\w.-]+', '_', str(a.get('name', a.get('id', 'akun')))).strip('_') or 'akun'
-            fpath = os.path.join(ddir, 'royalty_%s.json' % safe)
-            n = dump_endpoints(urls, texts, fpath)
-            self.log('  %s: %d endpoint royalti direkam → %s' % (a.get('name', ''), n, fpath))
+            data = None
+            try:
+                data = read_royalty(urls, texts)
+            except Exception as exc:
+                self.log('  %s: baca royalti gagal — %s' % (a.get('name', ''), str(exc)[:120]))
+            if data and self.on_royalty:
+                try:
+                    self.on_royalty(a, data)
+                    ns = len(data.get('stores') or [])
+                    self.log('  %s: royalti terbaca — total %.2f %s · %d toko'
+                             % (a.get('name', ''), data.get('total', 0), data.get('currency', ''), ns))
+                    return
+                except Exception:
+                    pass
+            if not data:
+                ddir = os.path.join(os.path.expanduser('~'), 'SoundOnAccounts', 'diagnostics')
+                os.makedirs(ddir, exist_ok=True)
+                safe = re.sub(r'[^\w.-]+', '_', str(a.get('name', a.get('id', 'akun')))).strip('_') or 'akun'
+                fpath = os.path.join(ddir, 'royalty_%s.json' % safe)
+                dump_endpoints(urls, texts, fpath)
+                self.log('  %s: struktur royalti belum dikenali — direkam ke %s' % (a.get('name', ''), fpath))
         except Exception:
             pass
 

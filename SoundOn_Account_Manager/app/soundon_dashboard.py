@@ -52,7 +52,7 @@ import ui_theme as UI
 from date_picker import PeriodButton, MonthButton
 from ui_theme import (bg_of, BG, SIDE, PANEL, CARD, LINE, WHITE, DIM, MUTED, PURPLE, GREEN, RED, BLUE, AMBER,
                       FONT, RoundedPanel, RoundButton, icon_badge, avatar, pill, menu_button, ACCENTS)
-APP_VERSION='4.22.0'
+APP_VERSION='4.23.0'
 CATEGORY_FILE=os.path.join(BASE,'categories.json')
 INVENTORY_FILE=os.path.join(BASE,'phone_inventory.json')
 DEFAULT_CATEGORIES=['Indonesia','Negara Lain','Belum dikategorikan']
@@ -913,6 +913,11 @@ def start_sync(auto=False,periods=None,only_ids=None,plat=None):
     def apply_transactions(a,rows):
         if a in ALL_ACCOUNTS:
             a['transactions']=TX.merge(a.get('transactions'),rows);persist()
+    def apply_royalty(a,data):
+        if a in ALL_ACCOUNTS:
+            data['updated']=datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+            a['royalty']=data;persist()
+            if active_page=='Dashboard':refresh()
     def apply_region(a,row):
         if a in ALL_ACCOUNTS:
             existing=a.setdefault('region_records',[])
@@ -934,7 +939,8 @@ def start_sync(auto=False,periods=None,only_ids=None,plat=None):
         read_regions=(lambda page:page.evaluate(REGION_SVG_JS)) if cfg['regions'] else None,
         on_region=lambda a,row:ui_call(lambda:apply_region(a,row)),retry_failed=cfg['retry_failed'],
         workers=cfg['workers'],hidden=cfg['hidden'],
-        on_transactions=(lambda a,rows:ui_call(lambda:apply_transactions(a,rows))) if cfg['transactions'] else None)
+        on_transactions=(lambda a,rows:ui_call(lambda:apply_transactions(a,rows))) if cfg['transactions'] else None,
+        on_royalty=(lambda a,data:ui_call(lambda:apply_royalty(a,data))) if cfg['balance'] else None)
     def worker():
         try:summary=syncer.run(targets);error=None
         except Exception as exc:
@@ -2694,6 +2700,54 @@ def render_active_page():
         for k in ('q','sort'):v[k].trace_add('write',fill_country)
         fill_country()
         if not accounts:label(page_body,'Belum ada akun.',12,DIM).pack(pady=20)
+    elif active_page=='Royalti':
+        # Rincian Royalti resmi SoundOn (per toko, tren bulanan, saldo) — dari a['royalty'].
+        v=get_royalty_vars();clear_traces(v.values())
+        rs=royalty_summary(accounts);cur=rs['currency']
+        top=fixed_area()
+        bar_f=tk.Frame(top,bg=PANEL);bar_f.pack(fill='x',pady=(0,12))
+        label(bar_f,'URUT',8,MUTED,bold=True).pack(side='left',padx=(0,8))
+        ttk.Combobox(bar_f,textvariable=v['sort'],values=['Royalti terbesar','Streams terbanyak','Nama A–Z'],
+                     state='readonly',style='Dark.TCombobox',width=18).pack(side='left',padx=(0,8))
+        UI.search_entry(bar_f,v['q'],'Cari toko…',width=20).pack(side='right')
+        best=rs['stores'][0]['name'] if rs['stores'] else '—'
+        stat_row(top,[('Total royalti','coins',money(rs['total'],cur),(f'{rs["accounts"]} akun'+(' · beberapa mata uang' if rs['mixed'] else ''))),
+                      ('Saldo tersedia','wallet',money(rs['balance'],cur),'gabungan semua akun'),
+                      ('Toko ber-royalti','store',str(len(rs['stores'])),'sumber pendapatan'),
+                      ('Toko teratas','flag',short_name(best,16),money(rs['stores'][0]['royalty'],cur) if rs['stores'] else '—')])
+        if rs['trend'] and len(rs['trend'])>=2:
+            chart=DC.LineChart(page_body,'Royalti per bulan',height=200);chart.pack(fill='x',padx=12,pady=(0,12))
+            labs=[BULAN_PENDEK[int(m[5:7])-1]+' '+m[2:4] for m,_ in rs['trend']]
+            chart.set(money(rs['total'],cur),labs,[('Royalti',GREEN,[amt for _,amt in rs['trend']])])
+        tbl=DC.GroupTable(page_body,[('toko','TOKO',40,'w'),('royalti','ROYALTI',24,'e'),('streams','STREAMS',20,'e'),('share','PORSI',14,'e')],
+                          actions_width=18,empty_text=('Belum ada data royalti. Aktifkan "Baca juga Saldo" di Pengaturan lalu Sinkron akun SoundOn (4.22.0+).'
+                                                       if is_soundon() else 'Rincian royalti otomatis baru tersedia untuk SoundOn.'))
+        tbl.pack(fill='x',padx=12,pady=(0,12))
+        hi=rs['stores'][0]['royalty'] if rs['stores'] else 1
+        def fill_roy(*_):
+            if not tbl.winfo_exists():return
+            q=v['q'].get().strip().casefold();key=v['sort'].get()
+            src=[s for s in rs['stores'] if not q or q in s['name'].casefold()]
+            if key=='Nama A–Z':src=sorted(src,key=lambda s:s['name'].casefold())
+            elif key=='Streams terbanyak':src=sorted(src,key=lambda s:s['streams'],reverse=True)
+            else:src=sorted(src,key=lambda s:s['royalty'],reverse=True)
+            rows=[{'kind':'group','title':'Royalti per toko','sub':f'{len(src)} toko · {rs["accounts"]} akun',
+                   'right':money(rs['total'],cur)}]
+            for s in src:
+                dl=s.get('downloads',0)
+                rows.append({'kind':'item','name':s['name'],'accent':PURPLE,
+                    'cells':{'toko':(s['name'],WHITE,True),'royalti':(money(s['royalty'],cur),GREEN if s['royalty'] else MUTED,True),
+                             'streams':(number(s['streams']) if s['streams'] else '—',WHITE if s['streams'] else MUTED,bool(s['streams'])),
+                             'share':(_pct(s['royalty'],rs['total']),DIM,False)},
+                    'subs':{'streams':(number(dl)+' unduhan') if dl else ''},
+                    'bars':{'royalti':(s['royalty']/hi) if hi else 0}})
+            tbl.set(rows)
+        for k in ('q','sort'):v[k].trace_add('write',fill_roy)
+        fill_roy()
+        if rs['accounts']:
+            label(page_body,('Catatan: royalti dalam '+cur+'. ')+('Nilai bersifat kotor sebelum potongan; buka SoundOn untuk rincian penarikan.'),
+                  9,MUTED,wraplength=1100,justify='left').pack(anchor='w',padx=24,pady=(0,10))
+        if not accounts:label(page_body,'Belum ada akun.',12,DIM).pack(pady=20)
     elif active_page=='Inventaris HP':
         assigned=assigned_phone_count()
         others={k:phone_inventory[k] for k in ('tersedia','service','rusak','tidak_terpakai')}
@@ -2887,7 +2941,7 @@ def render_active_page():
             label(r,val,9,WHITE).pack(side='left')
         label(loc,'Backup JSON tidak mencakup profil Chrome. Pembaruan aplikasi tidak menyentuh folder data.',9,DIM).pack(anchor='w',pady=(8,0))
 
-PER_DISTRIBUTOR_PAGES=('Dashboard','Daftar Akun','Analytics','Penghasilan','Bandingkan','Lagu','Negara')
+PER_DISTRIBUTOR_PAGES=('Dashboard','Daftar Akun','Analytics','Penghasilan','Bandingkan','Lagu','Negara','Royalti')
 def page_subtitle_text(name):
     d=ACTIVE_DIST[0]
     return {'Semua Distributor':'Ringkasan gabungan semua distributor. Klik kartu distributor untuk membuka halamannya.',
@@ -2897,6 +2951,7 @@ def page_subtitle_text(name):
             'Bandingkan':f'{d}  ·  Bandingkan tren Streams harian antar akun dalam satu grafik.',
             'Lagu':f'{d}  ·  Katalog lagu semua akun: Streams, TikTok, dan Disimpan per lagu.',
             'Negara':f'{d}  ·  Perkiraan Streams per negara & estimasi pendapatan (dari Asal Streams).',
+            'Royalti':f'{d}  ·  Rincian royalti per toko, tren bulanan, dan saldo — dari data resmi SoundOn.',
             'Inventaris HP':'Pantau HP dipakai akun (semua distributor), tersedia, service, rusak, dan tidak terpakai.',
             'Pengaturan':'Atur distributor, data, transfer akun, dan pembaruan Dashboard Distributor.'}.get(name,'')
 
@@ -3032,7 +3087,7 @@ def update_distributor_chrome():
         for w in hero_actions.winfo_children():w.pack_forget()
         for w in (_hero_soundon if is_soundon() else _hero_manual):w.pack(side='left',padx=(0,8))
     except NameError:pass
-for title,icon_name in [('Dashboard','home'),('Daftar Akun','users'),('Analytics','chart'),('Penghasilan','wallet'),('Bandingkan','pulse'),('Lagu','headphones'),('Negara','globe')]:
+for title,icon_name in [('Dashboard','home'),('Daftar Akun','users'),('Analytics','chart'),('Penghasilan','wallet'),('Bandingkan','pulse'),('Lagu','headphones'),('Negara','globe'),('Royalti','coins')]:
     _nav(nav,title,icon_name)
 label(nav,'UMUM',8,MUTED,bold=True).pack(anchor='w',padx=12,pady=(14,4))
 for title,icon_name in [('Inventaris HP','phone'),('Pengaturan','gear')]:
@@ -3349,6 +3404,34 @@ def get_country_vars():
     if not _country_vars:
         _country_vars.update(sort=tk.StringVar(value='Streams terbanyak'),q=tk.StringVar())
     return _country_vars
+
+def royalty_summary(accounts):
+    """Gabungkan Rincian Royalti (a['royalty']) semua akun: per toko, tren bulanan,
+    total, saldo. Mengembalikan dict ringkasan."""
+    stores={};trend={};total=0.0;balance=0.0;cur=None;curs=set();n=0
+    for a in accounts:
+        r=a.get('royalty')
+        if not isinstance(r,dict):continue
+        n+=1
+        c=r.get('currency') or 'USD';curs.add(c);cur=cur or c
+        total+=r.get('total',0) or 0
+        balance+=r.get('balance',0) or 0
+        for s in r.get('stores') or []:
+            sid=str(s.get('id'))
+            g=stores.setdefault(sid,{'id':sid,'name':s.get('name') or auto_sync.store_name(sid),'royalty':0,'streams':0,'downloads':0})
+            g['royalty']+=s.get('royalty',0) or 0;g['streams']+=s.get('streams',0) or 0;g['downloads']+=s.get('downloads',0) or 0
+        for m,amt in (r.get('trend') or []):
+            trend[m]=trend.get(m,0)+(amt or 0)
+    return {'stores':sorted(stores.values(),key=lambda x:x['royalty'],reverse=True),
+            'trend':sorted(trend.items()),'total':total,'balance':balance,
+            'currency':cur or 'USD','accounts':n,'mixed':len(curs)>1}
+
+_royalty_vars={}
+def get_royalty_vars():
+    """Pilihan halaman Royalti (tetap selama aplikasi terbuka)."""
+    if not _royalty_vars:
+        _royalty_vars.update(sort=tk.StringVar(value='Royalti terbesar'),q=tk.StringVar())
+    return _royalty_vars
 
 _analytics_vars={}
 def get_analytics_vars():
