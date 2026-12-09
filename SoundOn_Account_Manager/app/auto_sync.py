@@ -876,6 +876,73 @@ def read_royalty(urls, texts):
     return out if found else None
 
 
+def _fmt_notice_time(v):
+    if v in (None, ''):
+        return ''
+    try:
+        n = float(v)
+        if n > 1e12:
+            n /= 1000.0
+        if n > 1e9:
+            return datetime.fromtimestamp(n).strftime('%Y-%m-%d %H:%M')
+    except (TypeError, ValueError):
+        pass
+    return str(v)[:19]
+
+
+def read_notices(urls, texts):
+    """Baca notifikasi dari /api/notice/list. Mengembalikan dict
+    {'total','unread','items':[{title,body,time,read,type}]} atau None bila endpoint
+    tidak tertangkap. Toleran terhadap variasi nama field (struktur SoundOn bisa berbeda)."""
+    seen = False
+    best = None
+    for u, t in zip(urls, texts):
+        if not _ep_path(u).lower().endswith('/notice/list'):
+            continue
+        try:
+            obj = json.loads(t)
+        except Exception:
+            continue
+        if not isinstance(obj, dict):
+            continue
+        seen = True
+        lst = obj.get('noticeList')
+        if not isinstance(lst, list):
+            lst = obj.get('list') if isinstance(obj.get('list'), list) else []
+        items = []
+        for r in lst:
+            if not isinstance(r, dict):
+                continue
+
+            def pick(keys):
+                for k in keys:
+                    val = r.get(k)
+                    if isinstance(val, str) and val.strip():
+                        return val.strip()
+                    if isinstance(val, dict):
+                        for kk in ('text', 'content', 'value', 'en', 'default'):
+                            if isinstance(val.get(kk), str) and val[kk].strip():
+                                return val[kk].strip()
+                return ''
+            title = pick(['title', 'noticeTitle', 'subject', 'name', 'header'])
+            body = pick(['content', 'text', 'body', 'desc', 'description', 'message', 'summary'])
+            tval = None
+            for k in ('createTime', 'create_time', 'time', 'createdAt', 'ctime', 'timestamp', 'ts', 'publishTime'):
+                if r.get(k) not in (None, ''):
+                    tval = r.get(k)
+                    break
+            read = bool(r.get('isRead') or r.get('read') or (str(r.get('status', '')).lower() == 'read'))
+            items.append({'title': title or (body[:40] if body else 'Notifikasi'), 'body': body,
+                          'time': _fmt_notice_time(tval), 'read': read,
+                          'type': str(r.get('type') or r.get('category') or '')})
+        meta = {'total': int(obj.get('total') or len(items) or 0),
+                'unread': int(obj.get('messageCount') or sum(1 for i in items if not i['read']) or 0),
+                'items': items}
+        if best is None or len(items) > len(best['items']):
+            best = meta
+    return best if seen else None
+
+
 def read_card_fallback(page, kind):
     try:
         return page.evaluate(CARD_JS, CARD_LABELS[kind])
@@ -1567,6 +1634,15 @@ class Syncer:
                     self.log('  %s: %d lagu terbaca' % (a.get('name', ''), len(songs)))
             except Exception as exc:
                 self.log('  %s: baca daftar lagu gagal — %s' % (a.get('name', ''), str(exc)[:120]))
+            # Notifikasi (notice/list) — untuk halaman Notifikasi.
+            try:
+                notices = read_notices(cap_urls, captured)
+                if notices is not None:
+                    extra['notices'] = notices
+                    self.log('  %s: %d notifikasi (%d belum dibaca)'
+                             % (a.get('name', ''), notices.get('total', 0), notices.get('unread', 0)))
+            except Exception as exc:
+                self.log('  %s: baca notifikasi gagal — %s' % (a.get('name', ''), str(exc)[:120]))
             record = {'start': self.start.isoformat(), 'end': self.end.isoformat(), 'platform': self.platform,
                       'streams': int(streams), 'listeners': int(listeners),
                       'updated': datetime.now().strftime('%Y-%m-%d %H:%M:%S'), 'source': 'sinkron otomatis',

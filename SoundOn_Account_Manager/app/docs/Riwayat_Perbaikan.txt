@@ -553,3 +553,9 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
 - Menu baru "Royalti": kartu ringkasan, grafik royalti per bulan, dan tabel per toko (batang porsi, streams, unduhan, persen).
 - Nama toko diperbarui dari daftar resmi SoundOn (75 toko) — memperbaiki penamaan di "Per toko" juga (mis. 1028 = YouTube Music/Content ID, 1036 = Apple Music/iTunes, 1039 = Tidal).
 - Cara pakai: aktifkan "Baca juga Saldo" di Pengaturan, lalu Sinkron akun SoundOn.
+
+4.24.0: Halaman baru "Notifikasi" — kotak masuk notifikasi semua akun (melengkapi tiru konsol web).
+- Sinkron kini membaca notifikasi (notice/list) tiap akun.
+- Menu baru "Notifikasi": kotak masuk gabungan semua akun, yang belum dibaca ditandai, filter Semua/Belum dibaca + pencarian.
+- Ringkasan: total notifikasi, belum dibaca, akun dengan notifikasi.
+- Toleran terhadap variasi struktur SoundOn; tampil rapi saat kosong.

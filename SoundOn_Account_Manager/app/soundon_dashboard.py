@@ -52,7 +52,7 @@ import ui_theme as UI
 from date_picker import PeriodButton, MonthButton
 from ui_theme import (bg_of, BG, SIDE, PANEL, CARD, LINE, WHITE, DIM, MUTED, PURPLE, GREEN, RED, BLUE, AMBER,
                       FONT, RoundedPanel, RoundButton, icon_badge, avatar, pill, menu_button, ACCENTS)
-APP_VERSION='4.23.0'
+APP_VERSION='4.24.0'
 CATEGORY_FILE=os.path.join(BASE,'categories.json')
 INVENTORY_FILE=os.path.join(BASE,'phone_inventory.json')
 DEFAULT_CATEGORIES=['Indonesia','Negara Lain','Belum dikategorikan']
@@ -319,6 +319,10 @@ def upsert_record(a,record):
         # Katalog lagu terbaru akun (untuk halaman Lagu/Rilisan).
         a['songs']=songs
         a['songs_updated']=record.get('updated')
+    notices=record.pop('notices',None)
+    if notices is not None:
+        a['notices']=notices
+        a['notices_updated']=record.get('updated')
     if daily and record.get('platform','Semua Platform')=='Semua Platform':
         # Streams per hari (grafik Stream harian): ganti seluruh rentang yang disinkron (buang data basi/tergeser),
         # lalu simpan 180 hari terakhir.
@@ -2748,6 +2752,57 @@ def render_active_page():
             label(page_body,('Catatan: royalti dalam '+cur+'. ')+('Nilai bersifat kotor sebelum potongan; buka SoundOn untuk rincian penarikan.'),
                   9,MUTED,wraplength=1100,justify='left').pack(anchor='w',padx=24,pady=(0,10))
         if not accounts:label(page_body,'Belum ada akun.',12,DIM).pack(pady=20)
+    elif active_page=='Notifikasi':
+        # Kotak masuk notifikasi semua akun (dari notice/list yang ditangkap saat Sinkron).
+        v=get_notif_vars();clear_traces(v.values())
+        acct_colors={a['id']:DC.daily_color(i) for i,a in enumerate(accounts)}
+        alln=[]
+        with_data=0
+        for a in accounts:
+            nd=a.get('notices')
+            if isinstance(nd,dict):
+                with_data+=1
+                for it in (nd.get('items') or []):
+                    if isinstance(it,dict):alln.append((a,it))
+        total=len(alln);unread=sum(1 for _,it in alln if not it.get('read'))
+        top=fixed_area()
+        bar_f=tk.Frame(top,bg=PANEL);bar_f.pack(fill='x',pady=(0,12))
+        label(bar_f,'TAMPILKAN',8,MUTED,bold=True).pack(side='left',padx=(0,8))
+        ttk.Combobox(bar_f,textvariable=v['show'],values=['Semua','Belum dibaca'],state='readonly',style='Dark.TCombobox',width=14).pack(side='left',padx=(0,8))
+        UI.search_entry(bar_f,v['q'],'Cari notifikasi…',width=22).pack(side='right')
+        stat_row(top,[('Total notifikasi','info',number(total),f'dari {with_data} akun bersinkron'),
+                      ('Belum dibaca','alert',number(unread),'perlu diperiksa' if unread else 'semua terbaca'),
+                      ('Akun dengan notifikasi','users',str(sum(1 for a in accounts if (a.get('notices') or {}).get('items'))),f'dari {len(accounts)} akun'),
+                      ('Akun tersinkron','sync',f'{with_data}/{len(accounts)}','notifikasi terbaca saat Sinkron')])
+        tbl=DC.GroupTable(page_body,[('notif','NOTIFIKASI',74,'w'),('waktu','WAKTU',26,'e')],
+                          actions_width=18,empty_text=('Tidak ada notifikasi. (Notifikasi dibaca otomatis saat Sinkron akun SoundOn 4.24.0+.)'
+                                                       if is_soundon() else 'Notifikasi otomatis baru tersedia untuk SoundOn.'))
+        tbl.pack(fill='x',padx=12,pady=(0,12))
+        def fill_notif(*_):
+            if not tbl.winfo_exists():return
+            q=v['q'].get().strip().casefold();show=v['show'].get()
+            src=[(a,it) for a,it in alln if (show!='Belum dibaca' or not it.get('read'))]
+            src=[(a,it) for a,it in src if not q or q in str(it.get('title','')).casefold()
+                 or q in str(it.get('body','')).casefold() or q in a['name'].casefold()]
+            src.sort(key=lambda x:x[1].get('time',''),reverse=True)
+            rows=[{'kind':'group','title':'Kotak masuk','sub':f'{len(src)} notifikasi'+(f' · {unread} belum dibaca' if unread else ''),
+                   'right':''}]
+            for a,it in src:
+                col=acct_colors.get(a['id']) or PURPLE
+                rd=it.get('read');title=it.get('title') or 'Notifikasi'
+                body=(it.get('body') or '').replace('\n',' ')
+                sub=a['name']+(('  ·  '+body[:80]) if body else '')
+                rows.append({'kind':'item','name':a['name'],'accent':(MUTED if rd else col),
+                    'cells':{'notif':(('' if rd else '● ')+title,WHITE if not rd else DIM,not rd),
+                             'waktu':(it.get('time','') or '—',MUTED,False)},
+                    'subs':{'notif':sub}})
+            tbl.set(rows)
+        for k in ('q','show'):v[k].trace_add('write',fill_notif)
+        fill_notif()
+        if not accounts:label(page_body,'Belum ada akun.',12,DIM).pack(pady=20)
+        elif with_data==0 and is_soundon():
+            label(page_body,'Notifikasi dibaca otomatis saat Sinkron (versi 4.24.0+). Sinkron akun SoundOn sekali lagi agar kotak masuk terisi.',
+                  10,DIM,wraplength=800,justify='left').pack(anchor='w',padx=24,pady=(2,10))
     elif active_page=='Inventaris HP':
         assigned=assigned_phone_count()
         others={k:phone_inventory[k] for k in ('tersedia','service','rusak','tidak_terpakai')}
@@ -2941,7 +2996,7 @@ def render_active_page():
             label(r,val,9,WHITE).pack(side='left')
         label(loc,'Backup JSON tidak mencakup profil Chrome. Pembaruan aplikasi tidak menyentuh folder data.',9,DIM).pack(anchor='w',pady=(8,0))
 
-PER_DISTRIBUTOR_PAGES=('Dashboard','Daftar Akun','Analytics','Penghasilan','Bandingkan','Lagu','Negara','Royalti')
+PER_DISTRIBUTOR_PAGES=('Dashboard','Daftar Akun','Analytics','Penghasilan','Bandingkan','Lagu','Negara','Royalti','Notifikasi')
 def page_subtitle_text(name):
     d=ACTIVE_DIST[0]
     return {'Semua Distributor':'Ringkasan gabungan semua distributor. Klik kartu distributor untuk membuka halamannya.',
@@ -2952,6 +3007,7 @@ def page_subtitle_text(name):
             'Lagu':f'{d}  ·  Katalog lagu semua akun: Streams, TikTok, dan Disimpan per lagu.',
             'Negara':f'{d}  ·  Perkiraan Streams per negara & estimasi pendapatan (dari Asal Streams).',
             'Royalti':f'{d}  ·  Rincian royalti per toko, tren bulanan, dan saldo — dari data resmi SoundOn.',
+            'Notifikasi':f'{d}  ·  Kotak masuk notifikasi semua akun dari SoundOn.',
             'Inventaris HP':'Pantau HP dipakai akun (semua distributor), tersedia, service, rusak, dan tidak terpakai.',
             'Pengaturan':'Atur distributor, data, transfer akun, dan pembaruan Dashboard Distributor.'}.get(name,'')
 
@@ -3087,7 +3143,7 @@ def update_distributor_chrome():
         for w in hero_actions.winfo_children():w.pack_forget()
         for w in (_hero_soundon if is_soundon() else _hero_manual):w.pack(side='left',padx=(0,8))
     except NameError:pass
-for title,icon_name in [('Dashboard','home'),('Daftar Akun','users'),('Analytics','chart'),('Penghasilan','wallet'),('Bandingkan','pulse'),('Lagu','headphones'),('Negara','globe'),('Royalti','coins')]:
+for title,icon_name in [('Dashboard','home'),('Daftar Akun','users'),('Analytics','chart'),('Penghasilan','wallet'),('Bandingkan','pulse'),('Lagu','headphones'),('Negara','globe'),('Royalti','coins'),('Notifikasi','info')]:
     _nav(nav,title,icon_name)
 label(nav,'UMUM',8,MUTED,bold=True).pack(anchor='w',padx=12,pady=(14,4))
 for title,icon_name in [('Inventaris HP','phone'),('Pengaturan','gear')]:
@@ -3432,6 +3488,13 @@ def get_royalty_vars():
     if not _royalty_vars:
         _royalty_vars.update(sort=tk.StringVar(value='Royalti terbesar'),q=tk.StringVar())
     return _royalty_vars
+
+_notif_vars={}
+def get_notif_vars():
+    """Pilihan halaman Notifikasi (tetap selama aplikasi terbuka)."""
+    if not _notif_vars:
+        _notif_vars.update(show=tk.StringVar(value='Semua'),q=tk.StringVar())
+    return _notif_vars
 
 _analytics_vars={}
 def get_analytics_vars():
