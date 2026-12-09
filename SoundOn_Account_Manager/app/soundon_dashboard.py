@@ -52,7 +52,7 @@ import ui_theme as UI
 from date_picker import PeriodButton, MonthButton
 from ui_theme import (bg_of, BG, SIDE, PANEL, CARD, LINE, WHITE, DIM, MUTED, PURPLE, GREEN, RED, BLUE, AMBER,
                       FONT, RoundedPanel, RoundButton, icon_badge, avatar, pill, menu_button, ACCENTS)
-APP_VERSION='4.20.0'
+APP_VERSION='4.21.0'
 CATEGORY_FILE=os.path.join(BASE,'categories.json')
 INVENTORY_FILE=os.path.join(BASE,'phone_inventory.json')
 DEFAULT_CATEGORIES=['Indonesia','Negara Lain','Belum dikategorikan']
@@ -2650,6 +2650,50 @@ def render_active_page():
         if not accounts:label(page_body,'Belum ada akun.',12,DIM).pack(pady=20)
         elif not with_songs and is_soundon():
             label(page_body,'Daftar lagu dibaca otomatis saat Sinkron. Sinkron akun SoundOn sekali lagi (versi 4.19.0+) agar katalog lagu terisi.',10,DIM,wraplength=760,justify='left').pack(anchor='w',padx=24,pady=(2,10))
+    elif active_page=='Negara':
+        # Perkiraan Streams per negara + estimasi pendapatan (dari Asal Streams per artis).
+        v=get_country_vars();clear_traces(v.values())
+        rows_all,tot_s,tot_rev,n_acct=country_breakdown(accounts,start,end,platform)
+        top=fixed_area()
+        bar_f=tk.Frame(top,bg=PANEL);bar_f.pack(fill='x',pady=(0,12))
+        label(bar_f,'URUT',8,MUTED,bold=True).pack(side='left',padx=(0,8))
+        ttk.Combobox(bar_f,textvariable=v['sort'],values=['Streams terbanyak','Estimasi pendapatan','Nama A–Z'],
+                     state='readonly',style='Dark.TCombobox',width=20).pack(side='left',padx=(0,8))
+        UI.search_entry(bar_f,v['q'],'Cari negara…',width=20).pack(side='right')
+        best=rows_all[0]['name'] if rows_all else '—'
+        stat_row(top,[('Negara terbaca','globe',str(len(rows_all)),f'{start.strftime("%d/%m")}–{end.strftime("%d/%m")} · {platform}'),
+                      ('Perkiraan Streams','wave',number(tot_s),f'dari {n_acct} akun ber-Asal Streams'),
+                      ('Estimasi pendapatan','coins',money(tot_rev,'IDR'),'perkiraan dari pendapatan/stream'),
+                      ('Negara teratas','flag',short_name(best,16),(number(rows_all[0]['streams'])+' streams') if rows_all else '—')])
+        note=tk.Frame(page_body,bg=PANEL);note.pack(fill='x',padx=12,pady=(0,8))
+        label(note,'Perkiraan: Streams akun dibagi rata ke artisnya lalu disebar menurut persentase Asal Streams. '
+                   'Estimasi pendapatan memakai rata-rata pendapatan Rupiah per stream (bulan lalu) tiap akun — angka indikatif, bukan laporan resmi.',
+              9,MUTED,wraplength=1100,justify='left').pack(anchor='w')
+        tbl=DC.GroupTable(page_body,[('negara','NEGARA',40,'w'),('streams','PERKIRAAN STREAMS',24,'e'),('share','PORSI',16,'e'),('rev','ESTIMASI (IDR)',20,'e')],
+                          actions_width=18,empty_text=('Belum ada data Asal Streams. Buka Daftar Akun → ⋯ Aksi → "Asal Streams", atau aktifkan "Baca juga Asal Streams" di Pengaturan, lalu Sinkron.'
+                                                       if is_soundon() else 'Asal Streams otomatis baru tersedia untuk SoundOn.'))
+        tbl.pack(fill='x',padx=12,pady=(0,12))
+        hi=rows_all[0]['streams'] if rows_all else 1
+        def fill_country(*_):
+            if not tbl.winfo_exists():return
+            q=v['q'].get().strip().casefold();key=v['sort'].get()
+            src=[r for r in rows_all if not q or q in r['name'].casefold() or q in r['code'].casefold()]
+            if key=='Nama A–Z':src=sorted(src,key=lambda r:r['name'].casefold())
+            elif key=='Estimasi pendapatan':src=sorted(src,key=lambda r:r['revenue'],reverse=True)
+            else:src=sorted(src,key=lambda r:r['streams'],reverse=True)
+            rows=[{'kind':'group','title':'Negara','sub':f'{len(src)} negara · {platform}','right':number(tot_s)+' streams'}]
+            for r in src:
+                rev=r['revenue']
+                rows.append({'kind':'item','name':r['name'],'accent':PURPLE,
+                    'cells':{'negara':(r['name'],WHITE,True),'streams':(number(r['streams']),WHITE,True),
+                             'share':(_pct(r['streams'],tot_s),DIM,False),
+                             'rev':(money(rev,'IDR') if rev else '—',GREEN if rev else MUTED,bool(rev))},
+                    'subs':{'negara':r['code']},
+                    'bars':{'streams':(r['streams']/hi) if hi else 0}})
+            tbl.set(rows)
+        for k in ('q','sort'):v[k].trace_add('write',fill_country)
+        fill_country()
+        if not accounts:label(page_body,'Belum ada akun.',12,DIM).pack(pady=20)
     elif active_page=='Inventaris HP':
         assigned=assigned_phone_count()
         others={k:phone_inventory[k] for k in ('tersedia','service','rusak','tidak_terpakai')}
@@ -2843,7 +2887,7 @@ def render_active_page():
             label(r,val,9,WHITE).pack(side='left')
         label(loc,'Backup JSON tidak mencakup profil Chrome. Pembaruan aplikasi tidak menyentuh folder data.',9,DIM).pack(anchor='w',pady=(8,0))
 
-PER_DISTRIBUTOR_PAGES=('Dashboard','Daftar Akun','Analytics','Penghasilan','Bandingkan','Lagu')
+PER_DISTRIBUTOR_PAGES=('Dashboard','Daftar Akun','Analytics','Penghasilan','Bandingkan','Lagu','Negara')
 def page_subtitle_text(name):
     d=ACTIVE_DIST[0]
     return {'Semua Distributor':'Ringkasan gabungan semua distributor. Klik kartu distributor untuk membuka halamannya.',
@@ -2852,6 +2896,7 @@ def page_subtitle_text(name):
             'Penghasilan':f'{d}  ·  Pantau saldo tersedia dan pendapatan bulanan seluruh akun.',
             'Bandingkan':f'{d}  ·  Bandingkan tren Streams harian antar akun dalam satu grafik.',
             'Lagu':f'{d}  ·  Katalog lagu semua akun: Streams, TikTok, dan Disimpan per lagu.',
+            'Negara':f'{d}  ·  Perkiraan Streams per negara & estimasi pendapatan (dari Asal Streams).',
             'Inventaris HP':'Pantau HP dipakai akun (semua distributor), tersedia, service, rusak, dan tidak terpakai.',
             'Pengaturan':'Atur distributor, data, transfer akun, dan pembaruan Dashboard Distributor.'}.get(name,'')
 
@@ -2987,7 +3032,7 @@ def update_distributor_chrome():
         for w in hero_actions.winfo_children():w.pack_forget()
         for w in (_hero_soundon if is_soundon() else _hero_manual):w.pack(side='left',padx=(0,8))
     except NameError:pass
-for title,icon_name in [('Dashboard','home'),('Daftar Akun','users'),('Analytics','chart'),('Penghasilan','wallet'),('Bandingkan','pulse'),('Lagu','headphones')]:
+for title,icon_name in [('Dashboard','home'),('Daftar Akun','users'),('Analytics','chart'),('Penghasilan','wallet'),('Bandingkan','pulse'),('Lagu','headphones'),('Negara','globe')]:
     _nav(nav,title,icon_name)
 label(nav,'UMUM',8,MUTED,bold=True).pack(anchor='w',padx=12,pady=(14,4))
 for title,icon_name in [('Inventaris HP','phone'),('Pengaturan','gear')]:
@@ -3258,6 +3303,52 @@ def region_readings(a,start,end,platform):
         out.append({'artist':rec.get('artist_name') or 'Artis','id_pct':pick(('ID','IDN')),'us_pct':pick(('US','USA')),
                     'updated':short_time(rec.get('updated'))})
     return out
+
+_COUNTRY_NAMES={'ID':'Indonesia','IDN':'Indonesia','US':'Amerika Serikat','USA':'Amerika Serikat','GB':'Inggris','UK':'Inggris',
+    'MY':'Malaysia','SG':'Singapura','PH':'Filipina','TH':'Thailand','VN':'Vietnam','IN':'India','BR':'Brasil','MX':'Meksiko',
+    'JP':'Jepang','KR':'Korea Selatan','DE':'Jerman','FR':'Prancis','NL':'Belanda','AU':'Australia','CA':'Kanada','SA':'Arab Saudi',
+    'AE':'Uni Emirat Arab','TR':'Turki','RU':'Rusia','IT':'Italia','ES':'Spanyol','TW':'Taiwan','HK':'Hong Kong','PT':'Portugal',
+    'PL':'Polandia','SE':'Swedia','NO':'Norwegia','EG':'Mesir','NG':'Nigeria','ZA':'Afrika Selatan','CL':'Cile','CO':'Kolombia','AR':'Argentina'}
+def country_name(code):
+    c=str(code or '').upper()
+    return _COUNTRY_NAMES.get(c, c or 'Lainnya')
+
+def country_breakdown(accounts,start,end,platform):
+    """Perkiraan Streams per negara (Asal Streams per artis × Streams akun) + estimasi
+    pendapatan (rata-rata pendapatan IDR/stream akun bulan lalu). Mengembalikan
+    (rows terurut [{code,name,streams,revenue}], total_streams, total_revenue_IDR, akun_terbaca)."""
+    cstreams={};crev={};accts=set();month=_last_full_month()
+    for a in accounts:
+        rec=latest(a,start,end,platform)
+        a_streams=(rec or {}).get('streams',0) or 0
+        regs=[r for r in a.get('region_records',[])
+              if r.get('platform')==platform and r.get('start')==str(start) and r.get('end')==str(end)]
+        uniq={}
+        for r in sorted(regs,key=lambda x:x.get('updated','')):
+            uniq[r.get('artist_id') or r.get('artist_name')]=r
+        if not uniq or not a_streams:continue
+        accts.add(a['id'])
+        per_artist=a_streams/len(uniq)
+        inc=sum(v.get('income',0) for c,v in TX.month_summary(a.get('transactions'),month).items() if c=='IDR')
+        rate=(inc/a_streams) if a_streams else 0
+        for r in uniq.values():
+            for v in r.get('regions',[]):
+                code=str(v.get('code','')).upper()
+                try:pct=float(v.get('percent'))
+                except (TypeError,ValueError):continue
+                st=per_artist*pct/100.0
+                cstreams[code]=cstreams.get(code,0)+st
+                crev[code]=crev.get(code,0)+st*rate
+    rows=[{'code':c,'name':country_name(c),'streams':int(cstreams[c]),'revenue':crev.get(c,0)} for c in cstreams]
+    rows.sort(key=lambda x:x['streams'],reverse=True)
+    return rows,int(sum(cstreams.values())),sum(crev.values()),len(accts)
+
+_country_vars={}
+def get_country_vars():
+    """Pilihan halaman Negara (tetap selama aplikasi terbuka)."""
+    if not _country_vars:
+        _country_vars.update(sort=tk.StringVar(value='Streams terbanyak'),q=tk.StringVar())
+    return _country_vars
 
 _analytics_vars={}
 def get_analytics_vars():

@@ -537,3 +537,8 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
 4.20.0: Bagian "Lagu teratas" di Dashboard > Ringkasan (lanjutan tiru konsol web).
 - Ringkasan kini menampilkan 6 lagu dengan Streams terbanyak gabungan semua akun (dari katalog lagu yang ditangkap saat Sinkron 4.19.0+).
 - Lihat daftar lengkap di menu Lagu.
+
+4.21.0: Halaman baru "Negara" — perkiraan Streams per negara & estimasi pendapatan.
+- Menu baru "Negara" di sidebar: tabel negara dengan perkiraan Streams (batang porsi), porsi %, dan estimasi pendapatan (IDR).
+- Dihitung dari Asal Streams per artis (persentase negara) x Streams akun; estimasi pendapatan dari rata-rata pendapatan Rupiah per stream (bulan lalu). Angka indikatif.
+- Perlu data "Asal Streams" (aktifkan di Pengaturan atau Daftar Akun > Aksi > Asal Streams, lalu Sinkron).
