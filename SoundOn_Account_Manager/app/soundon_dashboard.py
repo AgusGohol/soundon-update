@@ -52,7 +52,7 @@ import ui_theme as UI
 from date_picker import PeriodButton, MonthButton
 from ui_theme import (bg_of, BG, SIDE, PANEL, CARD, LINE, WHITE, DIM, MUTED, PURPLE, GREEN, RED, BLUE, AMBER,
                       FONT, RoundedPanel, RoundButton, icon_badge, avatar, pill, menu_button, ACCENTS)
-APP_VERSION='4.28.0'
+APP_VERSION='4.29.0'
 CATEGORY_FILE=os.path.join(BASE,'categories.json')
 INVENTORY_FILE=os.path.join(BASE,'phone_inventory.json')
 DEFAULT_CATEGORIES=['Indonesia','Negara Lain','Belum dikategorikan']
@@ -2798,53 +2798,102 @@ def render_active_page():
         fill_country()
         if not accounts:label(page_body,'Belum ada akun.',12,DIM).pack(pady=20)
     elif active_page=='Royalti':
-        # Rincian Royalti resmi SoundOn (per toko, tren bulanan, saldo) — dari a['royalty'].
+        # Rincian Royalti resmi SoundOn (KPI, tren, saldo per akun, rincian per dimensi,
+        # laporan bulanan) — dari a['royalty'] semua akun. Tiru konsol web.
         v=get_royalty_vars();clear_traces(v.values())
         rs=royalty_summary(accounts);cur=rs['currency']
+        months=[m for m,_ in rs['trend']]
         top=fixed_area()
         bar_f=tk.Frame(top,bg=PANEL);bar_f.pack(fill='x',pady=(0,12))
-        label(bar_f,'URUT',8,MUTED,bold=True).pack(side='left',padx=(0,8))
-        ttk.Combobox(bar_f,textvariable=v['sort'],values=['Royalti terbesar','Streams terbanyak','Nama A–Z'],
-                     state='readonly',style='Dark.TCombobox',width=18).pack(side='left',padx=(0,8))
-        UI.search_entry(bar_f,v['q'],'Cari toko…',width=20).pack(side='right')
-        best=rs['stores'][0]['name'] if rs['stores'] else '—'
-        stat_row(top,[('Total royalti','coins',money(rs['total'],cur),(f'{rs["accounts"]} akun'+(' · beberapa mata uang' if rs['mixed'] else ''))),
-                      ('Saldo tersedia','wallet',money(rs['balance'],cur),'gabungan semua akun'),
-                      ('Toko ber-royalti','store',str(len(rs['stores'])),'sumber pendapatan'),
-                      ('Toko teratas','flag',short_name(best,16),money(rs['stores'][0]['royalty'],cur) if rs['stores'] else '—')])
-        if rs['trend'] and len(rs['trend'])>=2:
-            chart=DC.LineChart(page_body,'Royalti per bulan',height=200);chart.pack(fill='x',padx=12,pady=(0,12))
-            labs=[BULAN_PENDEK[int(m[5:7])-1]+' '+m[2:4] for m,_ in rs['trend']]
-            chart.set(money(rs['total'],cur),labs,[('Royalti',GREEN,[amt for _,amt in rs['trend']])])
-        tbl=DC.GroupTable(page_body,[('toko','TOKO',40,'w'),('royalti','ROYALTI',24,'e'),('streams','STREAMS',20,'e'),('share','PORSI',14,'e')],
-                          actions_width=18,empty_text=('Belum ada data royalti. Aktifkan "Baca juga Saldo" di Pengaturan lalu Sinkron akun SoundOn (4.22.0+).'
-                                                       if is_soundon() else 'Rincian royalti otomatis baru tersedia untuk SoundOn.'))
-        tbl.pack(fill='x',padx=12,pady=(0,12))
-        hi=rs['stores'][0]['royalty'] if rs['stores'] else 1
-        def fill_roy(*_):
-            if not tbl.winfo_exists():return
-            q=v['q'].get().strip().casefold();key=v['sort'].get()
-            src=[s for s in rs['stores'] if not q or q in s['name'].casefold()]
-            if key=='Nama A–Z':src=sorted(src,key=lambda s:s['name'].casefold())
-            elif key=='Streams terbanyak':src=sorted(src,key=lambda s:s['streams'],reverse=True)
-            else:src=sorted(src,key=lambda s:s['royalty'],reverse=True)
-            rows=[{'kind':'group','title':'Royalti per toko','sub':f'{len(src)} toko · {rs["accounts"]} akun',
-                   'right':money(rs['total'],cur)}]
-            for s in src:
-                dl=s.get('downloads',0)
-                rows.append({'kind':'item','name':s['name'],'accent':PURPLE,
-                    'cells':{'toko':(s['name'],WHITE,True),'royalti':(money(s['royalty'],cur),GREEN if s['royalty'] else MUTED,True),
-                             'streams':(number(s['streams']) if s['streams'] else '—',WHITE if s['streams'] else MUTED,bool(s['streams'])),
-                             'share':(_pct(s['royalty'],rs['total']),DIM,False)},
-                    'subs':{'streams':(number(dl)+' unduhan') if dl else ''},
-                    'bars':{'royalti':(s['royalty']/hi) if hi else 0}})
-            tbl.set(rows)
-        for k in ('q','sort'):v[k].trace_add('write',fill_roy)
-        fill_roy()
-        if rs['accounts']:
-            label(page_body,('Catatan: royalti dalam '+cur+'. ')+('Nilai bersifat kotor sebelum potongan; buka SoundOn untuk rincian penarikan.'),
+        label(bar_f,'GRAFIK',8,MUTED,bold=True).pack(side='left',padx=(0,8))
+        DC.Segmented(bar_f,['Per akun','Per toko'],v['mode'].get(),
+                     lambda val:(v['mode'].set(val),root.after_idle(render_active_page))).pack(side='left')
+        UI.search_entry(bar_f,v['q'],'Cari rincian…',width=20).pack(side='right')
+        lm=rs['last_month']
+        lm_lbl=(BULAN_PENDEK[int(lm[0][5:7])-1]+' '+lm[0][:4]) if lm else '—'
+        stat_row(top,[('Saldo semua akun','wallet',money(rs['balance'],cur),f'{rs["accounts"]} akun'+(' · beberapa mata uang' if rs['mixed'] else '')),
+                      (f'Royalti tahun {rs["year"]}','coins',money(rs['year_total'],cur),'tahun berjalan'),
+                      ('Bulan penjualan terakhir','calendar',money(lm[1],cur) if lm else '—',lm_lbl),
+                      ('Akun bisa tarik dana','flag',f'{rs["withdraw_ok"]} / {rs["accounts"]}','memenuhi minimal')])
+        if not rs['accounts']:
+            label(page_body,('Belum ada data royalti. Aktifkan "Baca juga Saldo" di Pengaturan lalu Sinkron akun SoundOn (4.29.0+).'
+                             if is_soundon() else 'Rincian royalti otomatis baru tersedia untuk SoundOn.'),10,DIM,wraplength=900,justify='left').pack(anchor='w',padx=24,pady=16)
+            if not accounts:label(page_body,'Belum ada akun.',12,DIM).pack(pady=20)
+        else:
+            # ---- Royalti per bulan (Per akun / Per toko), + Saldo per akun di kanan
+            rowf=tk.Frame(page_body,bg=BG);rowf.pack(fill='x',padx=12,pady=(0,12))
+            leftf=tk.Frame(rowf,bg=BG);leftf.pack(side='left',fill='both',expand=True,padx=(0,6))
+            rightf=tk.Frame(rowf,bg=BG);rightf.pack(side='left',fill='both',expand=True,padx=(6,0))
+            if len(months)>=2:
+                chart=DC.LineChart(leftf,'Royalti per bulan',height=220);chart.pack(fill='both',expand=True)
+                labs=[BULAN_PENDEK[int(m[5:7])-1]+' '+m[2:4] for m in months]
+                if v['mode'].get()=='Per toko':
+                    names=[s['name'] for s in rs['stores'][:8]]
+                    series=[(nm,DC.daily_color(i),[rs['trend_stores'].get(m,{}).get(nm,0) for m in months]) for i,nm in enumerate(names)]
+                else:
+                    names=[p['name'] for p in rs['per_account'][:8]]
+                    series=[(nm,DC.daily_color(i),[rs['trend_accounts'].get(m,{}).get(nm,0) for m in months]) for i,nm in enumerate(names)]
+                chart.set(money(rs['year_total'],cur),labs,series or [('Royalti',PURPLE,[amt for _,amt in rs['trend']])])
+            else:
+                UI.RoundedPanel(leftf,outer=BG,color=PANEL,radius=14).pack(fill='both',expand=True)
+                label(leftf,'Grafik royalti per bulan tampil setelah ada ≥2 bulan data.',10,DIM).place(relx=0.5,rely=0.5,anchor='center')
+            sal=DC.GroupTable(rightf,[('akun','SALDO PER AKUN',52,'w'),('saldo','SALDO',26,'e'),('year','TAHUN INI',22,'e')],
+                              actions_width=0,empty_text='Belum ada saldo.')
+            sal.pack(fill='both',expand=True)
+            acct_colors={a['name']:DC.daily_color(i) for i,a in enumerate(accounts)}
+            srows=[{'kind':'group','title':'Saldo per akun','sub':f'{rs["withdraw_ok"]} bisa ditarik','right':money(rs['balance'],cur)}]
+            for p in rs['per_account']:
+                col=acct_colors.get(p['name']) or PURPLE
+                srows.append({'kind':'item','name':p['name'],'accent':col,
+                    'cells':{'akun':(p['name'],WHITE,True),
+                             'saldo':(money(p['balance'],p['currency']),GREEN if p['withdrawable'] else WHITE,True),
+                             'year':(money(p['year'],p['currency']),DIM,False)},
+                    'subs':{'akun':'bisa ditarik' if p['withdrawable'] else ''}})
+            sal.set(srows)
+            # ---- Rincian per dimensi (Toko/Trek/Album/Artis/Wilayah/…)
+            order=list(auto_sync.GROUPFIELD_LABELS.values())
+            tabs=[t for t in order if t in rs['breakdowns']] or (['Toko'] if rs['stores'] else [])
+            if v['bd'].get() not in tabs and tabs:v['bd'].set(tabs[0])
+            det=tk.Frame(page_body,bg=PANEL);det.pack(fill='x',padx=12,pady=(0,2))
+            label(det,'RINCIAN 12 BULAN TERAKHIR',8,MUTED,bold=True).pack(side='left',padx=(2,10),pady=(2,6))
+            if len(tabs)>1:
+                DC.Segmented(det,tabs,v['bd'].get(),lambda val:(v['bd'].set(val),root.after_idle(render_active_page))).pack(side='left')
+            cur_tab=v['bd'].get() if v['bd'].get() in tabs else (tabs[0] if tabs else 'Toko')
+            data=rs['breakdowns'].get(cur_tab) or [{'value':s['name'],'royalty':s['royalty'],'streams':s['streams'],'downloads':s['downloads']} for s in rs['stores']]
+            dtot=sum(d['royalty'] for d in data) or rs['total']
+            dhi=max([d['royalty'] for d in data]+[1])
+            dt=DC.GroupTable(page_body,[('value',cur_tab.upper(),40,'w'),('royalti','ROYALTI',22,'e'),('streams','STREAMS',20,'e'),('unduhan','UNDUHAN',16,'e')],
+                             actions_width=0,empty_text='Belum ada rincian. Sinkron akun SoundOn (4.29.0+).')
+            dt.pack(fill='x',padx=12,pady=(0,12))
+            def fill_det(*_):
+                if not dt.winfo_exists():return
+                q=v['q'].get().strip().casefold()
+                src=[d for d in data if not q or q in str(d['value']).casefold()]
+                rows=[{'kind':'group','title':cur_tab,'sub':f'{len(src)} · tahun {rs["year"]}','right':money(dtot,cur)}]
+                for d in src:
+                    dl=d.get('downloads',0)
+                    rows.append({'kind':'item','name':str(d['value']),'accent':PURPLE,
+                        'cells':{'value':(str(d['value']),WHITE,True),'royalti':(money(d['royalty'],cur),GREEN if d['royalty'] else MUTED,True),
+                                 'streams':(number(d['streams']) if d['streams'] else '—',WHITE if d['streams'] else MUTED,bool(d['streams'])),
+                                 'unduhan':(number(dl) if dl else '—',WHITE if dl else MUTED,bool(dl))},
+                        'bars':{'royalti':(d['royalty']/dhi) if dhi else 0}})
+                dt.set(rows)
+            v['q'].trace_add('write',fill_det);fill_det()
+            # ---- Laporan bulanan (periode + total, rincian per akun di sub)
+            if rs['trend']:
+                lt=DC.GroupTable(page_body,[('periode','LAPORAN BULANAN',56,'w'),('total','TOTAL',44,'e')],actions_width=0,empty_text='')
+                lt.pack(fill='x',padx=12,pady=(0,12))
+                lrows=[{'kind':'group','title':'Laporan bulanan','sub':f'{len(rs["trend"])} bulan','right':money(sum(a for _,a in rs['trend']),cur)}]
+                for m,amt in reversed(rs['trend']):
+                    per=rs['trend_accounts'].get(m,{})
+                    topc=sorted(per.items(),key=lambda x:x[1],reverse=True)[:3]
+                    sub='  ·  '.join('%s %s'%(short_name(nm,12),money(val,cur)) for nm,val in topc if val)
+                    lrows.append({'kind':'item','name':m,'accent':PURPLE,
+                        'cells':{'periode':(BULAN_PENDEK[int(m[5:7])-1]+' '+m[:4],WHITE,True),'total':(money(amt,cur),WHITE,True)},
+                        'subs':{'periode':sub}})
+                lt.set(lrows)
+            label(page_body,'Catatan: royalti '+cur+', nilai kotor sebelum potongan. Dimensi Trek/Album/Artis/Wilayah terisi setelah Sinkron versi 4.29.0+.',
                   9,MUTED,wraplength=1100,justify='left').pack(anchor='w',padx=24,pady=(0,10))
-        if not accounts:label(page_body,'Belum ada akun.',12,DIM).pack(pady=20)
     elif active_page=='Notifikasi':
         # Kotak masuk notifikasi semua akun (dari notice/list yang ditangkap saat Sinkron).
         v=get_notif_vars();clear_traces(v.values())
@@ -3567,8 +3616,9 @@ def get_country_vars():
 
 def royalty_summary(accounts):
     """Gabungkan Rincian Royalti (a['royalty']) semua akun: per toko, tren bulanan,
-    total, saldo. Mengembalikan dict ringkasan."""
+    tren per toko & per akun, saldo per akun, breakdown per dimensi. Untuk halaman Royalti."""
     stores={};trend={};total=0.0;balance=0.0;cur=None;curs=set();n=0
+    tstores={};taccts={};per_account=[];bd={};withdraw_ok=0
     for a in accounts:
         r=a.get('royalty')
         if not isinstance(r,dict):continue
@@ -3576,21 +3626,45 @@ def royalty_summary(accounts):
         c=r.get('currency') or 'USD';curs.add(c);cur=cur or c
         total+=r.get('total',0) or 0
         balance+=r.get('balance',0) or 0
+        if r.get('withdrawable'):withdraw_ok+=1
         for s in r.get('stores') or []:
             sid=str(s.get('id'))
             g=stores.setdefault(sid,{'id':sid,'name':s.get('name') or auto_sync.store_name(sid),'royalty':0,'streams':0,'downloads':0})
             g['royalty']+=s.get('royalty',0) or 0;g['streams']+=s.get('streams',0) or 0;g['downloads']+=s.get('downloads',0) or 0
+        acct_year=0.0
         for m,amt in (r.get('trend') or []):
             trend[m]=trend.get(m,0)+(amt or 0)
+            taccts.setdefault(m,{});taccts[m][a['name']]=taccts[m].get(a['name'],0)+(amt or 0)
+            acct_year+=amt or 0
+        for m,sm in (r.get('trend_stores') or {}).items():
+            d=tstores.setdefault(m,{})
+            for sn,amt in (sm or {}).items():d[sn]=d.get(sn,0)+(amt or 0)
+        for label,rows in (r.get('breakdowns') or {}).items():
+            agg=bd.setdefault(label,{})
+            for row in rows or []:
+                key=str(row.get('value'))
+                gg=agg.setdefault(key,{'value':row.get('value'),'royalty':0,'streams':0,'downloads':0})
+                gg['royalty']+=row.get('royalty',0) or 0;gg['streams']+=row.get('streams',0) or 0;gg['downloads']+=row.get('downloads',0) or 0
+        per_account.append({'name':a['name'],'balance':r.get('balance',0) or 0,'withdrawable':bool(r.get('withdrawable')),
+                            'year':acct_year or (r.get('total',0) or 0),'currency':c})
+    trend_sorted=sorted(trend.items())
+    year=(trend_sorted[-1][0][:4] if trend_sorted else str(datetime.now().year))
+    year_total=sum(amt for m,amt in trend_sorted if m[:4]==year) or total
+    last_month=trend_sorted[-1] if trend_sorted else None
+    breakdowns={lbl:sorted(d.values(),key=lambda x:x['royalty'],reverse=True) for lbl,d in bd.items()}
     return {'stores':sorted(stores.values(),key=lambda x:x['royalty'],reverse=True),
-            'trend':sorted(trend.items()),'total':total,'balance':balance,
+            'trend':trend_sorted,'trend_stores':tstores,'trend_accounts':taccts,
+            'per_account':sorted(per_account,key=lambda x:x['balance'],reverse=True),
+            'breakdowns':breakdowns,'total':total,'balance':balance,'year':year,
+            'year_total':year_total,'last_month':last_month,'withdraw_ok':withdraw_ok,
             'currency':cur or 'USD','accounts':n,'mixed':len(curs)>1}
 
 _royalty_vars={}
 def get_royalty_vars():
     """Pilihan halaman Royalti (tetap selama aplikasi terbuka)."""
     if not _royalty_vars:
-        _royalty_vars.update(sort=tk.StringVar(value='Royalti terbesar'),q=tk.StringVar())
+        _royalty_vars.update(sort=tk.StringVar(value='Royalti terbesar'),q=tk.StringVar(),
+                             mode=tk.StringVar(value='Per akun'),bd=tk.StringVar(value='Toko'))
     return _royalty_vars
 
 _notif_vars={}

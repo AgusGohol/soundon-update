@@ -315,10 +315,14 @@ class LineChart(_Surface):
             self._pts = []
             self._empty_state(w, h, str(self.empty).split('\n'))
             return
-        # keterangan seri (kanan atas)
+        # keterangan seri (kanan atas) — berhenti sebelum menimpa judul di kiri.
         x = w - 20
+        min_x = 24 + text_width(_font(10), str(self.title or '')) + 24
         for name, col, _ in reversed(self.series):
             tw = text_width(_font(9), name)
+            if x - tw - 16 < min_x:
+                self.create_text(x, 24, text='…', fill=MUTED, font=_font(9), anchor='e')
+                break
             self.create_text(x, 24, text=name, fill=DIM, font=_font(9), anchor='e')
             self.create_oval(x - tw - 16, 20, x - tw - 8, 28, fill=col, outline='')
             x -= tw + 34

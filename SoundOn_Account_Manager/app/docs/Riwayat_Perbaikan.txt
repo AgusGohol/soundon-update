@@ -594,3 +594,16 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
   endpoint halaman rilisan SoundOn).
 - Semua bilah proporsi di tabel kini berwarna amber (seperti konsol), tak lagi hijau.
 - Cara pakai: tutup-buka aplikasi (4.28.0), Sinkron akun SoundOn, buka menu Rilisan.
+
+4.29.0: Halaman Royalti lengkap (tahap C — tiru konsol web) + tangkap royalti multi-dimensi.
+- Halaman Royalti dirombak menyerupai konsol web: 4 kartu KPI (Saldo semua akun, Royalti tahun berjalan,
+  Bulan penjualan terakhir, Akun yang bisa tarik dana), grafik "Royalti per bulan" multi-garis dengan
+  pilihan Per akun / Per toko, tabel "Saldo per akun" (tanda hijau "bisa ditarik"),
+  tab Rincian 12 bulan (Toko/Trek/Album/Artis/Wilayah), dan Laporan bulanan.
+- Sinkron Saldo kini otomatis membaca royalti untuk semua dimensi (Toko/Trek/Album/Artis/Wilayah/
+  Jenis royalti) — tab rincian akan terisi setelah Sinkron dengan versi ini.
+- Tren royalti per bulan direkam juga per toko (untuk grafik "Per toko").
+- Perbaikan tampilan: batang proporsi pada tabel kini beraksen emas sesuai tema; keterangan seri grafik
+  tidak lagi menimpa judul (muncul "…" bila seri terlalu banyak).
+- Cara pakai: tutup-buka aplikasi (4.29.0), aktifkan "Baca juga Saldo tersedia" di Pengaturan, lalu Sinkron
+  akun SoundOn → buka menu Royalti.

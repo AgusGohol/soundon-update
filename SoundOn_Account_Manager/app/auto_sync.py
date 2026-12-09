@@ -784,11 +784,37 @@ def read_songs(urls, texts):
     return best
 
 
+# Peta groupField -> nama tab (seperti konsol web / halaman royalti SoundOn).
+GROUPFIELD_LABELS = {1: 'Toko', 2: 'Trek', 3: 'Album', 4: 'Artis', 5: 'Wilayah',
+                     6: 'Jenis royalti', 7: 'Jenis penjualan', 8: 'Subjenis penjualan'}
+
+# JS dijalankan di tab SoundOn (halaman royalti) untuk mengambil SEMUA dimensi rincian
+# royalti (Trek/Album/Artis/Wilayah/…) — halaman hanya memuat groupField=1 (Toko).
+ROYALTY_FETCH_JS = r"""
+async (year) => {
+  const base='/api/revenue/royalty/list';
+  const sp=`filterParams[salesPeriod][startTime]=${year}-01-01&filterParams[salesPeriod][endTime]=${year}-12-31`;
+  const out=[];
+  for (let gf=1; gf<=8; gf++){
+    try{
+      const q=`${base}?offset=0&count=100&groupField=${gf}&${sp}`;
+      const r=await fetch(q,{credentials:'include',headers:{'accept':'application/json'}});
+      const txt=await r.text();
+      out.push({url:location.origin+q,status:r.status,body:(txt||'').slice(0,900000)});
+    }catch(e){out.push({url:'gf'+gf,status:0,body:'',error:String(e)});}
+  }
+  return out;
+}
+"""
+
+
 def read_royalty(urls, texts):
     """Baca Rincian Royalti dari endpoint /api/revenue/* yang tertangkap di halaman
     /library/royalty. Mengembalikan dict (atau None bila tidak ada data royalti):
       {currency, total, balance, balance_str, withdrawable, min_withdraw,
-       stores:[{id,name,royalty,streams,downloads}], trend:[(YYYY-MM, amount)]}."""
+       stores:[{id,name,royalty,streams,downloads}], trend:[(YYYY-MM, amount)],
+       trend_stores:{YYYY-MM:{nama_toko:amount}},
+       breakdowns:{label:[{value,royalty,streams,downloads}]}}."""
     def jload(t):
         try:
             o = json.loads(t)
@@ -811,7 +837,7 @@ def read_royalty(urls, texts):
                 return by[suf][0][1]
         return None
     out = {'currency': 'USD', 'total': 0.0, 'balance': 0.0, 'balance_str': '', 'withdrawable': False,
-           'min_withdraw': 0, 'stores': [], 'trend': []}
+           'min_withdraw': 0, 'stores': [], 'trend': [], 'trend_stores': {}, 'breakdowns': {}}
     found = False
     # Total + rincian per toko (income saja)
     tot = jload(first('/revenue/royalty/total') or '')
@@ -849,18 +875,53 @@ def read_royalty(urls, texts):
     elif store_income:
         out['stores'] = sorted(({'id': k, 'name': store_name(k), 'royalty': v, 'streams': 0, 'downloads': 0}
                                 for k, v in store_income.items()), key=lambda x: x['royalty'], reverse=True)
-    # Tren bulanan (jumlah seluruh toko per bulan)
+    # Tren bulanan (jumlah seluruh toko per bulan) + rincian per toko per bulan
     tr = jload(first('/revenue/royalty/trend') or '')
     if tr and isinstance(tr.get('periodData'), dict):
         found = True
         X = tr.get('currencyX') or 1000000
         months = []
+        tstores = {}
         for day, stores_map in tr['periodData'].items():
             if not isinstance(stores_map, dict):
                 continue
+            mon = str(day)[:7]
             amt = sum(num(v, X) for v in stores_map.values())
-            months.append((str(day)[:7], amt))
+            months.append((mon, amt))
+            per = {}
+            for sid, v in stores_map.items():
+                per[store_name(str(sid))] = per.get(store_name(str(sid)), 0.0) + num(v, X)
+            tstores[mon] = per
         out['trend'] = sorted(months)
+        out['trend_stores'] = tstores
+    # Rincian per dimensi (Toko/Trek/Album/Artis/Wilayah/…) dari royalty/list groupField=N
+    breakdowns = {}
+    for suf, items in by.items():
+        if not suf.endswith('/revenue/royalty/list'):
+            continue
+        for u, t in items:
+            m = re.search(r'groupfield=(\d+)', (u or '').lower())
+            if not m:
+                continue
+            gf = int(m.group(1))
+            j = jload(t)
+            if not j:
+                continue
+            rows = []
+            for r in j.get('revenueData') or []:
+                X = r.get('currencyX') or 1000000
+                val = r.get('value')
+                name = store_name(str(val)) if gf == 1 else (str(val) if val not in (None, '') else '—')
+                rows.append({'value': name, 'royalty': num(r.get('royalty'), X),
+                             'streams': int(r.get('streams') or 0), 'downloads': int(r.get('downloads') or 0)})
+            if rows:
+                found = True
+                label = GROUPFIELD_LABELS.get(gf, 'Dimensi %d' % gf)
+                prev = breakdowns.get(label)
+                if prev is None or len(rows) > len(prev):
+                    breakdowns[label] = sorted(rows, key=lambda x: x['royalty'], reverse=True)
+    if breakdowns:
+        out['breakdowns'] = breakdowns
     # Saldo tersedia
     bal = jload(first('/revenue/balance') or '')
     if bal:
@@ -1259,6 +1320,16 @@ class Syncer:
                     self.on_balance(a, amount, currency)
                     # Beri waktu singkat agar endpoint rincian royalti sempat termuat, lalu rekam.
                     self._sleep(1.2)
+                    # Ambil semua dimensi rincian (Trek/Album/Artis/Wilayah/…) langsung dari API.
+                    try:
+                        yr = str(getattr(self, 'end', date.today()).year)
+                        for rec in (page.evaluate(ROYALTY_FETCH_JS, yr) or []):
+                            b = (rec or {}).get('body') or ''
+                            if b and len(b) > 2:
+                                cap.append(b)
+                                cap_u.append(rec.get('url') or 'https://www.soundon.global/api/revenue/royalty/list')
+                    except Exception:
+                        pass
                     return 'saldo ' + str(raw).strip()
             return 'saldo tidak terbaca'
         finally:
