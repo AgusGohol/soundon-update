@@ -52,7 +52,7 @@ import ui_theme as UI
 from date_picker import PeriodButton, MonthButton
 from ui_theme import (bg_of, BG, SIDE, PANEL, CARD, LINE, WHITE, DIM, MUTED, PURPLE, GREEN, RED, BLUE, AMBER,
                       FONT, RoundedPanel, RoundButton, icon_badge, avatar, pill, menu_button, ACCENTS)
-APP_VERSION='4.12.0'
+APP_VERSION='4.13.0'
 CATEGORY_FILE=os.path.join(BASE,'categories.json')
 INVENTORY_FILE=os.path.join(BASE,'phone_inventory.json')
 DEFAULT_CATEGORIES=['Indonesia','Negara Lain','Belum dikategorikan']
@@ -258,6 +258,9 @@ def parse_balance(text):
     return float(num),currency
 
 def number(x): return f'{int(x):,}'.replace(',','.')
+def _pct(part,whole):
+    try:return ('%.1f%%'%(100.0*part/whole)).replace('.0%','%') if whole else '0%'
+    except Exception:return '0%'
 def label(parent,text,size=10,color=WHITE,bold=False,**kw):
     return tk.Label(parent,text=text,font=(FONT,size,'bold' if bold else 'normal'),fg=color,bg=parent.cget('bg'),**kw)
 def mix_card(color,t=0.07):return UI.mix(PANEL,color,t)
@@ -2932,10 +2935,9 @@ _sec_pay=_ov_section('Penghasilan','coins','Pendapatan, penarikan & saldo')
 tile_income=DC.MetricTile(_sec_pay,'Pendapatan','coins')
 tile_royalti=DC.MetricTile(_sec_pay,'Penarikan','export')
 balance_list=DC.BarList(_sec_pay,'Saldo tersedia',height=184)
-# Bagian: Per toko (menunggu data sinkron)
-_sec_store=_ov_section('Per toko','store','Rincian per toko (Spotify, dll.)')
-store_panel=DC.InfoPanel(_sec_store,'Rincian per toko','store',
-    ['Belum tersedia. Akan terisi setelah sinkron membaca data per toko','(mis. Spotify, Apple Music, YouTube Music).'],height=140)
+# Bagian: Per toko (Spotify, Apple Music, dll. — dari data sinkron)
+_sec_store=_ov_section('Per toko','store','Streams per toko (Spotify, Apple Music, dll.)')
+store_bars=DC.BarList(_sec_store,'Streams per toko',height=230)
 # Bagian: Sinkron (aktivitas + status)
 _sec_sync=_ov_section('Sinkron','sync','Aktivitas & status akun')
 activity=DC.Activity(_sec_sync,'Aktivitas sinkron terakhir',on_link=open_sync_log,height=184)
@@ -2972,7 +2974,7 @@ def _reflow_overview():
         balance_list.grid(row=0,column=1,rowspan=2,sticky='nsew')
         _sec_pay.grid_columnconfigure(0,weight=1,uniform='pay');_sec_pay.grid_columnconfigure(1,weight=2,uniform='pay')
     # Per toko
-    store_panel.grid(row=0,column=0,sticky='nsew')
+    store_bars.grid(row=0,column=0,sticky='nsew')
     _sec_store.grid_columnconfigure(0,weight=1)
     # Sinkron: aktivitas + status
     if narrow:
@@ -3334,6 +3336,24 @@ def update_overview(start,end,platform):
     hi=max([float(a.get('balance',0)) for a in ranked] or [1]) or 1
     balance_list.set(money(idr_total,'IDR'),[(a['name'],money(float(a.get('balance',0)),'IDR'),float(a.get('balance',0))/hi,DC.ACCENT if i==0 else UI.mix(PANEL,UI.INK,0.35))
                                              for i,a in enumerate(ranked)],sub=(money(usd_total,'USD')+' dari akun USD') if usd else '')
+    # ---- Per toko: jumlahkan streams per ID toko dari semua akun (data dsp/trend)
+    store_tot={}
+    for a in accounts:
+        ps=(recs[str(a['id'])] or {}).get('per_store') or {}
+        if isinstance(ps,dict):
+            for sid,v in ps.items():
+                try:store_tot[str(sid)]=store_tot.get(str(sid),0)+int(v)
+                except Exception:pass
+    if store_tot:
+        ordered=sorted(store_tot.items(),key=lambda x:x[1],reverse=True)
+        shi=max([v for _,v in ordered] or [1]) or 1
+        store_sum=sum(v for _,v in ordered)
+        store_bars.set(number(store_sum),
+                       [(auto_sync.store_name(sid),number(v)+'  ·  '+_pct(v,store_sum),v/shi,DC.ACCENT if i==0 else UI.mix(PANEL,UI.INK,0.35))
+                        for i,(sid,v) in enumerate(ordered[:10])],
+                       sub='%d toko · periode ini'%len(ordered))
+    else:
+        store_bars.set('—',[],empty='Belum tersedia — Sinkron akun SoundOn untuk mengisi (Spotify, Apple Music, dll.).')
     if not is_soundon():
         # Distributor tanpa sinkron: aktivitas = input manual terbaru, status = akun yang sudah diisi periode ini.
         activity.title,status_grid.title='Input data terbaru','Data periode ini'

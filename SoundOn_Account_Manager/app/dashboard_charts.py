@@ -401,16 +401,19 @@ class BarList(_Surface):
     def __init__(self, parent, title, height=250):
         super().__init__(parent, height, PANEL, 18)
         self.title, self.value, self.sub, self.rows = title, '', '', []
+        self.empty = 'Belum ada saldo tersinkron'
 
-    def set(self, value, rows, sub=''):
+    def set(self, value, rows, sub='', empty=None):
         self.value, self.rows, self.sub = value, list(rows), sub
+        if empty is not None:
+            self.empty = empty
         self.redraw()
 
     def _paint(self, w, h):
         self._title(self.title, self.value, sub=self.sub)
         y = 104
         if not self.rows:
-            self.create_text(20, y + 10, text='Belum ada saldo tersinkron', fill=MUTED, font=_font(9), anchor='w')
+            self.create_text(20, y + 10, text=self.empty, fill=MUTED, font=_font(9), anchor='w', width=w - 40)
             return
         for name, text, part, col in self.rows:
             if y > h - 26:

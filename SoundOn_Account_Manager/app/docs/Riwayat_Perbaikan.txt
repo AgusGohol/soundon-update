@@ -491,3 +491,9 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
 4.12.0: Sinkron satu akun saja (tanpa harus sinkron semua).
 - Tombol baru "Sinkron akun ini (baca dari SoundOn)" di menu aksi akun (tombol "⋯"/Aksi pada kartu & baris, serta klik-kanan baris di Daftar Akun). Menjalankan sinkron penuh hanya untuk akun itu — berguna untuk mencoba cepat atau mengambil diagnostik endpoint tanpa menunggu semua akun.
 - Tutup-buka aplikasi (pastikan 4.12.0). Cara pakai: Daftar Akun → pilih akun → tombol ⋯ (Aksi) → "Sinkron akun ini".
+
+4.13.0: Per toko (Spotify, Apple Music, dll.) + metrik dibaca langsung dari sumber data (endpoint) SoundOn.
+- Bagian "Per toko" di Ringkasan kini terisi: streams per toko + persentase, diurутkan terbesar (dari data dsp/trend per store_id).
+- Disimpan & TikTok (Video/Tampilan/Suka) kini dibaca langsung dari JSON endpoint SoundOn (dsp/sum, tt/sum) — lebih andal daripada membaca kartu layar.
+- Nama toko: 1026=Spotify, 1028=Apple Music, dll.; ID yang belum dikenal tampil "Toko <id>".
+- Tutup-buka aplikasi (pastikan 4.13.0), lalu Sinkron agar bagian Per toko terisi.

@@ -644,6 +644,77 @@ def dump_endpoints(urls, texts, path, max_body=40000):
     return len(items)
 
 
+# Peta ID toko SoundOn → nama. Yang pasti: 1026=Spotify, 1028=Apple Music.
+# Sisanya diberi label "Toko <id>" sampai dikonfirmasi.
+STORE_NAMES = {
+    '1026': 'Spotify', '1028': 'Apple Music', '1004': 'YouTube Music',
+    '1010': 'Amazon Music', '1013': 'Deezer', '1032': 'TikTok Music',
+    '1036': 'Tidal', '1078': 'Anghami', '1040': 'JioSaavn',
+}
+
+
+def store_name(sid):
+    sid = str(sid)
+    return STORE_NAMES.get(sid, 'Toko %s' % sid)
+
+
+def read_api_metrics(urls, texts):
+    """Baca metrik langsung dari JSON endpoint SoundOn yang tertangkap (lebih andal
+    daripada membaca kartu DOM). Mengembalikan dict berisi sebagian dari:
+      saves, tiktok_videos, tiktok_views, tiktok_likes, per_store {id: streams}.
+    Hanya mengisi kunci yang benar-benar ditemukan."""
+    out = {}
+    per_store = {}
+    for u, t in zip(urls, texts):
+        path = _ep_path(u).lower()
+        try:
+            obj = json.loads(t)
+        except Exception:
+            continue
+        if not isinstance(obj, dict):
+            continue
+        # Ringkasan streaming (DSP): /api/data/dsp/sum → {"sum":{stream,dailyListener,save}}
+        if path.endswith('/dsp/sum'):
+            s = obj.get('sum') or {}
+            if isinstance(s, dict) and 'save' in s and isinstance(s['save'], (int, float)):
+                out['saves'] = int(s['save'])
+        # Ringkasan TikTok: /api/data/tt/sum → {"sum":{cv,vv,like,...}}
+        elif path.endswith('/tt/sum'):
+            s = obj.get('sum') or {}
+            if isinstance(s, dict):
+                if isinstance(s.get('cv'), (int, float)):
+                    out['tiktok_videos'] = int(s['cv'])
+                if isinstance(s.get('vv'), (int, float)):
+                    out['tiktok_views'] = int(s['vv'])
+                if isinstance(s.get('like'), (int, float)):
+                    out['tiktok_likes'] = int(s['like'])
+        # Tren harian per toko: /api/data/dsp/trend?...&groupField=store_id
+        # → {"trend":[{dDate, groupField:"1026", stream, ...}, ...]}
+        elif path.endswith('/dsp/trend'):
+            trend = obj.get('trend')
+            if isinstance(trend, list):
+                # hanya pakai bila groupField tampak seperti ID toko (angka), bukan tanggal
+                looks_store = any(
+                    isinstance(r, dict) and str(r.get('groupField', '')).isdigit()
+                    for r in trend[:5])
+                if looks_store:
+                    agg = {}
+                    for r in trend:
+                        if not isinstance(r, dict):
+                            continue
+                        gid = str(r.get('groupField', ''))
+                        if not gid.isdigit():
+                            continue
+                        st = r.get('stream')
+                        if isinstance(st, (int, float)):
+                            agg[gid] = agg.get(gid, 0) + int(st)
+                    if agg:
+                        per_store = agg
+    if per_store:
+        out['per_store'] = per_store
+    return out
+
+
 def read_card_fallback(page, kind):
     try:
         return page.evaluate(CARD_JS, CARD_LABELS[kind])
@@ -1257,6 +1328,14 @@ class Syncer:
                 v = _card_num(labels)
                 if v is not None:
                     extra[key] = v
+            # Lebih andal: baca metrik langsung dari JSON endpoint yang tertangkap
+            # (dsp/sum, tt/sum) dan rincian Per toko (dsp/trend). Ini menimpa hasil DOM.
+            try:
+                api = read_api_metrics(cap_urls, captured)
+                if api:
+                    extra.update(api)
+            except Exception as exc:
+                self.log('  %s: baca metrik JSON gagal — %s' % (a.get('name', ''), str(exc)[:120]))
             record = {'start': self.start.isoformat(), 'end': self.end.isoformat(), 'platform': self.platform,
                       'streams': int(streams), 'listeners': int(listeners),
                       'updated': datetime.now().strftime('%Y-%m-%d %H:%M:%S'), 'source': 'sinkron otomatis',
