@@ -1,4 +1,4 @@
-Dashboard Distributor (SoundOn Account Manager) 4.31.0
+Dashboard Distributor (SoundOn Account Manager) 4.32.0
 
 Mulai: klik run_app.bat (di luar folder app).
 Semua file program ada di folder app.

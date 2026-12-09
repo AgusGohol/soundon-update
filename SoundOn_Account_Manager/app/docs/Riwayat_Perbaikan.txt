@@ -624,3 +624,10 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
   menu aktif, tombol utama, garis grafik, dan batang proporsi.
 - Menu sidebar aktif: latar bertint emas lembut + garis aksen membulat.
 - Teks tombol utama digelapkan agar kontras di atas emas.
+
+4.32.0: Tata letak Ringkasan dirombak — "kartu hero" + KPI lebih besar (lanjutan modernisasi).
+- Bagian atas kini satu KARTU HERO terangkat: angka utama jauh lebih besar (42px), chip perubahan,
+  tombol aksi, serta pilihan periode/platform/refresh menyatu dalam satu panel.
+- Kartu KPI (Streams/Pendengar/Disimpan/Saldo) dibuat lebih tinggi & menonjol.
+- Judul tiap bagian diperbesar dengan jarak lebih lega agar lebih mudah dibaca.
+- Cara pakai: tutup-buka aplikasi (4.32.0), buka Ringkasan.
