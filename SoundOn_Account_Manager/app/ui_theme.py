@@ -593,7 +593,7 @@ class NavItem(tk.Canvas):
         elif self._hover:
             rounded_rect(self, 0.5, 0.5, w - 0.5, h - 0.5, 10, mix(SIDE, INK, 0.05))
         color = WHITE if self.active else (WHITE if self._hover else DIM)
-        draw_icon(self, self._icon, 16, (h - 18) / 2, 18, (WHITE if THEME == 'dark' else PURPLE) if self.active else color)
+        draw_icon(self, self._icon, 16, (h - 18) / 2, 18, PURPLE if self.active else color)
         self.create_text(46, h / 2, text=self._text, anchor='w', fill=color,
                          font=(FONT_SEMI if self.active else FONT, 10, 'normal'))
 

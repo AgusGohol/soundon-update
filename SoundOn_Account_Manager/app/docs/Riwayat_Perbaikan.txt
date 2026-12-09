@@ -509,3 +509,7 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
 - Daftar Akun → pilih akun distributor (mis. DistroKid) → ⋯ Aksi → "Rekam data situs (untuk sinkron otomatis)".
 - Aplikasi membuka situs distributor; Anda login & buka halaman statistik/earnings; aplikasi merekam ±3 menit semua endpoint JSON + kartu angka, lalu menulis berkas di SoundOnAccounts\diagnostics.
 - Kirim berkas itu ke pengembang untuk mengaktifkan sinkron otomatis distributor tersebut (bertahap, mulai DistroKid).
+
+4.16.0: Poles tampilan (UI) — tetap gelap modern + aksen oranye.
+- Grafik garis yang belum cukup data kini menampilkan keadaan kosong yang rapi (ikon + pesan di tengah), bukan kotak kosong dengan grid/label bulan yang tampak rusak. Berlaku di Dashboard, Daftar Akun, dan Penghasilan.
+- Ikon menu aktif di sidebar kini berwarna oranye (aksen) agar item yang sedang dibuka lebih menonjol.

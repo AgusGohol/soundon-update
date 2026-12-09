@@ -280,20 +280,41 @@ class LineChart(_Surface):
     def __init__(self, parent, title, height=280):
         super().__init__(parent, height, PANEL, 18)
         self.title, self.value, self.labels, self.series = title, '', [], []
+        self.empty = 'Belum cukup data untuk grafik\nPerlu minimal 2 bulan data tersinkron'
         self.bind('<Motion>', self._motion)
         self.bind('<Leave>', lambda e: self.delete('tip') or self.delete('cursor'))
         self._pts = []
 
-    def set(self, value, labels, series):
+    def set(self, value, labels, series, empty=None):
         """series = [(nama, warna, [nilai/None per label])]."""
         self.value, self.labels, self.series = value, list(labels), list(series)
+        if empty is not None:
+            self.empty = empty
         self.redraw()
 
     def _area(self, w, h):
         return 24, 96, w - 24, h - 44
 
+    def _empty_state(self, w, h, lines):
+        """Keadaan kosong yang rapi: lingkaran ikon + pesan di tengah (tanpa grid/label
+        bulan yang membuat kartu tampak rusak-kosong)."""
+        cx, cy = w / 2, (h + 72) / 2
+        r = 22
+        self.create_oval(cx - r, cy - r - 16, cx + r, cy + r - 16, fill=mix(PANEL, INK, 0.06), outline='')
+        draw_icon(self, 'chart', cx - 11, cy - 27, 22, mix(MUTED, WHITE, 0.15))
+        yy = cy + 18
+        for i, ln in enumerate(lines):
+            self.create_text(cx, yy, text=ln, fill=(DIM if i == 0 else MUTED), font=_font(9 if i == 0 else 8))
+            yy += 17
+
     def _paint(self, w, h):
         self._title(self.title, self.value)
+        vals = [v for _, _, s in self.series for v in s if v is not None]
+        if len(vals) < 2:
+            # Kosong / hanya satu titik: tampilkan keadaan kosong yang rapi.
+            self._pts = []
+            self._empty_state(w, h, str(self.empty).split('\n'))
+            return
         # keterangan seri (kanan atas)
         x = w - 20
         for name, col, _ in reversed(self.series):
@@ -313,11 +334,6 @@ class LineChart(_Surface):
             bx = x0 + step * i
             rounded_rect(self, bx - 20, y1 + 14, bx + 20, y1 + 34, 10, mix(PANEL, INK, 0.06))
             self.create_text(bx, y1 + 24, text=lab, fill=MUTED, font=_font(8))
-        vals = [v for _, _, s in self.series for v in s if v is not None]
-        if not vals:
-            self.create_text((x0 + x1) / 2, (y0 + y1) / 2, text='Grafik muncul setelah ada data sinkron bulanan',
-                             fill=MUTED, font=_font(9))
-            return
         hi = max(vals) or 1
         self._pts = []
         for name, col, s in self.series:
