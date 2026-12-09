@@ -52,7 +52,7 @@ import ui_theme as UI
 from date_picker import PeriodButton, MonthButton
 from ui_theme import (bg_of, BG, SIDE, PANEL, CARD, LINE, WHITE, DIM, MUTED, PURPLE, GREEN, RED, BLUE, AMBER,
                       FONT, RoundedPanel, RoundButton, icon_badge, avatar, pill, menu_button, ACCENTS)
-APP_VERSION='4.19.0'
+APP_VERSION='4.20.0'
 CATEGORY_FILE=os.path.join(BASE,'categories.json')
 INVENTORY_FILE=os.path.join(BASE,'phone_inventory.json')
 DEFAULT_CATEGORIES=['Indonesia','Negara Lain','Belum dikategorikan']
@@ -3172,6 +3172,9 @@ balance_list=DC.BarList(_sec_pay,'Saldo tersedia',height=158)
 # Bagian: Per toko (Spotify, Apple Music, dll. — dari data sinkron)
 _sec_store=_ov_section('Per toko','store','Streams per toko (Spotify, Apple Music, dll.)')
 store_bars=DC.BarList(_sec_store,'Streams per toko',height=250)
+# Bagian: Lagu teratas (dari katalog lagu yang ditangkap saat sinkron)
+_sec_songs=_ov_section('Lagu teratas','headphones','Lagu dengan Streams terbanyak semua akun')
+songs_bars=DC.BarList(_sec_songs,'Lagu teratas',height=250)
 # Bagian: Sinkron (aktivitas + status)
 _sec_sync=_ov_section('Sinkron','sync','Aktivitas & status akun')
 activity=DC.Activity(_sec_sync,'Aktivitas sinkron terakhir',on_link=open_sync_log,height=158)
@@ -3181,7 +3184,7 @@ def _reflow_overview():
     """Tata ulang isi tiap bagian menyesuaikan lebar (responsif)."""
     width=_ov_canvas.winfo_width() or 1100
     narrow=width<880
-    for fr in (_sec_stream,_sec_tt,_sec_pay,_sec_store,_sec_sync):
+    for fr in (_sec_stream,_sec_tt,_sec_pay,_sec_store,_sec_songs,_sec_sync):
         for ch in fr.winfo_children():ch.grid_forget()
         for cc in range(3):fr.grid_columnconfigure(cc,weight=0,uniform='')
     # Streaming: grafik garis (lebih lebar) + batang
@@ -3210,6 +3213,9 @@ def _reflow_overview():
     # Per toko
     store_bars.grid(row=0,column=0,sticky='nsew')
     _sec_store.grid_columnconfigure(0,weight=1)
+    # Lagu teratas
+    songs_bars.grid(row=0,column=0,sticky='nsew')
+    _sec_songs.grid_columnconfigure(0,weight=1)
     # Sinkron: aktivitas + status
     if narrow:
         activity.grid(row=0,column=0,sticky='nsew',pady=(0,8));status_grid.grid(row=1,column=0,sticky='nsew')
@@ -3604,6 +3610,20 @@ def update_overview(start,end,platform):
     else:
         store_bars.set('—',[],empty=('Belum tersedia — Sinkron untuk mengisi (Spotify, Apple Music, dll.).' if is_soundon()
                                       else 'Belum tersedia — isi lewat Data, atau rincian per toko akan terisi saat sinkron %s didukung.'%ACTIVE_DIST[0]))
+    # ---- Lagu teratas (katalog lagu semua akun)
+    allsongs=[(a,s) for a in accounts for s in (a.get('songs') or []) if isinstance(s,dict)]
+    if allsongs:
+        allsongs.sort(key=lambda x:x[1].get('stream',0),reverse=True)
+        shi=allsongs[0][1].get('stream',0) or 1
+        s_sum=sum(s.get('stream',0) for _,s in allsongs)
+        songs_bars.set(number(len(allsongs))+' lagu',
+                       [((s.get('title','(tanpa judul)') or '(tanpa judul)')+'  ·  '+short_name(a['name'],14),
+                         number(s.get('stream',0)),s.get('stream',0)/shi,DC.ACCENT if i==0 else UI.mix(PANEL,UI.INK,0.35))
+                        for i,(a,s) in enumerate(allsongs[:6])],
+                       sub='%d lagu dari %d akun'%(len(allsongs),sum(1 for a in accounts if a.get('songs'))))
+    else:
+        songs_bars.set('—',[],empty=('Belum ada data lagu — Sinkron akun SoundOn (4.19.0+) untuk membaca daftar lagu. Lihat semua di menu Lagu.'
+                                     if is_soundon() else 'Katalog lagu otomatis baru tersedia untuk SoundOn.'))
     if not is_soundon():
         # Distributor tanpa sinkron: aktivitas = input manual terbaru, status = akun yang sudah diisi periode ini.
         activity.title,status_grid.title='Input data terbaru','Data periode ini'

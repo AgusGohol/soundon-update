@@ -533,3 +533,7 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
 - Filter per akun, urutan (Streams/TikTok/Disimpan/Terbaru/Nama), dan pencarian lagu/artis.
 - Ringkasan: total lagu, total Streams, TikTok views, lagu teratas.
 - Cara pakai: tutup-buka aplikasi (4.19.0), lalu Sinkron sekali lagi agar katalog lagu terisi.
+
+4.20.0: Bagian "Lagu teratas" di Dashboard > Ringkasan (lanjutan tiru konsol web).
+- Ringkasan kini menampilkan 6 lagu dengan Streams terbanyak gabungan semua akun (dari katalog lagu yang ditangkap saat Sinkron 4.19.0+).
+- Lihat daftar lengkap di menu Lagu.
