@@ -497,3 +497,5 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
 - Disimpan & TikTok (Video/Tampilan/Suka) kini dibaca langsung dari JSON endpoint SoundOn (dsp/sum, tt/sum) — lebih andal daripada membaca kartu layar.
 - Nama toko: 1026=Spotify, 1028=Apple Music, dll.; ID yang belum dikenal tampil "Toko <id>".
 - Tutup-buka aplikasi (pastikan 4.13.0), lalu Sinkron agar bagian Per toko terisi.
+
+4.13.1: Panel "Per toko" dipertinggi agar lebih banyak toko tampil sekaligus (sampai ~6 toko tanpa menggulir).

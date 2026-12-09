@@ -52,7 +52,7 @@ import ui_theme as UI
 from date_picker import PeriodButton, MonthButton
 from ui_theme import (bg_of, BG, SIDE, PANEL, CARD, LINE, WHITE, DIM, MUTED, PURPLE, GREEN, RED, BLUE, AMBER,
                       FONT, RoundedPanel, RoundButton, icon_badge, avatar, pill, menu_button, ACCENTS)
-APP_VERSION='4.13.0'
+APP_VERSION='4.13.1'
 CATEGORY_FILE=os.path.join(BASE,'categories.json')
 INVENTORY_FILE=os.path.join(BASE,'phone_inventory.json')
 DEFAULT_CATEGORIES=['Indonesia','Negara Lain','Belum dikategorikan']
@@ -2937,7 +2937,7 @@ tile_royalti=DC.MetricTile(_sec_pay,'Penarikan','export')
 balance_list=DC.BarList(_sec_pay,'Saldo tersedia',height=184)
 # Bagian: Per toko (Spotify, Apple Music, dll. — dari data sinkron)
 _sec_store=_ov_section('Per toko','store','Streams per toko (Spotify, Apple Music, dll.)')
-store_bars=DC.BarList(_sec_store,'Streams per toko',height=230)
+store_bars=DC.BarList(_sec_store,'Streams per toko',height=340)
 # Bagian: Sinkron (aktivitas + status)
 _sec_sync=_ov_section('Sinkron','sync','Aktivitas & status akun')
 activity=DC.Activity(_sec_sync,'Aktivitas sinkron terakhir',on_link=open_sync_log,height=184)
