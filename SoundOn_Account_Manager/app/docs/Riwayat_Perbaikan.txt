@@ -542,3 +542,8 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
 - Menu baru "Negara" di sidebar: tabel negara dengan perkiraan Streams (batang porsi), porsi %, dan estimasi pendapatan (IDR).
 - Dihitung dari Asal Streams per artis (persentase negara) x Streams akun; estimasi pendapatan dari rata-rata pendapatan Rupiah per stream (bulan lalu). Angka indikatif.
 - Perlu data "Asal Streams" (aktifkan di Pengaturan atau Daftar Akun > Aksi > Asal Streams, lalu Sinkron).
+
+4.22.0: Sinkron Saldo kini merekam otomatis endpoint halaman Royalti.
+- Saat "Baca juga Saldo tersedia" aktif, aplikasi membuka /library/royalty (sudah sejak dulu) dan kini MEREKAM data JSON halaman itu ke SoundOnAccounts/diagnostics/royalty_<akun>.json.
+- Tujuannya: memetakan Rincian Royalti (per Toko/Trek/Wilayah) tanpa perlu buka halaman manual lewat "Rekam data situs".
+- Cara pakai: Sinkron satu akun dengan opsi Saldo aktif, lalu kirim berkas royalty_<akun>.json.

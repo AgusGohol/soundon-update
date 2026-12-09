@@ -986,25 +986,70 @@ class Syncer:
         return True
 
     def _balance(self, page, a):
-        page.goto(ROYALTY_URL, wait_until='domcontentloaded', timeout=60000)
-        skipped = [0]
-        for _ in range(50):
-            self._sleep(0.5)
-            if 'login' in page.url.lower():
-                return 'saldo: perlu login'
-            if self._is_upgrade_page(page):
-                if self._skip_promo(page, ROYALTY_URL, skipped):
-                    continue
-                return 'saldo: SoundOn menampilkan halaman paket (Upgrade)'
+        # Rekam endpoint JSON halaman royalti (untuk memetakan Rincian Royalti nanti).
+        cap, cap_u = [], []
+
+        def _grab(resp):
             try:
-                result = self.read_balance(page)
+                ul = (resp.url or '').lower()
+                ct = (resp.headers or {}).get('content-type', '').lower()
+                if ('json' not in ct and not ul.endswith('.json')) or ul.endswith('.js'):
+                    return
+                if len(cap) >= 120:
+                    return
+                b = resp.text()
+                if b and 2 < len(b) < 4_000_000:
+                    cap.append(b)
+                    cap_u.append(resp.url or '')
             except Exception:
-                result = None
-            if result:
-                amount, currency, raw = result
-                self.on_balance(a, amount, currency)
-                return 'saldo ' + str(raw).strip()
-        return 'saldo tidak terbaca'
+                pass
+        try:
+            page.on('response', _grab)
+        except Exception:
+            pass
+        try:
+            page.goto(ROYALTY_URL, wait_until='domcontentloaded', timeout=60000)
+            skipped = [0]
+            for _ in range(50):
+                self._sleep(0.5)
+                if 'login' in page.url.lower():
+                    return 'saldo: perlu login'
+                if self._is_upgrade_page(page):
+                    if self._skip_promo(page, ROYALTY_URL, skipped):
+                        continue
+                    return 'saldo: SoundOn menampilkan halaman paket (Upgrade)'
+                try:
+                    result = self.read_balance(page)
+                except Exception:
+                    result = None
+                if result:
+                    amount, currency, raw = result
+                    self.on_balance(a, amount, currency)
+                    # Beri waktu singkat agar endpoint rincian royalti sempat termuat, lalu rekam.
+                    self._sleep(1.2)
+                    return 'saldo ' + str(raw).strip()
+            return 'saldo tidak terbaca'
+        finally:
+            try:
+                page.remove_listener('response', _grab)
+            except Exception:
+                pass
+            self._dump_royalty(a, cap_u, cap)
+
+    def _dump_royalty(self, a, urls, texts):
+        """Tulis endpoint JSON halaman royalti ke berkas diagnostik (sekali per sinkron saldo).
+        Dipakai untuk memetakan Rincian Royalti; menimpa berkas lama akun ini agar tidak menumpuk."""
+        try:
+            if not texts:
+                return
+            ddir = os.path.join(os.path.expanduser('~'), 'SoundOnAccounts', 'diagnostics')
+            os.makedirs(ddir, exist_ok=True)
+            safe = re.sub(r'[^\w.-]+', '_', str(a.get('name', a.get('id', 'akun')))).strip('_') or 'akun'
+            fpath = os.path.join(ddir, 'royalty_%s.json' % safe)
+            n = dump_endpoints(urls, texts, fpath)
+            self.log('  %s: %d endpoint royalti direkam → %s' % (a.get('name', ''), n, fpath))
+        except Exception:
+            pass
 
     def _transactions(self, page, a):
         """Baca Riwayat Transaksi (beberapa halaman) untuk rekap pendapatan bulanan."""
