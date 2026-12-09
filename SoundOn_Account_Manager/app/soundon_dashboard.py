@@ -52,7 +52,7 @@ import ui_theme as UI
 from date_picker import PeriodButton, MonthButton
 from ui_theme import (bg_of, BG, SIDE, PANEL, CARD, LINE, WHITE, DIM, MUTED, PURPLE, GREEN, RED, BLUE, AMBER,
                       FONT, RoundedPanel, RoundButton, icon_badge, avatar, pill, menu_button, ACCENTS)
-APP_VERSION='4.18.0'
+APP_VERSION='4.19.0'
 CATEGORY_FILE=os.path.join(BASE,'categories.json')
 INVENTORY_FILE=os.path.join(BASE,'phone_inventory.json')
 DEFAULT_CATEGORIES=['Indonesia','Negara Lain','Belum dikategorikan']
@@ -314,6 +314,11 @@ def upsert_record(a,record):
     key=(record['start'],record['end'],record.get('platform','Semua Platform'))
     daily=record.pop('daily',None)
     artists=record.pop('daily_artists',None)
+    songs=record.pop('songs',None)
+    if songs is not None and record.get('platform','Semua Platform')=='Semua Platform':
+        # Katalog lagu terbaru akun (untuk halaman Lagu/Rilisan).
+        a['songs']=songs
+        a['songs_updated']=record.get('updated')
     if daily and record.get('platform','Semua Platform')=='Semua Platform':
         # Streams per hari (grafik Stream harian): ganti seluruh rentang yang disinkron (buang data basi/tergeser),
         # lalu simpan 180 hari terakhir.
@@ -2580,6 +2585,71 @@ def render_active_page():
         for k in ('q','sort'):v[k].trace_add('write',fill_cmp)
         fill_cmp()
         if not accounts:label(page_body,'Belum ada akun.',12,DIM).pack(pady=20)
+    elif active_page=='Lagu':
+        # Katalog lagu semua akun (dari song/list yang ditangkap saat Sinkron).
+        v=get_songs_vars();clear_traces(v.values())
+        acct_colors={a['id']:DC.daily_color(i) for i,a in enumerate(accounts)}
+        allsongs=[]
+        for a in accounts:
+            for s in (a.get('songs') or []):
+                if isinstance(s,dict):
+                    allsongs.append((a,s))
+        with_songs=[a for a in accounts if a.get('songs')]
+        tot_stream=sum(s.get('stream',0) for _,s in allsongs)
+        tot_tt=sum(s.get('tiktok_views',0) for _,s in allsongs)
+        tot_save=sum(s.get('saves',0) for _,s in allsongs)
+        topsong=max(allsongs,key=lambda x:x[1].get('stream',0),default=None)
+        # ---- Bagian tetap: filter + ringkasan
+        top=fixed_area()
+        bar_f=tk.Frame(top,bg=PANEL);bar_f.pack(fill='x',pady=(0,12))
+        label(bar_f,'AKUN',8,MUTED,bold=True).pack(side='left',padx=(0,8))
+        ttk.Combobox(bar_f,textvariable=v['acct'],values=['Semua akun']+[a['name'] for a in with_songs],
+                     state='readonly',style='Dark.TCombobox',width=22).pack(side='left',padx=(0,8))
+        ttk.Combobox(bar_f,textvariable=v['sort'],values=['Streams terbanyak','TikTok terbanyak','Disimpan terbanyak','Terbaru','Nama A–Z'],
+                     state='readonly',style='Dark.TCombobox',width=18).pack(side='left',padx=(0,8))
+        UI.search_entry(bar_f,v['q'],'Cari lagu / artis…',width=22).pack(side='right')
+        stat_row(top,[('Total lagu','headphones',number(len(allsongs)),f'dari {len(with_songs)} akun bersinkron lagu'),
+                      ('Total Streams','wave',number(tot_stream),'gabungan semua lagu'),
+                      ('TikTok views','pulse',number(tot_tt),f'{number(tot_save)} Disimpan'),
+                      ('Lagu teratas','flag',short_name(topsong[1].get('title','—'),16) if topsong else '—',
+                       (number(topsong[1].get('stream',0))+' streams') if topsong else '—')])
+        # ---- Tabel katalog lagu
+        tbl=DC.GroupTable(page_body,[('lagu','LAGU',46,'w'),('stream','STREAMS',18,'e'),('tt','TIKTOK',18,'e'),('save','DISIMPAN',16,'e')],
+                          actions_width=18,empty_text=('Belum ada data lagu. Sinkron akun SoundOn sekali lagi untuk membaca daftar lagu.'
+                                                       if is_soundon() else f'Katalog lagu otomatis baru tersedia untuk SoundOn.'))
+        tbl.pack(fill='x',padx=12,pady=(0,12))
+        himax=topsong[1].get('stream',0) if topsong else 1
+        def fill_songs(*_):
+            if not tbl.winfo_exists():return
+            q=v['q'].get().strip().casefold();key=v['sort'].get();pick=v['acct'].get()
+            src=[(a,s) for a,s in allsongs if pick=='Semua akun' or a['name']==pick]
+            src=[(a,s) for a,s in src if not q or q in str(s.get('title','')).casefold()
+                 or q in str(s.get('artist','')).casefold() or q in a['name'].casefold()]
+            if key=='Nama A–Z':src.sort(key=lambda x:str(x[1].get('title','')).casefold())
+            elif key=='TikTok terbanyak':src.sort(key=lambda x:x[1].get('tiktok_views',0),reverse=True)
+            elif key=='Disimpan terbanyak':src.sort(key=lambda x:x[1].get('saves',0),reverse=True)
+            elif key=='Terbaru':src.sort(key=lambda x:str(x[1].get('release','')),reverse=True)
+            else:src.sort(key=lambda x:x[1].get('stream',0),reverse=True)
+            rows=[{'kind':'group','title':'Katalog lagu','sub':f'{len(src)} lagu · Semua Platform',
+                   'right':number(sum(s.get('stream',0) for _,s in src))+' streams'}]
+            for a,s in src:
+                col=acct_colors.get(a['id']) or PURPLE
+                ttv=s.get('tiktok_views',0);sv=s.get('saves',0)
+                title=s.get('title','(tanpa judul)')
+                if s.get('version'):title+=f' ({s["version"]})'
+                artist=s.get('artist') or a['name']
+                rows.append({'kind':'item','name':title,'accent':col,
+                    'cells':{'lagu':(title,WHITE,True),'stream':(number(s.get('stream',0)),WHITE,True),
+                             'tt':(number(ttv) if ttv else '—',WHITE if ttv else MUTED,bool(ttv)),
+                             'save':(number(sv) if sv else '—',WHITE if sv else MUTED,bool(sv))},
+                    'subs':{'lagu':f'{artist}  ·  {a["name"]}','tt':('suka '+number(s.get("tiktok_likes",0))) if s.get('tiktok_likes') else ''},
+                    'bars':{'stream':(s.get('stream',0)/himax) if himax else 0}})
+            tbl.set(rows)
+        for k in ('q','sort','acct'):v[k].trace_add('write',fill_songs)
+        fill_songs()
+        if not accounts:label(page_body,'Belum ada akun.',12,DIM).pack(pady=20)
+        elif not with_songs and is_soundon():
+            label(page_body,'Daftar lagu dibaca otomatis saat Sinkron. Sinkron akun SoundOn sekali lagi (versi 4.19.0+) agar katalog lagu terisi.',10,DIM,wraplength=760,justify='left').pack(anchor='w',padx=24,pady=(2,10))
     elif active_page=='Inventaris HP':
         assigned=assigned_phone_count()
         others={k:phone_inventory[k] for k in ('tersedia','service','rusak','tidak_terpakai')}
@@ -2773,7 +2843,7 @@ def render_active_page():
             label(r,val,9,WHITE).pack(side='left')
         label(loc,'Backup JSON tidak mencakup profil Chrome. Pembaruan aplikasi tidak menyentuh folder data.',9,DIM).pack(anchor='w',pady=(8,0))
 
-PER_DISTRIBUTOR_PAGES=('Dashboard','Daftar Akun','Analytics','Penghasilan','Bandingkan')
+PER_DISTRIBUTOR_PAGES=('Dashboard','Daftar Akun','Analytics','Penghasilan','Bandingkan','Lagu')
 def page_subtitle_text(name):
     d=ACTIVE_DIST[0]
     return {'Semua Distributor':'Ringkasan gabungan semua distributor. Klik kartu distributor untuk membuka halamannya.',
@@ -2781,6 +2851,7 @@ def page_subtitle_text(name):
             'Analytics':f'{d}  ·  Bandingkan Streams dan Pendengar berdasarkan negara.'+('' if is_soundon() else ' Asal Streams otomatis baru tersedia untuk SoundOn.'),
             'Penghasilan':f'{d}  ·  Pantau saldo tersedia dan pendapatan bulanan seluruh akun.',
             'Bandingkan':f'{d}  ·  Bandingkan tren Streams harian antar akun dalam satu grafik.',
+            'Lagu':f'{d}  ·  Katalog lagu semua akun: Streams, TikTok, dan Disimpan per lagu.',
             'Inventaris HP':'Pantau HP dipakai akun (semua distributor), tersedia, service, rusak, dan tidak terpakai.',
             'Pengaturan':'Atur distributor, data, transfer akun, dan pembaruan Dashboard Distributor.'}.get(name,'')
 
@@ -2916,7 +2987,7 @@ def update_distributor_chrome():
         for w in hero_actions.winfo_children():w.pack_forget()
         for w in (_hero_soundon if is_soundon() else _hero_manual):w.pack(side='left',padx=(0,8))
     except NameError:pass
-for title,icon_name in [('Dashboard','home'),('Daftar Akun','users'),('Analytics','chart'),('Penghasilan','wallet'),('Bandingkan','pulse')]:
+for title,icon_name in [('Dashboard','home'),('Daftar Akun','users'),('Analytics','chart'),('Penghasilan','wallet'),('Bandingkan','pulse'),('Lagu','headphones')]:
     _nav(nav,title,icon_name)
 label(nav,'UMUM',8,MUTED,bold=True).pack(anchor='w',padx=12,pady=(14,4))
 for title,icon_name in [('Inventaris HP','phone'),('Pengaturan','gear')]:
@@ -3243,6 +3314,13 @@ def get_earnings_vars():
                               sort=tk.StringVar(value='Saldo terbesar'),q=tk.StringVar(),
                               month=tk.StringVar(value=_last_full_month()))
     return _earnings_vars
+
+_songs_vars={}
+def get_songs_vars():
+    """Pilihan halaman Lagu (tetap selama aplikasi terbuka)."""
+    if not _songs_vars:
+        _songs_vars.update(sort=tk.StringVar(value='Streams terbanyak'),q=tk.StringVar(),acct=tk.StringVar(value='Semua akun'))
+    return _songs_vars
 
 _compare_vars={}
 def get_compare_vars():

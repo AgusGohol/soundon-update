@@ -715,6 +715,60 @@ def read_api_metrics(urls, texts):
     return out
 
 
+def read_songs(urls, texts):
+    """Ambil daftar lagu per akun dari /api/data/song/list yang tertangkap.
+    Mengembalikan list [{songId,albumId,title,version,artist,release,cover,
+    stream,listeners,saves,tiktok_videos,tiktok_views,tiktok_likes}], atau None
+    bila endpoint lagu tidak ditemukan. Dipilih tangkapan dengan lagu terbanyak."""
+    def iv(x):
+        try:
+            return int(x)
+        except Exception:
+            return 0
+    best = None
+    for u, t in zip(urls, texts):
+        if not _ep_path(u).lower().endswith('/song/list'):
+            continue
+        try:
+            obj = json.loads(t)
+        except Exception:
+            continue
+        dl = obj.get('dataList') if isinstance(obj, dict) else None
+        if not isinstance(dl, list):
+            continue
+        songs = []
+        for r in dl:
+            if not isinstance(r, dict):
+                continue
+            si = r.get('songItem') or {}
+            if not isinstance(si, dict):
+                si = {}
+            # artis utama
+            art = ''
+            arts = si.get('uniMainArtistObjects')
+            if isinstance(arts, list) and arts:
+                nm = [x.get('name') or x.get('artistName') for x in arts if isinstance(x, dict)]
+                art = ', '.join(n for n in nm if n)
+            # cover (URL bertanda-tangan, bisa kedaluwarsa)
+            cover = ''
+            cu = si.get('coverUrls')
+            if isinstance(cu, dict):
+                cover = cu.get('origin') or cu.get('large') or cu.get('extraLarge') or ''
+            songs.append({
+                'songId': str(si.get('songId') or r.get('songId') or ''),
+                'albumId': str(si.get('albumId') or ''),
+                'title': si.get('title') or si.get('songName') or si.get('name') or '(tanpa judul)',
+                'version': si.get('version') or '',
+                'artist': art, 'release': si.get('releaseTime') or '', 'cover': cover,
+                'stream': iv(r.get('stream')), 'listeners': iv(r.get('dailyListener')),
+                'saves': iv(r.get('save')), 'tiktok_videos': iv(r.get('cv')),
+                'tiktok_views': iv(r.get('vv')), 'tiktok_likes': iv(r.get('like')),
+            })
+        if best is None or len(songs) > len(best):
+            best = songs
+    return best
+
+
 def read_card_fallback(page, kind):
     try:
         return page.evaluate(CARD_JS, CARD_LABELS[kind])
@@ -1336,6 +1390,14 @@ class Syncer:
                     extra.update(api)
             except Exception as exc:
                 self.log('  %s: baca metrik JSON gagal — %s' % (a.get('name', ''), str(exc)[:120]))
+            # Daftar lagu per akun (song/list) — untuk halaman Lagu/Rilisan.
+            try:
+                songs = read_songs(cap_urls, captured)
+                if songs is not None:
+                    extra['songs'] = songs
+                    self.log('  %s: %d lagu terbaca' % (a.get('name', ''), len(songs)))
+            except Exception as exc:
+                self.log('  %s: baca daftar lagu gagal — %s' % (a.get('name', ''), str(exc)[:120]))
             record = {'start': self.start.isoformat(), 'end': self.end.isoformat(), 'platform': self.platform,
                       'streams': int(streams), 'listeners': int(listeners),
                       'updated': datetime.now().strftime('%Y-%m-%d %H:%M:%S'), 'source': 'sinkron otomatis',

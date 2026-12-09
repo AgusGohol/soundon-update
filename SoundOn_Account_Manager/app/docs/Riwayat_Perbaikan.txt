@@ -526,3 +526,10 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
 - Tabel peringkat akun: total Streams + batang porsi, persen porsi, dan perubahan vs periode sebelumnya (naik hijau / turun merah). Tombol "Harian" membuka rincian per hari akun itu.
 - Pencarian akun + urutan (Streams terbanyak / Pertumbuhan tertinggi / Nama A-Z).
 - Data dari daily_streams SoundOn; distributor lain menyusul saat pembacaan harian didukung.
+
+4.19.0: Halaman baru "Lagu" (tahap 2 meniru konsol web) + penangkap data lagu.
+- Sinkron kini membaca daftar lagu tiap akun (endpoint song/list): judul, artis, tanggal rilis, Streams, TikTok (views/suka), dan Disimpan per lagu.
+- Menu baru "Lagu" di sidebar: katalog lagu SEMUA akun dalam satu tabel (avatar warna per akun, batang porsi Streams).
+- Filter per akun, urutan (Streams/TikTok/Disimpan/Terbaru/Nama), dan pencarian lagu/artis.
+- Ringkasan: total lagu, total Streams, TikTok views, lagu teratas.
+- Cara pakai: tutup-buka aplikasi (4.19.0), lalu Sinkron sekali lagi agar katalog lagu terisi.
