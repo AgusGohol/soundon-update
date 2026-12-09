@@ -42,24 +42,42 @@ PALETTES = {
     # agar panel terasa "mengambang" tanpa bayangan. HOVER untuk sorotan baris/kartu/nav.
     # LINE_SOFT = garis rambut pemisah di DALAM kartu; LINE = tepi luar kartu.
     # ACCENT_HI/ACCENT_DIM = turunan emas (sorot & latar lembut); *_DIM = latar lencana status.
-    # Deep navy "glass" (4.33.0) — latar biru-tua, kartu mengambang, aksen emas.
-    # Disamakan dengan referensi dasbor modern yang dikirim Agus (kartu kaca di atas navy).
-    'dark': dict(BG='#0a0f1e', SIDE='#0e1526', PANEL='#131c32', CARD='#18233c', CARD_HI='#212f4c',
+    # 4.34.0 — gaya dasbor referensi (video "Departments at a glance"): aksen indigo,
+    # sidebar kapsul navy. SIDE_* = warna teks/sorot KHUSUS sidebar (sidebar selalu navy).
+    # SHADOW = warna bayangan lembut kartu (hanya mode terang).
+    'dark': dict(BG='#0a0f1e', SIDE='#141c45', PANEL='#131c32', CARD='#18233c', CARD_HI='#212f4c',
                  HOVER='#293855', LINE='#273450', LINE_SOFT='#1b2840', WHITE='#eef2fb', DIM='#9aa7c0',
-                 MUTED='#6a7690', PURPLE='#eca23e', ACCENT_HI='#f3bd6a', ACCENT_DIM='#33291a',
-                 GREEN='#35d07a', GREEN_DIM='#13322a', RED='#f0556a', RED_DIM='#3a1e28', BLUE='#6ea8fe', AMBER='#eca23e'),
-    'light': dict(BG='#f6f6f7', SIDE='#efeff1', PANEL='#ffffff', CARD='#ffffff', CARD_HI='#f3f3f5',
-                  HOVER='#ececef', LINE='#e3e3e7', LINE_SOFT='#eeeef1', WHITE='#18181b', DIM='#52525b',
-                  MUTED='#8a8a93', PURPLE='#d8881f', ACCENT_HI='#b86f12', ACCENT_DIM='#fbf1dd',
-                  GREEN='#1a9e56', GREEN_DIM='#e4f5ea', RED='#d83049', RED_DIM='#fbe6e9', BLUE='#2b80ea', AMBER='#d8881f'),
+                 MUTED='#6a7690', PURPLE='#6d7cf3', ACCENT_HI='#9aa6fa', ACCENT_DIM='#252d5a',
+                 GREEN='#35d07a', GREEN_DIM='#13322a', RED='#f0556a', RED_DIM='#3a1e28', BLUE='#5aa2ff', AMBER='#f0ac3a',
+                 SIDE_FG='#eef1ff', SIDE_DIM='#a7b0dc', SIDE_MUTED='#6e79b0', SIDE_HOVER='#222c63',
+                 SIDE_ACTIVE='#2e3a82', SIDE_ACTIVE_FG='#ffffff', SHADOW='#05070f', SERIF='#9aa6fa'),
+    # Terang: latar lavender pucat, kartu putih berbayang, teks navy, aksen indigo.
+    'light': dict(BG='#eef0f8', SIDE='#1d2760', PANEL='#ffffff', CARD='#f5f6fc', CARD_HI='#eceef8',
+                  HOVER='#eef0fb', LINE='#e1e4f2', LINE_SOFT='#edeff7', WHITE='#141a33', DIM='#5b6283',
+                  MUTED='#9298b5', PURPLE='#4f5fe6', ACCENT_HI='#6f7ff0', ACCENT_DIM='#e8ebfd',
+                  GREEN='#18a56b', GREEN_DIM='#e1f5ec', RED='#e5484d', RED_DIM='#fde8e9', BLUE='#3b82f6', AMBER='#efa52b',
+                  SIDE_FG='#f1f3ff', SIDE_DIM='#aab3df', SIDE_MUTED='#7480b8', SIDE_HOVER='#2a3577',
+                  SIDE_ACTIVE='#ffffff', SIDE_ACTIVE_FG='#1d2760', SHADOW='#cfd3ea', SERIF='#5d6cf0'),
 }
-THEME = 'light' if load_settings().get('theme') == 'light' else 'dark'
+_S = load_settings()
+if int(_S.get('ui_rev', 0) or 0) < 2:
+    # Sekali saja saat pindah ke 4.34.0: tampilan baru (terang, seperti contoh video).
+    # Mode gelap tetap bisa dipilih lagi di Pengaturan > Tampilan.
+    _S['theme'] = 'light'
+    try:
+        save_settings(theme='light', ui_rev=2)
+    except OSError:
+        pass
+THEME = 'dark' if _S.get('theme') == 'dark' else 'light'
 _P = PALETTES[THEME]
 BG, SIDE, PANEL, CARD, CARD_HI, LINE = _P['BG'], _P['SIDE'], _P['PANEL'], _P['CARD'], _P['CARD_HI'], _P['LINE']
 HOVER, LINE_SOFT = _P['HOVER'], _P['LINE_SOFT']
 WHITE, DIM, MUTED = _P['WHITE'], _P['DIM'], _P['MUTED']   # WHITE = warna teks utama
 PURPLE, GREEN, RED, BLUE, AMBER = _P['PURPLE'], _P['GREEN'], _P['RED'], _P['BLUE'], _P['AMBER']
 ACCENT_HI, ACCENT_DIM, GREEN_DIM, RED_DIM = _P['ACCENT_HI'], _P['ACCENT_DIM'], _P['GREEN_DIM'], _P['RED_DIM']
+SIDE_FG, SIDE_DIM, SIDE_MUTED, SIDE_HOVER = _P['SIDE_FG'], _P['SIDE_DIM'], _P['SIDE_MUTED'], _P['SIDE_HOVER']
+SIDE_ACTIVE, SIDE_ACTIVE_FG, SHADOW, SERIF = _P['SIDE_ACTIVE'], _P['SIDE_ACTIVE_FG'], _P['SHADOW'], _P['SERIF']
+SERIF_FONT = 'Georgia'          # kata miring bergaya serif pada judul (seperti "at a glance")
 # Arah "angkat" permukaan (hover/tombol) dan warna untuk mempertegas teks aksen.
 INK = '#ffffff' if THEME == 'dark' else '#0b1220'
 TINT = '#ffffff' if THEME == 'dark' else '#000000'
@@ -76,7 +94,7 @@ def _luma(hexc):
 
 # Warna teks di atas permukaan beraksen (tombol primary). Aksen emas = terang,
 # jadi teksnya gelap agar kontras (seperti tombol di konsol web).
-ON_ACCENT = '#211604' if _luma(PURPLE) > 0.55 else '#ffffff'
+ON_ACCENT = '#10132b' if _luma(PURPLE) > 0.6 else '#ffffff'
 
 FONT = 'Segoe UI'
 FONT_SEMI = 'Segoe UI Semibold'
@@ -325,7 +343,7 @@ class RoundButton(tk.Canvas):
     """
 
     def __init__(self, parent, text, command, bg_color=None, fg_color=None, hover_color=None,
-                 font_size=10, bold=True, padx=14, height=34, radius=9, icon=None, variant=None,
+                 font_size=10, bold=True, padx=14, height=34, radius=None, icon=None, variant=None,
                  text_color=None, width=None, icon_only=False, **kw):
         self._bg = bg_color or bg_of(parent)
         glyph_icon, text = split_glyph(text)
@@ -348,9 +366,17 @@ class RoundButton(tk.Canvas):
             fill, hover, fgc, outline = mix(self._bg, PURPLE, 0.16), mix(self._bg, PURPLE, 0.26), mix(PURPLE, TINT, 0.55 if THEME == 'dark' else 0.2), ''
         elif variant == 'custom':
             fill, hover, fgc, outline = fg_color, hover_color or mix(fg_color, '#ffffff', 0.12), '#ffffff', ''
+        elif variant == 'side':      # tombol di sidebar navy
+            fill, hover, fgc, outline = SIDE_HOVER, mix(SIDE_HOVER, '#ffffff', 0.10), SIDE_FG, ''
+        elif variant == 'pill':      # tombol kapsul putih (gaya "This Month ⌄" pada contoh)
+            fill = PANEL if THEME == 'light' else CARD_HI
+            hover, fgc, outline = mix(fill, PURPLE, 0.08), WHITE, mix(self._bg, INK, 0.08)
+        elif THEME == 'light':  # secondary (terang): kapsul putih bertepi tipis
+            fill, hover = '#ffffff', mix('#ffffff', PURPLE, 0.07)
+            fgc, outline = WHITE, mix(self._bg, '#3a4380', 0.13)
         else:  # secondary
-            fill = mix(self._bg, INK, 0.055 if THEME == 'dark' else 0.04)
-            hover = mix(self._bg, INK, 0.11 if THEME == 'dark' else 0.08)
+            fill = mix(self._bg, INK, 0.055)
+            hover = mix(self._bg, INK, 0.11)
             fgc, outline = WHITE, mix(self._bg, INK, 0.13)
         if hover_color and variant != 'custom':
             hover = hover_color
@@ -370,7 +396,8 @@ class RoundButton(tk.Canvas):
         super().__init__(parent, width=w, height=height, bg=self._bg, bd=0, highlightthickness=0,
                          cursor='hand2', **kw)
         self._icon, self._isz, self._gap, self._content = icon, isz, gap, content
-        self._radius, self._bh, self._bw = radius, height, w
+        # Bawaan: bentuk kapsul penuh (seperti tombol pada contoh). radius eksplisit tetap dihormati.
+        self._radius, self._bh, self._bw = (radius if radius is not None else height / 2), height, w
         self._render(w)
         self.bind('<ButtonRelease-1>', self._click)
         self.bind('<Enter>', lambda e: self._paint(True))
@@ -597,7 +624,7 @@ class RoundedPanel(tk.Frame):
 class NavItem(tk.Canvas):
     """Item navigasi sidebar: ikon + teks, latar & penanda saat aktif."""
 
-    def __init__(self, parent, text, icon_name, command, height=42):
+    def __init__(self, parent, text, icon_name, command, height=37):
         super().__init__(parent, height=height, bg=SIDE, highlightthickness=0, bd=0, cursor='hand2')
         self._text, self._icon, self._cmd = text, icon_name, command
         self.active = False
@@ -618,16 +645,19 @@ class NavItem(tk.Canvas):
         w = self.winfo_width(); h = int(self.cget('height'))
         if w <= 1:
             return
+        # Sidebar kapsul navy (4.34.0): item aktif = pil terang, ikon dalam lingkaran aksen.
         if self.active:
-            # Menu aktif: latar bertint emas lembut + garis aksen membulat (4.31.0).
-            rounded_rect(self, 0.5, 0.5, w - 0.5, h - 0.5, 9, ACCENT_DIM)
-            rounded_rect(self, 6, h * 0.28, 9, h * 0.72, 1.5, PURPLE)
-        elif self._hover:
-            rounded_rect(self, 0.5, 0.5, w - 0.5, h - 0.5, 9, HOVER)
-        color = WHITE if self.active else (WHITE if self._hover else DIM)
-        draw_icon(self, self._icon, 16, (h - 18) / 2, 18, PURPLE if self.active else color)
-        self.create_text(46, h / 2, text=self._text, anchor='w', fill=color,
-                         font=(FONT_SEMI if self.active else FONT, 10, 'normal'))
+            rounded_rect(self, 0.5, 0.5, w - 0.5, h - 0.5, h / 2 - 1, SIDE_ACTIVE)
+            self.create_oval(6, (h - 30) / 2, 36, (h + 30) / 2, fill=PURPLE, outline='')
+            draw_icon(self, self._icon, 13, (h - 16) / 2, 16, '#ffffff')
+            self.create_text(46, h / 2, text=self._text, anchor='w', fill=SIDE_ACTIVE_FG,
+                             font=(FONT, 10, 'bold'))
+            return
+        if self._hover:
+            rounded_rect(self, 0.5, 0.5, w - 0.5, h - 0.5, h / 2 - 1, SIDE_HOVER)
+        color = SIDE_FG if self._hover else SIDE_DIM
+        draw_icon(self, self._icon, 13, (h - 17) / 2, 17, color)
+        self.create_text(46, h / 2, text=self._text, anchor='w', fill=color, font=(FONT, 10, 'normal'))
 
 
 # ---------------------------------------------------------------- ttk & opsi

@@ -52,7 +52,7 @@ import ui_theme as UI
 from date_picker import PeriodButton, MonthButton
 from ui_theme import (bg_of, BG, SIDE, PANEL, CARD, LINE, LINE_SOFT, HOVER, WHITE, DIM, MUTED, PURPLE, GREEN, RED, BLUE, AMBER,
                       FONT, RoundedPanel, RoundButton, icon_badge, avatar, pill, menu_button, ACCENTS)
-APP_VERSION='4.33.0'
+APP_VERSION='4.34.0'
 CATEGORY_FILE=os.path.join(BASE,'categories.json')
 INVENTORY_FILE=os.path.join(BASE,'phone_inventory.json')
 DEFAULT_CATEGORIES=['Indonesia','Negara Lain','Belum dikategorikan']
@@ -3258,26 +3258,27 @@ import app_login as AL
 root.withdraw()
 if not AL.gate(root):
     root.destroy();raise SystemExit(0)
-# Sidebar "mengambang": kartu bulat navy dengan jarak dari tepi (4.33.0).
+# Sidebar kapsul navy yang mengambang (gaya contoh video, 4.34.0). Warna teks khusus
+# sidebar (UI.SIDE_FG/SIDE_DIM/SIDE_MUTED) karena latarnya selalu navy gelap.
 _side_wrap=tk.Frame(root,bg=BG);_side_wrap.pack(side='left',fill='y')
-sidebar=UI.RoundedPanel(_side_wrap,outer=BG,color=SIDE,radius=20,width=236)
+sidebar=UI.RoundedPanel(_side_wrap,outer=BG,color=SIDE,radius=22,width=232)
 sidebar.pack(side='left',fill='y',padx=(16,0),pady=16);sidebar.pack_propagate(False)
-brand=tk.Frame(sidebar,bg=SIDE);brand.pack(fill='x',padx=18,pady=(24,26))
+brand=tk.Frame(sidebar,bg=SIDE);brand.pack(fill='x',padx=18,pady=(22,18))
 _logo=tk.Canvas(brand,width=40,height=40,bg=SIDE,highlightthickness=0)
 UI.rounded_rect(_logo,0,0,40,40,11,PURPLE);UI.draw_icon(_logo,'music',9,9,22,'#ffffff');_logo.pack(side='left')
 _brand_text=tk.Frame(brand,bg=SIDE);_brand_text.pack(side='left',padx=(11,0))
-label(_brand_text,'Dashboard',15,bold=True).pack(anchor='w')
-label(_brand_text,'Distributor Musik',9,DIM).pack(anchor='w')
+label(_brand_text,'Dashboard',15,UI.SIDE_FG,bold=True).pack(anchor='w')
+label(_brand_text,'Distributor Musik',9,UI.SIDE_DIM).pack(anchor='w')
 nav=tk.Frame(sidebar,bg=SIDE);nav.pack(fill='x',padx=12)
 def _nav(parent,title,icon_name):
     control=UI.NavItem(parent,page_label(title),icon_name,lambda title=title:switch_page(title))
-    control.pack(fill='x',pady=2)
+    control.pack(fill='x',pady=1)
     control.set_active(title=='Dashboard')
     nav_controls[title]=control
 _nav(nav,'Semua Distributor','grid')
 # Pemilih distributor: halaman di bawahnya menampilkan distributor ini.
-_dist_head=tk.Frame(nav,bg=SIDE);_dist_head.pack(fill='x',pady=(14,4))
-label(_dist_head,UI.caps('DISTRIBUTOR'),8,MUTED,bold=True).pack(side='left',padx=(12,0))
+_dist_head=tk.Frame(nav,bg=SIDE);_dist_head.pack(fill='x',pady=(10,3))
+label(_dist_head,UI.caps('DISTRIBUTOR'),8,UI.SIDE_MUTED,bold=True).pack(side='left',padx=(12,0))
 _dist_holder=tk.Frame(nav,bg=SIDE);_dist_holder.pack(fill='x',pady=(0,4))
 def update_distributor_chrome():
     """Sidebar, judul, dan tombol Dashboard mengikuti distributor aktif."""
@@ -3286,9 +3287,10 @@ def update_distributor_chrome():
     items=[(('✓  ' if n==d else '     ')+n,lambda n=n:set_distributor(n,active_page if active_page in PER_DISTRIBUTOR_PAGES else 'Dashboard'))
            for n in D.names()]
     menu_button(_dist_holder,short_name(d,18),items+[None,('Tambah distributor…',add_distributor),('Semua distributor',lambda:switch_page('Semua Distributor'))],
-                icon='music',height=34,font_size=10).pack(fill='x',padx=4)
+                icon='music',height=34,font_size=10,variant='side').pack(fill='x',padx=4)
     root.title('Dashboard Distributor — '+d)
     try:
+        _draw_crumb();hero_head.set('Akun '+d)
         for w in hero_actions.winfo_children():w.pack_forget()
         for w in (_hero_soundon if is_soundon() else _hero_manual):w.pack(side='left',padx=(0,8))
     except NameError:pass
@@ -3296,10 +3298,10 @@ def update_distributor_chrome():
 # Notifikasi, Bandingkan. (Rilisan & Log sinkron menyusul di tahap berikutnya.)
 for title,icon_name in [('Dashboard','home'),('Daftar Akun','users'),('Lagu','headphones'),('Royalti','coins'),('Rilisan','music'),('Notifikasi','info'),('Bandingkan','pulse')]:
     _nav(nav,title,icon_name)
-label(nav,UI.caps('LAINNYA'),8,MUTED,bold=True).pack(anchor='w',padx=12,pady=(14,4))
+label(nav,UI.caps('LAINNYA'),8,UI.SIDE_MUTED,bold=True).pack(anchor='w',padx=12,pady=(10,3))
 for title,icon_name in [('Analytics','chart'),('Penghasilan','wallet'),('Negara','globe')]:
     _nav(nav,title,icon_name)
-label(nav,UI.caps('UMUM'),8,MUTED,bold=True).pack(anchor='w',padx=12,pady=(14,4))
+label(nav,UI.caps('UMUM'),8,UI.SIDE_MUTED,bold=True).pack(anchor='w',padx=12,pady=(10,3))
 for title,icon_name in [('Inventaris HP','phone'),('Pengaturan','gear')]:
     _nav(nav,title,icon_name)
 def launch_upload_manager():
@@ -3308,38 +3310,41 @@ def launch_upload_manager():
     if 'upload_manager_window' in globals() and upload_manager_window.window.winfo_exists():
         upload_manager_window.window.deiconify();upload_manager_window.window.lift();return
     upload_manager_window=show_upload_manager(root,soundon_list,BASE,open_account,port_for,debugger_ready)
-_foot=tk.Frame(sidebar,bg=SIDE);_foot.pack(side='bottom',fill='x',padx=16,pady=(0,14))
-label(_foot,'Versi '+APP_VERSION,8,MUTED).pack(side='left',padx=(8,0))
-RoundButton(_foot,'Kunci',lambda:AL.lock(root),icon='key',height=26,padx=8,font_size=8).pack(side='right')
-button(sidebar,'＋  Tambah Akun',add_account,True,height=38).pack(side='bottom',fill='x',padx=16,pady=(10,10))
-sidebar_info=UI.RoundedPanel(sidebar,outer=SIDE,color=PANEL,radius=12);sidebar_info.pack(side='bottom',fill='x',padx=16,pady=(0,4))
+_foot=tk.Frame(sidebar,bg=SIDE);_foot.pack(side='bottom',fill='x',padx=24,pady=(0,16))
+label(_foot,'Versi '+APP_VERSION,8,UI.SIDE_MUTED).pack(side='left')
+RoundButton(_foot,'Kunci',lambda:AL.lock(root),icon='key',height=26,padx=10,font_size=8,variant='side').pack(side='right')
+button(sidebar,'＋  Tambah Akun',add_account,True,height=36).pack(side='bottom',fill='x',padx=16,pady=(8,10))
+sidebar_info=UI.RoundedPanel(sidebar,outer=SIDE,color=UI.SIDE_HOVER,radius=14);sidebar_info.pack(side='bottom',fill='x',padx=16,pady=(0,2))
 sidebar_total=tk.StringVar(value='0');sidebar_connected=tk.StringVar(value='0')
-for _cap,_var,_col,_ic in [('Total akun',sidebar_total,WHITE,'users'),('Chrome aktif',sidebar_connected,GREEN,'globe')]:
-    _row=tk.Frame(sidebar_info,bg=PANEL);_row.pack(fill='x',padx=14,pady=(12,0) if _cap=='Total akun' else (6,12))
-    UI.icon_badge(_row,_ic,_col if _col!=WHITE else PURPLE,PANEL,32).pack(side='left')
-    _txt=tk.Frame(_row,bg=PANEL);_txt.pack(side='left',padx=(10,0))
-    label(_txt,_cap,8,DIM).pack(anchor='w')
-    tk.Label(_txt,textvariable=_var,font=(FONT,14,'bold'),fg=_col,bg=PANEL).pack(anchor='w')
+_si=tk.Frame(sidebar_info,bg=UI.SIDE_HOVER);_si.pack(fill='x',padx=14,pady=9)
+for _col_i,(_cap,_var,_col) in enumerate([('Akun',sidebar_total,UI.SIDE_FG),('Chrome aktif',sidebar_connected,'#5ee0a0')]):
+    _c=tk.Frame(_si,bg=UI.SIDE_HOVER);_c.grid(row=0,column=_col_i,sticky='w');_si.grid_columnconfigure(_col_i,weight=1)
+    tk.Label(_c,textvariable=_var,font=(FONT,13,'bold'),fg=_col,bg=UI.SIDE_HOVER).pack(anchor='w')
+    label(_c,_cap,8,UI.SIDE_DIM).pack(anchor='w')
 main=tk.Frame(root,bg=BG);main.pack(side='left',fill='both',expand=True,padx=24,pady=20)
 # Halaman Dashboard (tata letak seperti 3.12.1). Saat pindah halaman, frame ini
 # disembunyikan sepenuhnya, bukan ditimpa, agar tidak ada sisa gambar/bayangan.
 dash=tk.Frame(main,bg=BG);dash.pack(fill='both',expand=True)
 import dashboard_charts as DC
-# ---- Kepala: sapaan, total Streams (besar) + chip, tombol aksi; kanan: periode, platform, refresh.
-header_card=UI.RoundedPanel(dash,outer=BG,color=PANEL,radius=16);header_card.pack(fill='x',pady=(0,14))
-head=tk.Frame(header_card,bg=PANEL);head.pack(fill='x',padx=24,pady=20)
-left_head=tk.Frame(head,bg=PANEL);left_head.pack(side='left',anchor='n')
+# ---- Top bar (gaya contoh video): breadcrumb kapsul + titik hijau & tanggal | tombol aksi.
+topbar=tk.Frame(dash,bg=BG);topbar.pack(fill='x',pady=(0,6))
+crumb=tk.Canvas(topbar,height=38,width=220,bg=BG,highlightthickness=0);crumb.pack(side='left')
+def _draw_crumb():
+    crumb.delete('all')
+    d=ACTIVE_DIST[0];f1=(FONT,10,'bold');f2=(FONT,10,'normal')
+    w1=UI.text_width(f1,d);w2=UI.text_width(f2,'Ringkasan')
+    W=int(20+w1+28+w2+20)
+    crumb.configure(width=W)
+    UI.rounded_rect(crumb,0.5,0.5,W-0.5,37.5,19,PANEL if UI.THEME=='light' else UI.CARD_HI)
+    crumb.create_text(20,19,text=d,anchor='w',font=f1,fill=WHITE)
+    crumb.create_text(20+w1+14,18,text='›',font=(FONT,12),fill=MUTED)
+    crumb.create_text(20+w1+28,19,text='Ringkasan',anchor='w',font=f2,fill=DIM)
+_draw_crumb()
+_live=tk.Canvas(topbar,width=10,height=10,bg=BG,highlightthickness=0);_live.create_oval(1,1,9,9,fill=GREEN,outline='')
+_live.pack(side='left',padx=(16,7))
 greeting_var=tk.StringVar(value=UI.greeting())
-tk.Label(left_head,textvariable=greeting_var,font=(FONT,10),fg=DIM,bg=PANEL).pack(anchor='w')
-hero_title=tk.StringVar(value='Total Streams')
-tk.Label(left_head,textvariable=hero_title,font=(FONT,9,'bold'),fg=MUTED,bg=PANEL).pack(anchor='w',pady=(12,0))
-hero_row=tk.Frame(left_head,bg=PANEL);hero_row.pack(anchor='w')
-hero_value=tk.StringVar(value='—')
-tk.Label(hero_row,textvariable=hero_value,font=(FONT,42,'bold'),fg=WHITE,bg=PANEL).pack(side='left')
-hero_chip=tk.Frame(hero_row,bg=PANEL);hero_chip.pack(side='left',padx=(14,0),pady=(18,0))
-hero_sub=tk.StringVar(value='')
-tk.Label(left_head,textvariable=hero_sub,font=(FONT,9),fg=MUTED,bg=PANEL).pack(anchor='w',pady=(4,14))
-hero_actions=tk.Frame(left_head,bg=PANEL);hero_actions.pack(anchor='w')
+tk.Label(topbar,textvariable=greeting_var,font=(FONT,9),fg=DIM,bg=BG).pack(side='left')
+hero_actions=tk.Frame(topbar,bg=BG);hero_actions.pack(side='right')
 _hero_soundon=[menu_button(hero_actions,'Sinkron',[('Sinkron semua akun (periode terpilih)',lambda:start_sync()),('Sinkron per bulan…',ask_month_and_sync),
                             ('Ulangi akun yang belum berhasil',retry_failed_sync),('Hentikan sinkron',stop_sync),None,
                             ('Lihat laporan sinkron',open_sync_log),('Pengaturan sinkron…',lambda:switch_page('Pengaturan'))],
@@ -3354,7 +3359,25 @@ _hero_manual=[button(hero_actions,'＋  Tambah akun',lambda:add_account(),True),
               button(hero_actions,'Buka situs distributor',_open_dist_site,icon='external'),
               button(hero_actions,'Semua distributor',lambda:switch_page('Semua Distributor'),icon='grid')]
 for _w in _hero_soundon:_w.pack(side='left',padx=(0,8))
-right_head=tk.Frame(head,bg=PANEL);right_head.pack(side='right',anchor='n')
+# ---- Judul besar gaya "Departments at a glance": kata terakhir miring serif berwarna aksen.
+hero=tk.Frame(dash,bg=BG);hero.pack(fill='x',pady=(4,14))
+left_head=tk.Frame(hero,bg=BG);left_head.pack(side='left',anchor='sw')
+hero_head=tk.StringVar(value='Akun SoundOn')
+_title_cv=tk.Canvas(left_head,height=50,width=500,bg=BG,highlightthickness=0);_title_cv.pack(anchor='w')
+def _draw_title(*_):
+    _title_cv.delete('all')
+    t1=hero_head.get();f1=(FONT,30,'bold')
+    w1=UI.text_width(f1,t1)
+    _title_cv.create_text(0,42,text=t1,anchor='sw',font=f1,fill=WHITE)
+    _title_cv.create_text(w1+12,43,text='sekilas',anchor='sw',font=(UI.SERIF_FONT,31,'italic'),fill=UI.SERIF)
+    _title_cv.configure(width=int(w1+12+UI.text_width((UI.SERIF_FONT,31,'normal'),'sekilas')+16))
+hero_head.trace_add('write',_draw_title);_draw_title()
+_sub_row=tk.Frame(left_head,bg=BG);_sub_row.pack(anchor='w',pady=(2,0))
+hero_sub=tk.StringVar(value='')
+tk.Label(_sub_row,textvariable=hero_sub,font=(FONT,9),fg=MUTED,bg=BG).pack(side='left')
+hero_chip=tk.Frame(_sub_row,bg=BG);hero_chip.pack(side='left',padx=(10,0))
+hero_title=tk.StringVar(value='Total Streams');hero_value=tk.StringVar(value='—')   # dipakai kode lama (tidak ditampilkan)
+right_head=tk.Frame(hero,bg=BG);right_head.pack(side='right',anchor='s',pady=(0,4))
 # Satu periode untuk Dashboard dan Analytics.
 today=date.today();first=today.replace(day=1)
 start_var=tk.StringVar(value=str(first));end_var=tk.StringVar(value=str(today));platform_var=tk.StringVar(value='Semua Platform')
@@ -3367,17 +3390,6 @@ US_NAMES=('amerika serikat','united states','usa','us')
 def in_country(a,country):
     cat=account_category(a).casefold()
     return cat in US_NAMES if country=='Amerika Serikat' else cat==country.casefold()
-# ---- Strip KPI utama: Streams, Pendengar, Disimpan, Saldo (MetricTile baru).
-cards=tk.Frame(dash,bg=BG);cards.pack(fill='x',pady=(0,14))
-stat_cards={
-    'Streams':DC.MetricTile(cards,'Streams','music',height=120),
-    'Pendengar':DC.MetricTile(cards,'Pendengar','headphones',height=120),
-    'Disimpan':DC.MetricTile(cards,'Disimpan','heart',height=120),
-    'Saldo':DC.MetricTile(cards,'Saldo tersedia','wallet',height=120),
-}
-for i,card in enumerate(stat_cards.values()):
-    card.grid(row=0,column=i,sticky='nsew',padx=(0 if i==0 else 8,0))
-    cards.grid_columnconfigure(i,weight=1,uniform='cards')
 # ---- Tab: Ringkasan (grafik) | Daftar Akun (tabel).
 tabs_row=tk.Frame(dash,bg=BG);tabs_row.pack(fill='x',pady=(0,12))
 last_update=tk.StringVar(value='')
@@ -3390,9 +3402,6 @@ table_view=tk.Frame(views,bg=BG)
 daily_view=tk.Frame(views,bg=BG)
 def show_dashboard_tab(name):
     for v in (overview_view,table_view,daily_view):v.pack_forget()
-    # Tab Daftar Akun: kartu disembunyikan agar tabel lega (total tetap terlihat di atas).
-    if name=='Daftar Akun':cards.pack_forget()
-    elif not cards.winfo_manager():cards.pack(fill='x',pady=(0,14),before=tabs_row)
     {'Ringkasan':overview_view,'Stream Harian':daily_view}.get(name,table_view).pack(fill='both',expand=True)
     try:UI.save_settings(dashboard_tab=name)
     except OSError:pass
@@ -3466,54 +3475,79 @@ def _ov_section(title,icon,sub=''):
     body=tk.Frame(ov_inner,bg=BG);body.pack(fill='x',pady=(0,10))
     return body
 
-# Bagian: Streaming (grafik bulanan + akun teratas)
-_sec_stream=_ov_section('Streaming','music','Streams per bulan & akun teratas')
-line_chart=DC.LineChart(_sec_stream,'Streams per bulan',height=182)
-bar_chart=DC.BarChart(_sec_stream,'Akun teratas · periode ini',height=182)
-# Bagian: TikTok (menunggu data sinkron)
-_sec_tt=_ov_section('TikTok','video','Video, tampilan & suka')
-tile_tt_video=DC.MetricTile(_sec_tt,'Video','video')
-tile_tt_views=DC.MetricTile(_sec_tt,'Tampilan','eye')
-tile_tt_likes=DC.MetricTile(_sec_tt,'Suka','heart')
-for t in (tile_tt_video,tile_tt_views,tile_tt_likes):t.set_unavailable('menunggu sinkron')
-# Bagian: Penghasilan (royalti + pendapatan periode + saldo per akun)
-_sec_pay=_ov_section('Penghasilan','coins','Pendapatan, penarikan & saldo')
-tile_income=DC.MetricTile(_sec_pay,'Pendapatan','coins')
-tile_royalti=DC.MetricTile(_sec_pay,'Penarikan','export')
-balance_list=DC.BarList(_sec_pay,'Saldo tersedia',height=158)
+# ---- Strip KPI (gaya contoh: 4 kartu putih) — sekarang di dalam area gulir Ringkasan.
+cards=tk.Frame(ov_inner,bg=BG);cards.pack(fill='x',pady=(2,16))
+stat_cards={
+    'Streams':DC.MetricTile(cards,'Streams','music',height=134),
+    'Pendengar':DC.MetricTile(cards,'Pendengar','headphones',height=134,accent=UI.BLUE),
+    'Disimpan':DC.MetricTile(cards,'Disimpan','heart',height=134,accent=GREEN),
+    'Saldo':DC.MetricTile(cards,'Saldo tersedia','wallet',height=134,accent=AMBER),
+}
+for i,card in enumerate(stat_cards.values()):
+    card.grid(row=0,column=i,sticky='nsew',padx=(0 if i==0 else 14,0))
+    cards.grid_columnconfigure(i,weight=1,uniform='cards')
+# ---- Grid kartu akun (seperti kartu "Cardiology / Neurology" pada contoh)
+acc_grid=tk.Frame(ov_inner,bg=BG);acc_grid.pack(fill='x')
+_acc_cards=[]
+_acc_more=tk.Frame(ov_inner,bg=BG);_acc_more.pack(fill='x',pady=(2,18))
+_acc_show_all=[False]
+_acc_more_var=tk.StringVar(value='')
+def _toggle_acc_all():
+    _acc_show_all[0]=not _acc_show_all[0];refresh()
+# Bagian: Streaming (grafik bulanan)
+_sec_stream=_ov_section('Streaming','music','Streams per bulan')
+line_chart=DC.LineChart(_sec_stream,'Streams per bulan',height=200)
+_hidden_secs=tk.Frame(ov_inner,bg=BG)          # tidak ditampilkan (sudah tergantikan kartu akun)
+bar_chart=DC.BarChart(_hidden_secs,'Akun teratas · periode ini',height=182)
 # Bagian: Per toko (Spotify, Apple Music, dll. — dari data sinkron)
-_sec_store=_ov_section('Per toko','store','Streams per toko (Spotify, Apple Music, dll.)')
+_sec_store=_ov_section('Per toko','store','Porsi streams per toko (Spotify, Apple Music, dll.)')
 store_bars=DC.DonutRow(_sec_store,'Streams per toko',height=240)
-# Bagian: Lagu teratas (dari katalog lagu yang ditangkap saat sinkron)
-_sec_songs=_ov_section('Lagu teratas','headphones','Lagu dengan Streams terbanyak semua akun')
-songs_bars=DC.BarList(_sec_songs,'Lagu teratas',height=250)
-# Bagian: Negara teratas (perkiraan Streams per negara — ringkas; detail di menu Negara)
-_sec_country=_ov_section('Negara teratas','globe','Perkiraan Streams per negara')
-country_bars=DC.BarList(_sec_country,'Negara teratas',height=250)
-# Bagian: Sinkron (aktivitas + status)
-_sec_sync=_ov_section('Sinkron','sync','Aktivitas & status akun')
-activity=DC.Activity(_sec_sync,'Aktivitas sinkron terakhir',on_link=open_sync_log,height=158)
-status_grid=DC.StatusGrid(_sec_sync,'Status sinkron akun',height=158)
+# Bagian: TikTok
+_sec_tt=_ov_section('TikTok','video','Video, tampilan & suka')
+tile_tt_video=DC.MetricTile(_sec_tt,'Video','video',height=118)
+tile_tt_views=DC.MetricTile(_sec_tt,'Tampilan','eye',height=118,accent=UI.BLUE)
+tile_tt_likes=DC.MetricTile(_sec_tt,'Suka','heart',height=118,accent=RED)
+for t in (tile_tt_video,tile_tt_views,tile_tt_likes):t.set_unavailable('menunggu sinkron')
+# Bagian: Penghasilan (pendapatan + penarikan + saldo per akun)
+_sec_pay=_ov_section('Penghasilan','coins','Pendapatan, penarikan & saldo')
+tile_income=DC.MetricTile(_sec_pay,'Pendapatan','coins',height=118,accent=GREEN)
+tile_royalti=DC.MetricTile(_sec_pay,'Penarikan','export',height=118,accent=AMBER)
+balance_list=DC.BarList(_sec_pay,'Saldo tersedia',height=250)
+# Bagian: Lagu teratas & Negara teratas (berdampingan)
+_sec_songs=_ov_section('Lagu & negara teratas','headphones','Lagu dengan Streams terbanyak · perkiraan Streams per negara')
+songs_bars=DC.BarList(_sec_songs,'Lagu teratas',height=270)
+_sec_country=_sec_songs
+country_bars=DC.BarList(_sec_songs,'Negara teratas',height=270)
+# Bagian Sinkron (aktivitas + status) tidak ditampilkan: status kini ada di tiap kartu akun,
+# riwayat lengkap tetap di tombol "Laporan".
+_sec_sync=_hidden_secs
+activity=DC.Activity(_hidden_secs,'Aktivitas sinkron terakhir',on_link=open_sync_log,height=158)
+status_grid=DC.StatusGrid(_hidden_secs,'Status sinkron akun',height=158)
 
+def _acc_cols():
+    width=_ov_canvas.winfo_width() or 1100
+    return 1 if width<700 else (2 if width<1080 else 3)
+def _layout_acc_cards():
+    cols=_acc_cols()
+    for cc in range(3):acc_grid.grid_columnconfigure(cc,weight=1 if cc<cols else 0,uniform='acc' if cc<cols else '')
+    shown=[c for c in _acc_cards if c._visible]
+    for c in _acc_cards:c.grid_forget()
+    for i,c in enumerate(shown):
+        c.grid(row=i//cols,column=i%cols,sticky='nsew',padx=(0 if i%cols==0 else 14,0),pady=(0,14))
 def _reflow_overview():
     """Tata ulang isi tiap bagian menyesuaikan lebar (responsif)."""
     width=_ov_canvas.winfo_width() or 1100
     narrow=width<880
-    for fr in (_sec_stream,_sec_tt,_sec_pay,_sec_store,_sec_songs,_sec_country,_sec_sync):
+    for fr in (_sec_stream,_sec_tt,_sec_pay,_sec_store,_sec_songs):
         for ch in fr.winfo_children():ch.grid_forget()
         for cc in range(3):fr.grid_columnconfigure(cc,weight=0,uniform='')
-    # Streaming: grafik garis (lebih lebar) + batang
-    if narrow:
-        line_chart.grid(row=0,column=0,sticky='nsew',pady=(0,8));bar_chart.grid(row=1,column=0,sticky='nsew')
-        _sec_stream.grid_columnconfigure(0,weight=1,uniform='st')
-    else:
-        line_chart.grid(row=0,column=0,columnspan=2,sticky='nsew',padx=(0,8))
-        bar_chart.grid(row=0,column=2,sticky='nsew')
-        for cc in range(3):_sec_stream.grid_columnconfigure(cc,weight=1,uniform='st')
+    _layout_acc_cards()
+    # Streaming: satu grafik lebar
+    line_chart.grid(row=0,column=0,sticky='nsew');_sec_stream.grid_columnconfigure(0,weight=1)
     # TikTok: 3 kartu
     tt=[tile_tt_video,tile_tt_views,tile_tt_likes]
     cols=1 if narrow else 3
-    for i,t in enumerate(tt):t.grid(row=i//cols,column=i%cols,sticky='nsew',padx=(0 if i%cols==0 else 8,0),pady=(0,8))
+    for i,t in enumerate(tt):t.grid(row=i//cols,column=i%cols,sticky='nsew',padx=(0 if i%cols==0 else 14,0),pady=(0,8))
     for cc in range(cols):_sec_tt.grid_columnconfigure(cc,weight=1,uniform='tt')
     # Penghasilan: dua kartu + daftar saldo
     if narrow:
@@ -3521,26 +3555,19 @@ def _reflow_overview():
         balance_list.grid(row=2,column=0,sticky='nsew')
         _sec_pay.grid_columnconfigure(0,weight=1,uniform='pay')
     else:
-        tile_income.grid(row=0,column=0,sticky='nsew',padx=(0,8),pady=(0,8))
-        tile_royalti.grid(row=1,column=0,sticky='nsew',padx=(0,8))
+        tile_income.grid(row=0,column=0,sticky='nsew',padx=(0,14),pady=(0,8))
+        tile_royalti.grid(row=1,column=0,sticky='nsew',padx=(0,14))
         balance_list.grid(row=0,column=1,rowspan=2,sticky='nsew')
         _sec_pay.grid_columnconfigure(0,weight=1,uniform='pay');_sec_pay.grid_columnconfigure(1,weight=2,uniform='pay')
     # Per toko
-    store_bars.grid(row=0,column=0,sticky='nsew')
-    _sec_store.grid_columnconfigure(0,weight=1)
-    # Lagu teratas
-    songs_bars.grid(row=0,column=0,sticky='nsew')
-    _sec_songs.grid_columnconfigure(0,weight=1)
-    # Negara teratas
-    country_bars.grid(row=0,column=0,sticky='nsew')
-    _sec_country.grid_columnconfigure(0,weight=1)
-    # Sinkron: aktivitas + status
+    store_bars.grid(row=0,column=0,sticky='nsew');_sec_store.grid_columnconfigure(0,weight=1)
+    # Lagu teratas + Negara teratas
     if narrow:
-        activity.grid(row=0,column=0,sticky='nsew',pady=(0,8));status_grid.grid(row=1,column=0,sticky='nsew')
-        _sec_sync.grid_columnconfigure(0,weight=1,uniform='sy')
+        songs_bars.grid(row=0,column=0,sticky='nsew',pady=(0,8));country_bars.grid(row=1,column=0,sticky='nsew')
+        _sec_songs.grid_columnconfigure(0,weight=1,uniform='sc')
     else:
-        activity.grid(row=0,column=0,sticky='nsew',padx=(0,8));status_grid.grid(row=0,column=1,sticky='nsew')
-        for cc in range(2):_sec_sync.grid_columnconfigure(cc,weight=1,uniform='sy')
+        songs_bars.grid(row=0,column=0,sticky='nsew',padx=(0,14));country_bars.grid(row=0,column=1,sticky='nsew')
+        for cc in range(2):_sec_songs.grid_columnconfigure(cc,weight=1,uniform='sc')
 _reflow_overview()
 show_dashboard_tab(_tab)
 
@@ -3834,7 +3861,7 @@ def open_artist_detail(a):
     label(title,'  '+a['name'],16,bold=True).pack(side='left')
     sub=(f'{days} hari terakhir · Semua Platform' if has_art
          else f'{days} hari terakhir · rincian per-artis belum terbaca — Sinkron ulang untuk mengisinya')
-    label(head,sub,10,MUTED).pack(anchor='w',pady=(2,0))
+    label(head,sub,10,MUTED,wraplength=max(300,ww-50),justify='left').pack(anchor='w',pady=(2,0))
 
     stats=tk.Frame(w,bg=BG);stats.pack(fill='x',padx=22,pady=(10,2))
     def stat(parent,val,cap,color=WHITE):
@@ -3964,6 +3991,42 @@ def update_daily_chart():
     daily_chart.set(labels,full,series,note=note,
                     empty='Belum ada data harian.\nData per hari dibaca dari grafik Analytics saat Sinkron berikutnya.')
 
+def _update_acc_cards(recs,all_streams):
+    """Grid kartu akun di Ringkasan: porsi streams (ring), statistik, status sinkron, tren 14 hari."""
+    ids={str(a['id']) for a in accounts}
+    by_id={aid:st for _,st,aid,_,_ in sync_results() if aid in ids} if is_soundon() else {}
+    style={'OK':('Berhasil',GREEN,PURPLE),'LOGIN':('Perlu login',AMBER,AMBER),'GAGAL':('Gagal',RED,RED),
+           'LEWATI':('Dilewati',MUTED,UI.BLUE)}
+    ranked=sorted(accounts,key=lambda a:(recs[str(a['id'])] or {}).get('streams',0) or 0,reverse=True)
+    limit=len(ranked) if _acc_show_all[0] else 6
+    while len(_acc_cards)<min(len(ranked),limit):
+        c=DC.AccountCard(acc_grid);c._visible=False;_acc_cards.append(c)
+    today=date.today();days=[today-timedelta(days=13-i) for i in range(14)]
+    for i,c in enumerate(_acc_cards):
+        if i>=len(ranked) or i>=limit:
+            c._visible=False;continue
+        a=ranked[i];r=recs[str(a['id'])] or {}
+        st=r.get('streams',0) or 0
+        if is_soundon():
+            lab,scol,ring=style.get(by_id.get(str(a['id'])),('Belum sinkron',MUTED,UI.BLUE))
+        else:
+            lab,scol,ring=('Terisi',GREEN,PURPLE) if r else ('Belum diisi',MUTED,UI.BLUE)
+        bal=money(float(a.get('balance',0) or 0),a.get('currency','IDR')) if a.get('balance_updated') else '—'
+        ds=a.get('daily_streams') or {}
+        when=a.get('balance_updated') or r.get('updated') or ''
+        c.set(a['name'][:1],a['name'],f"{account_category(a) or '—'}  ·  #{a['id']}",
+              (st/all_streams*100) if all_streams else 0,ring,
+              [('music','Streams',number(st)),('headphones','Pendengar',number(r.get('listeners',0) or 0) if r else '—'),
+               ('wallet','Saldo',bal)],
+              lab,scol,'Sinkron terakhir',short_time(when) if when else 'belum pernah',
+              [ds.get(d.isoformat()) for d in days],on_click=lambda a=a:open_artist_detail(a))
+        c._visible=True
+    _layout_acc_cards()
+    for w in _acc_more.winfo_children():w.destroy()
+    if len(ranked)>6:
+        txt=('Tampilkan lebih sedikit' if _acc_show_all[0] else f'Tampilkan semua {len(ranked)} akun')
+        button(_acc_more,txt,_toggle_acc_all,icon='chevron-down').pack(anchor='center')
+
 def update_overview(start,end,platform):
     """Kepala, kartu, dan tab Ringkasan. Semua akun dihitung (tidak terpengaruh filter tabel)."""
     recs={str(a['id']):latest(a,start,end,platform) for a in accounts}
@@ -3975,13 +4038,14 @@ def update_overview(start,end,platform):
     for w in hero_chip.winfo_children():w.destroy()
     series_all=monthly_series(accounts,'streams',platform)
     text,col=_change(series_all)
-    if text:UI.pill(hero_chip,text+' '+_last_months()[-2],col,PANEL).pack(side='left')
+    if text:UI.pill(hero_chip,text+' '+_last_months()[-2],col,BG).pack(side='left')
     warned=sum(1 for a in accounts for x in region_readings(a,start,end,platform) if DC.region_warnings(x['id_pct'],x['us_pct']))
     if warned:
-        chip=UI.pill(hero_chip,f'⚠ {warned} artis perlu dicek (AS > {DC.WARN_US}% / ID > {DC.WARN_ID}%)',RED,PANEL)
+        chip=UI.pill(hero_chip,f'⚠ {warned} artis perlu dicek (AS > {DC.WARN_US}% / ID > {DC.WARN_ID}%)',RED,BG)
         chip.configure(cursor='hand2');chip.bind('<ButtonRelease-1>',lambda e:open_region_warnings())
         chip.pack(side='left',padx=(8,0))
-    hero_sub.set(f'Indonesia: {number(total(ind,"streams"))}   ·   Amerika Serikat: {number(total(usa,"streams"))}   ·   {len(accounts)} akun')
+    hero_head.set('Akun '+ACTIVE_DIST[0])
+    hero_sub.set(f'{len(accounts)} akun  ·  {number(all_streams)} streams  ·  Indonesia {number(total(ind,"streams"))}  ·  Amerika Serikat {number(total(usa,"streams"))}')
     months=_last_months()
     # ---- Strip KPI: Streams, Pendengar, Disimpan, Saldo
     s_text,s_col=_change(series_all)
@@ -4018,9 +4082,10 @@ def update_overview(start,end,platform):
                    [('Indonesia',DC.ACCENT,monthly_series(ind,'streams',platform)),('Amerika Serikat',DC.SECOND,monthly_series(usa,'streams',platform))])
     top=sorted(((a,(recs[str(a['id'])] or {}).get('streams',0)) for a in accounts if recs[str(a['id'])]),key=lambda x:x[1],reverse=True)[:7]
     bar_chart.set(number(top[0][1]) if top else '—',[(a['name'].split()[0][:8],a['name'],v) for a,v in top])
+    _update_acc_cards(recs,all_streams)
     ranked=sorted(idr,key=lambda a:float(a.get('balance',0)),reverse=True)[:5]
     hi=max([float(a.get('balance',0)) for a in ranked] or [1]) or 1
-    balance_list.set(money(idr_total,'IDR'),[(a['name'],money(float(a.get('balance',0)),'IDR'),float(a.get('balance',0))/hi,DC.ACCENT if i==0 else UI.mix(PANEL,UI.INK,0.35))
+    balance_list.set(money(idr_total,'IDR'),[(a['name'],money(float(a.get('balance',0)),'IDR'),float(a.get('balance',0))/hi,DC.ACCENT if i==0 else UI.mix(PANEL,PURPLE,0.32))
                                              for i,a in enumerate(ranked)],sub=(money(usd_total,'USD')+' dari akun USD') if usd else '')
     # ---- Per toko: jumlahkan streams per ID toko dari semua akun (data dsp/trend)
     store_tot={}
@@ -4050,7 +4115,7 @@ def update_overview(start,end,platform):
         s_sum=sum(s.get('stream',0) for _,s in allsongs)
         songs_bars.set(number(len(allsongs))+' lagu',
                        [((s.get('title','(tanpa judul)') or '(tanpa judul)')+'  ·  '+short_name(a['name'],14),
-                         number(s.get('stream',0)),s.get('stream',0)/shi,DC.ACCENT if i==0 else UI.mix(PANEL,UI.INK,0.35))
+                         number(s.get('stream',0)),s.get('stream',0)/shi,DC.ACCENT if i==0 else UI.mix(PANEL,PURPLE,0.32))
                         for i,(a,s) in enumerate(allsongs[:6])],
                        sub='%d lagu dari %d akun'%(len(allsongs),sum(1 for a in accounts if a.get('songs'))))
     else:
@@ -4063,7 +4128,7 @@ def update_overview(start,end,platform):
             chi=c_rows[0]['streams'] or 1
             country_bars.set(number(c_tot)+' streams',
                              [(r['name']+'  ·  '+_pct(r['streams'],c_tot),number(r['streams']),
-                               (r['streams']/chi) if chi else 0,DC.ACCENT if i==0 else UI.mix(PANEL,UI.INK,0.35))
+                               (r['streams']/chi) if chi else 0,DC.ACCENT if i==0 else UI.mix(PANEL,PURPLE,0.32))
                               for i,r in enumerate(c_rows[:6])],
                              sub='%d negara · perkiraan · lihat semua di menu Negara'%len(c_rows))
         else:
@@ -4143,8 +4208,30 @@ account_table.pack(fill='both',expand=True,padx=8,pady=8)
 # Full-size independent content surface for sidebar pages; dashboard widgets stay intact.
 page_overlay=tk.Frame(main,bg=BG)
 page_header=tk.Frame(page_overlay,bg=BG);page_header.pack(fill='x',pady=(0,16))
-page_title=label(page_header,'Daftar Akun',22,bold=True);page_title.pack(anchor='w')
-page_subtitle=label(page_header,'',10,DIM);page_subtitle.pack(anchor='w',pady=(2,0))
+# Judul halaman gaya contoh video: kata utama tebal + kata kedua miring serif berwarna aksen.
+_PAGE_TITLES={'Akun':('Akun','Anda'),'Lagu':('Katalog','lagu'),'Royalti':('Rincian','royalti'),'Rilisan':('Semua','rilisan'),
+              'Notifikasi':('Kotak','masuk'),'Bandingkan':('Bandingkan','akun'),'Analytics':('Analytics','wilayah'),
+              'Penghasilan':('Penghasilan','bulanan'),'Negara':('Streams per','negara'),'Inventaris HP':('Inventaris','HP'),
+              'Pengaturan':('Pengaturan','aplikasi'),'Semua Distributor':('Semua','distributor')}
+class _TitleCanvas(tk.Canvas):
+    """Judul halaman; configure(text=...) tetap didukung seperti Label biasa."""
+    def configure(self,cnf=None,**kw):
+        if 'text' in kw:self._draw(kw.pop('text'))
+        if cnf or kw:return super().configure(cnf,**kw)
+    config=configure
+    def _draw(self,text):
+        self.delete('all')
+        main_t,it=_PAGE_TITLES.get(text,(text,''))
+        f1=(FONT,28,'bold');w1=UI.text_width(f1,main_t)
+        self.create_text(0,42,text=main_t,anchor='sw',font=f1,fill=WHITE)
+        w=w1
+        if it:
+            self.create_text(w1+11,43,text=it,anchor='sw',font=(UI.SERIF_FONT,29,'italic'),fill=UI.SERIF)
+            w=w1+11+UI.text_width((UI.SERIF_FONT,29,'normal'),it)+14
+        super().configure(width=int(w)+4)
+page_title=_TitleCanvas(page_header,height=48,width=400,bg=BG,highlightthickness=0);page_title.pack(anchor='w')
+page_title.configure(text='Akun')
+page_subtitle=label(page_header,'',10,MUTED);page_subtitle.pack(anchor='w',pady=(0,0))
 # Bagian atas yang tidak ikut digulir: ringkasan & filter penting tiap halaman.
 page_fixed=tk.Frame(page_overlay,bg=BG);page_fixed.pack(fill='x')
 page_wrap=panel(page_overlay);page_wrap.pack(fill='both',expand=True)

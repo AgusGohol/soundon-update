@@ -13,8 +13,9 @@ Semua komponen menggambar ulang sendiri saat ukurannya berubah.
 import math
 import tkinter as tk
 
-from ui_theme import (PANEL, CARD, CARD_HI, HOVER, LINE, LINE_SOFT, WHITE, DIM, MUTED, PURPLE, GREEN, RED,
-                      AMBER, ACCENT_HI, ACCENT_DIM, ON_ACCENT, INK, THEME, FONT, mix, rounded_rect, draw_icon, text_width, caps)
+from ui_theme import (BG, PANEL, CARD, CARD_HI, HOVER, LINE, LINE_SOFT, WHITE, DIM, MUTED, PURPLE, GREEN, RED,
+                      AMBER, BLUE, ACCENT_HI, ACCENT_DIM, ON_ACCENT, INK, THEME, FONT, SHADOW, SERIF, mix, rounded_rect,
+                      draw_icon, text_width, caps)
 
 ACCENT = PURPLE                     # aksen utama (hijau pada mode gelap)
 GLOW = 0.05 if THEME == 'dark' else 0    # kilau atas panel dibuat tipis (4.31.0) — kedalaman dari tangga elevasi, bukan gradien
@@ -71,19 +72,37 @@ class _Surface(tk.Canvas):
 
     def __init__(self, parent, height, color=PANEL, radius=16, width=160, transparent=False):
         outer = parent.cget('bg')
-        if color == outer and not transparent:
+        if THEME == 'light' and not transparent:
+            # Mode terang (gaya contoh): kartu di atas latar halaman = putih berbayang;
+            # kartu di dalam panel putih = tint lavender tipis.
+            color = PANEL if outer == BG else (CARD if color in (outer, PANEL) else color)
+        elif color == outer and not transparent:
             color = CARD                      # di atas panel: pakai warna kartu agar terlihat (dan bergradien)
         # Lebar awal kecil: grid/pack yang menentukan lebar sebenarnya.
         super().__init__(parent, height=height, width=width, bg=outer, highlightthickness=0, bd=0)
-        self._color, self._radius = color, radius
+        self._color, self._radius = color, max(radius, 18) if THEME == 'light' else radius
+        self._base = color
+        self._shadow = THEME == 'light' and outer == BG and not transparent
         self.bind('<Configure>', lambda e: self.redraw())
+
+    def hover_color(self, on):
+        """Warna kartu saat disorot (dipakai subkelas)."""
+        return mix(self._base, PURPLE if THEME == 'light' else INK, 0.05) if on else self._base
 
     def redraw(self):
         self.delete('all')
         w, h = self.winfo_width(), self.winfo_height()
         if w < 20 or h < 20:
             return
-        rounded_rect(self, 0.5, 0.5, w - 0.5, h - 0.5, self._radius, self._color)
+        if self._shadow:
+            # Bayangan lembut di bawah kartu (Tk tak punya blur: beberapa lapis tipis).
+            outer = self.cget('bg')
+            for s, dy, a in ((2.0, 3.5, 0.35), (1.0, 2.2, 0.6), (0.0, 1.2, 0.95)):
+                rounded_rect(self, 2 - s, 1 + dy - s * 0.5, w - 2 + s, h - 5 + dy + s * 0.5,
+                             self._radius + s, mix(outer, SHADOW, a))
+            rounded_rect(self, 2, 1, w - 2, h - 5, self._radius, self._color)
+        else:
+            rounded_rect(self, 0.5, 0.5, w - 0.5, h - 0.5, self._radius, self._color)
         if GLOW and not getattr(self, '_transparent', False):
             self._glow(w, h)
         self._paint(w, h)
@@ -122,7 +141,7 @@ class StatCard(_Surface):
         self.bind('<Leave>', lambda e: self._hover(False))
 
     def _hover(self, on):
-        self._color = mix(CARD, INK, 0.05) if on else CARD
+        self._color = self.hover_color(on)
         self.redraw()
 
     def set(self, value, sub='', chip_text='', chip_color=GREEN, series=None):
@@ -180,7 +199,7 @@ class MetricTile(_Surface):
         self.bind('<Leave>', lambda e: self._hover(False))
 
     def _hover(self, on):
-        self._color = mix(CARD, INK, 0.06) if on else CARD
+        self._color = self.hover_color(on)
         self.redraw()
 
     def set(self, value, sub='', delta='', delta_color=None, series=None, available=True):
@@ -196,38 +215,45 @@ class MetricTile(_Surface):
         self.redraw()
 
     def _paint(self, w, h):
+        # Gaya kartu KPI contoh: ikon dalam lingkaran lembut + label, angka besar,
+        # baris perubahan (panah berwarna + keterangan abu), grafik kecil berarea di kanan.
         c = self._color
+        hb = h - 5 if self._shadow else h            # tepi bawah kartu (di atas bayangan)
         acc = self.accent if self.available else mix(c, INK, 0.3)
-        # lencana ikon (kotak membulat bertint aksen)
-        rounded_rect(self, 16, 15, 44, 43, 9, mix(c, acc, 0.22 if self.available else 0.12))
-        draw_icon(self, self.icon, 22, 21, 16, acc)
-        self.create_text(54, 24, text=caps(self.title), fill=DIM if self.available else MUTED,
-                         font=_font(9, True), anchor='w')
+        self.create_oval(18, 16, 48, 46, fill=mix(c, acc, 0.14 if self.available else 0.08), outline='')
+        draw_icon(self, self.icon, 25, 23, 16, acc)
+        self.create_text(58, 31, text=self.title, fill=DIM if self.available else MUTED,
+                         font=_font(10), anchor='w')
         if not self.available:
-            self.create_text(18, h - 40, text='—', fill=mix(WHITE, c, 0.5), font=_font(18, True), anchor='w')
-            self.create_text(18, h - 17, text=self.hint, fill=MUTED, font=_font(8), anchor='w')
+            self.create_text(20, hb - 42, text='—', fill=mix(WHITE, c, 0.5), font=_font(20, True), anchor='w')
+            self.create_text(20, hb - 17, text=self.hint, fill=MUTED, font=_font(8), anchor='w')
             return
-        size = 20
-        while size > 12 and text_width(_font(size, True), self.value) > w - 36:
-            size -= 1
-        self.create_text(18, h - 44, text=self.value, fill=WHITE, font=_font(size, True), anchor='w')
-        x = 18
-        if self.delta:
-            x += chip(self, 18, h - 18, self.delta, self.delta_color, c) + 8
-        if self.sub:
-            self.create_text(x, h - 18, text=self.sub, fill=MUTED, font=_font(8), anchor='w', width=w - x - 12)
         pts = [(i, v) for i, v in enumerate(self.series) if v is not None]
-        if len(pts) >= 2:
-            sw, sh = min(100, w * 0.4), 24
-            x0, y0 = w - sw - 16, 46
+        spark = len(pts) >= 2
+        size = 26
+        room = w - 40 - (min(110, w * 0.38) if spark else 0)
+        while size > 13 and text_width(_font(size, True), self.value) > room:
+            size -= 1
+        self.create_text(20, hb - 44, text=self.value, fill=WHITE, font=_font(size, True), anchor='w')
+        x = 20
+        if self.delta:
+            up = not self.delta.strip().startswith('-')
+            t = ('↗ ' if up else '↘ ') + self.delta.lstrip('+')
+            self.create_text(x, hb - 17, text=t, fill=self.delta_color, font=_font(9, True), anchor='w')
+            x += text_width(_font(9, True), t) + 8
+        if self.sub:
+            self.create_text(x, hb - 17, text=self.sub, fill=MUTED, font=_font(8), anchor='w', width=w - x - 12)
+        if spark:
+            sw, sh = min(110, w * 0.38), 30
+            x0, y0 = w - sw - 18, hb - 44 - sh / 2 - 2
             lo, hi = min(v for _, v in pts), max(v for _, v in pts)
             span = (hi - lo) or 1
             last = max(len(self.series) - 1, 1)
             xy = [(x0 + sw * i / last, y0 + sh - sh * (v - lo) / span) for i, v in pts]
-            col = self.delta_color if self.delta else self.accent
+            col = self.accent
+            area = [xy[0][0], y0 + sh + 4] + [q for p in xy for q in p] + [xy[-1][0], y0 + sh + 4]
+            self.create_polygon(area, fill=mix(c, col, 0.12), outline='', smooth=True)
             self.create_line(*[q for p in xy for q in p], fill=col, width=2, smooth=True, capstyle='round')
-            ex, ey = xy[-1]
-            self.create_oval(ex - 3, ey - 3, ex + 3, ey + 3, fill=col, outline=c)
 
 
 class InfoPanel(_Surface):
@@ -443,6 +469,106 @@ class BarList(_Surface):
             rounded_rect(self, 20, y + 13, w - 20, y + 19, 3, CARD_HI)
             rounded_rect(self, 20, y + 13, 20 + max(6, (w - 40) * min(1, part)), y + 19, 3, col)
             y += 36
+
+
+class AccountCard(_Surface):
+    """Kartu akun gaya "Departments at a glance": ikon + nama + sub, ring donat (porsi),
+    tiga baris statistik, pil status, garis pemisah, dan kaki (keterangan + sparkline)."""
+
+    def __init__(self, parent, height=246):
+        super().__init__(parent, height, PANEL, 20, width=300)
+        self.d = None
+        self.on_click = None
+        self.bind('<Enter>', lambda e: self._hov(True))
+        self.bind('<Leave>', lambda e: self._hov(False))
+        self.bind('<ButtonRelease-1>', lambda e: self.on_click and self.on_click())
+
+    def _hov(self, on):
+        if self.on_click:
+            self.configure(cursor='hand2' if on else '')
+            self._color = self.hover_color(on)
+            self.redraw()
+
+    def set(self, initial, name, sub, pct, ring_color, stats, status, status_color,
+            foot_label, foot_value, series=None, on_click=None):
+        """stats = [(ikon, label, nilai)] maks 3; pct = 0..100."""
+        self.d = dict(initial=initial, name=name, sub=sub, pct=max(0.0, min(100.0, pct or 0)),
+                      ring=ring_color, stats=list(stats)[:3], status=status, scol=status_color,
+                      flabel=foot_label, fvalue=foot_value, series=list(series or []))
+        self.on_click = on_click
+        self.redraw()
+
+    def _fit(self, text, font, width):
+        text = str(text)
+        if text_width(font, text) <= width:
+            return text
+        while text and text_width(font, text + '…') > width:
+            text = text[:-1]
+        return text.rstrip() + '…'
+
+    def _paint(self, w, h):
+        d = self.d
+        if not d:
+            return
+        c = self._color
+        hb = h - 5 if self._shadow else h
+        # ---- kepala: ikon kotak aksen + nama + sub + ⋮
+        rounded_rect(self, 20, 18, 56, 54, 11, PURPLE)
+        self.create_text(38, 36, text=(d['initial'] or '?')[:1].upper(), fill=ON_ACCENT, font=_font(14, True))
+        nf = (FONT, 12, 'bold')
+        self.create_text(68, 28, text=self._fit(d['name'], nf, w - 68 - 40), fill=WHITE, font=_font(12, True), anchor='w')
+        self.create_text(68, 46, text=self._fit(d['sub'], (FONT, 9, 'normal'), w - 68 - 40), fill=MUTED,
+                         font=_font(9), anchor='w')
+        for k in (-5, 0, 5):
+            self.create_oval(w - 27, 36 + k - 1.6, w - 23.8, 36 + k + 1.6, fill=MUTED, outline='')
+        # ---- ring donat
+        dia, top = 104, 70
+        rx, ry = 20, top
+        track = mix(c, INK if THEME == 'dark' else '#2a3270', 0.10)
+        self.create_oval(rx + 6, ry + 6, rx + dia - 6, ry + dia - 6, outline=track, width=11)
+        ext = d['pct'] / 100.0 * 359.999
+        if ext > 0.5:
+            self.create_arc(rx + 6, ry + 6, rx + dia - 6, ry + dia - 6, start=90, extent=-ext,
+                            style='arc', outline=d['ring'], width=11)
+        pct_txt = ('%.0f%%' % d['pct']) if d['pct'] >= 1 or d['pct'] == 0 else '<1%'
+        self.create_text(rx + dia / 2, ry + dia / 2 - 6, text=pct_txt, fill=WHITE, font=_font(17, True))
+        self.create_text(rx + dia / 2, ry + dia / 2 + 15, text='porsi', fill=MUTED, font=_font(8))
+        # ---- baris statistik di kanan ring
+        x0 = rx + dia + 18
+        y = top + 16
+        for ic, lab, val in d['stats']:
+            draw_icon(self, ic, x0, y - 7, 14, MUTED)
+            self.create_text(x0 + 21, y, text=lab, fill=DIM, font=_font(9), anchor='w')
+            vf = (FONT, 10, 'bold')
+            self.create_text(w - 22, y, text=self._fit(val, vf, w - 22 - x0 - 90), fill=WHITE,
+                             font=_font(10, True), anchor='e')
+            y += 25
+        # pil status
+        if d['status']:
+            sf = (FONT, 8, 'bold')
+            tw = text_width(sf, d['status'])
+            py = top + 16 + 3 * 25 + 2
+            rounded_rect(self, x0, py - 11, x0 + tw + 30, py + 11, 11, mix(c, d['scol'], 0.14))
+            self.create_oval(x0 + 10, py - 3, x0 + 16, py + 3, fill=d['scol'], outline='')
+            self.create_text(x0 + 21, py, text=d['status'], fill=mix(d['scol'], '#000000' if THEME == 'light' else '#ffffff', 0.25),
+                             font=_font(8, True), anchor='w')
+        # ---- pemisah + kaki
+        ly = hb - 48
+        self.create_line(20, ly, w - 20, ly, fill=LINE_SOFT if THEME == 'dark' else mix(c, '#2a3270', 0.08))
+        fy = hb - 24
+        self.create_oval(20, fy - 13, 46, fy + 13, fill=mix(c, d['ring'], 0.16), outline='')
+        draw_icon(self, 'sync', 26, fy - 7, 14, d['ring'])
+        self.create_text(56, fy - 7, text=d['flabel'], fill=MUTED, font=_font(8), anchor='w')
+        self.create_text(56, fy + 8, text=d['fvalue'], fill=WHITE, font=_font(9, True), anchor='w')
+        pts = [(i, v) for i, v in enumerate(d['series']) if v is not None]
+        if len(pts) >= 2:
+            sw, sh = min(110, w * 0.34), 18
+            sx, sy = w - 22 - sw, fy - sh / 2
+            lo, hi = min(v for _, v in pts), max(v for _, v in pts)
+            span = (hi - lo) or 1
+            last = max(len(d['series']) - 1, 1)
+            xy = [(sx + sw * i / last, sy + sh - sh * (v - lo) / span) for i, v in pts]
+            self.create_line(*[q for p in xy for q in p], fill=d['ring'], width=2.2, smooth=True, capstyle='round')
 
 
 class DonutRow(_Surface):
@@ -1061,7 +1187,7 @@ class ChannelCard(_Surface):
         self.configure(cursor='hand2' if cb else 'arrow')
 
     def _hover(self, on):
-        self._color = mix(CARD, INK, 0.06) if on and self.on_click else CARD
+        self._color = self.hover_color(on and bool(self.on_click))
         self.redraw()
 
     def set(self, name, color, value, pct='', pct_color=GREEN, sub='', bars=None, bars_max=1):

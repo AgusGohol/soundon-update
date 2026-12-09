@@ -639,3 +639,15 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
 - Bagian "Per toko" diubah dari batang menjadi kartu "donat" (ring persen per toko) seperti
   dasbor modern yang dikirim — tiap toko: ring + persen di tengah + nama + jumlah streams.
 - Cara pakai: tutup-buka aplikasi (pastikan 4.33.0). Tampilan langsung berubah; tidak perlu sinkron ulang.
+
+4.34.0: Tampilan baru seperti video contoh — tema terang, aksen biru-indigo, sidebar kapsul navy, judul miring, kartu akun dengan ring donat.
+- Tema terang bersih (latar abu-biru muda, kartu putih dengan bayangan lembut) menggantikan tema gelap; mode gelap tetap bisa dipilih di Pengaturan > Tampilan.
+- Aksen biru-indigo di seluruh aplikasi (tombol, menu aktif, grafik, chip).
+- Sidebar navy berbentuk kapsul mengambang; menu aktif berupa pil putih dengan ikon bulat indigo.
+- Ringkasan dirombak ala "Departments at a glance": judul besar "Akun SoundOn sekilas" (kata kedua miring), 4 kartu KPI dengan ikon & grafik mini,
+  lalu KISI KARTU AKUN — tiap akun punya ring donat porsi streams, 3 baris statistik (Streams/Pendengar/Saldo), status sinkron, dan grafik 14 hari.
+  Klik kartu untuk membuka data per hari. Tampil 6 akun teratas + tombol "Tampilkan semua".
+- Bagian yang kurang penting di Ringkasan disembunyikan (grafik batang per akun, aktivitas, kisi status) — informasinya kini ada di kartu akun.
+- "Lagu teratas" dan "Negara teratas" digabung berdampingan dalam satu bagian.
+- Judul tiap halaman kini bergaya dua kata dengan kata kedua miring (mis. "Rincian royalti", "Katalog lagu").
+- Tidak perlu sinkron ulang; cukup tutup-buka aplikasi.
