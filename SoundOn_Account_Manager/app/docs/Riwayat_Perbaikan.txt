@@ -499,3 +499,8 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
 - Tutup-buka aplikasi (pastikan 4.13.0), lalu Sinkron agar bagian Per toko terisi.
 
 4.13.1: Panel "Per toko" dipertinggi agar lebih banyak toko tampil sekaligus (sampai ~6 toko tanpa menggulir).
+
+4.14.0: Tampilan (UI) dashboard kini SAMA untuk semua distributor (DistroKid, TuneCore, dll.), bukan hanya SoundOn.
+- Semua distributor memakai layout baru: KPI (Streams/Pendengar/Disimpan/Saldo), bagian Streaming, TikTok, Penghasilan, Per toko, Sinkron.
+- Teks placeholder dibuat umum (tidak lagi menyebut "SoundOn") sehingga wajar untuk distributor mana pun.
+- Fitur baca-otomatis (sinkron) masih khusus SoundOn; distributor lain diisi lewat Data. Sinkron otomatis per situs akan ditambahkan bertahap (perlu tangkapan diagnostik tiap situs).

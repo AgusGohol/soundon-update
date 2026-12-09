@@ -52,7 +52,7 @@ import ui_theme as UI
 from date_picker import PeriodButton, MonthButton
 from ui_theme import (bg_of, BG, SIDE, PANEL, CARD, LINE, WHITE, DIM, MUTED, PURPLE, GREEN, RED, BLUE, AMBER,
                       FONT, RoundedPanel, RoundButton, icon_badge, avatar, pill, menu_button, ACCENTS)
-APP_VERSION='4.13.1'
+APP_VERSION='4.14.0'
 CATEGORY_FILE=os.path.join(BASE,'categories.json')
 INVENTORY_FILE=os.path.join(BASE,'phone_inventory.json')
 DEFAULT_CATEGORIES=['Indonesia','Negara Lain','Belum dikategorikan']
@@ -3242,7 +3242,7 @@ def update_daily_chart():
     if not is_soundon():
         daily_head_var.set(f'Stream harian — {ACTIVE_DIST[0]}')
         _hide_channel_cards(0)
-        daily_chart.set(labels,full,[],empty=f'Stream harian hanya untuk akun SoundOn (dibaca otomatis saat sinkron).\n{ACTIVE_DIST[0]} diisi manual per periode.')
+        daily_chart.set(labels,full,[],empty=f'Stream harian {ACTIVE_DIST[0]} diisi manual per periode.\nPembacaan otomatis per hari menyusul saat sinkron {ACTIVE_DIST[0]} didukung.')
         return
     per=[]
     for a in accounts:
@@ -3276,7 +3276,7 @@ def update_daily_chart():
     _channel_cols[0]=-1;_reflow_channel_cards()
     note=(f'{days} hari terakhir · {len(per)} akun · Semua Platform' if per else '')
     daily_chart.set(labels,full,series,note=note,
-                    empty='Belum ada data harian.\nData per hari dibaca dari grafik Analytics SoundOn saat Sinkron berikutnya.')
+                    empty='Belum ada data harian.\nData per hari dibaca dari grafik Analytics saat Sinkron berikutnya.')
 
 def update_overview(start,end,platform):
     """Kepala, kartu, dan tab Ringkasan. Semua akun dihitung (tidak terpengaruh filter tabel)."""
@@ -3353,7 +3353,8 @@ def update_overview(start,end,platform):
                         for i,(sid,v) in enumerate(ordered[:10])],
                        sub='%d toko · periode ini'%len(ordered))
     else:
-        store_bars.set('—',[],empty='Belum tersedia — Sinkron akun SoundOn untuk mengisi (Spotify, Apple Music, dll.).')
+        store_bars.set('—',[],empty=('Belum tersedia — Sinkron untuk mengisi (Spotify, Apple Music, dll.).' if is_soundon()
+                                      else 'Belum tersedia — isi lewat Data, atau rincian per toko akan terisi saat sinkron %s didukung.'%ACTIVE_DIST[0]))
     if not is_soundon():
         # Distributor tanpa sinkron: aktivitas = input manual terbaru, status = akun yang sudah diisi periode ini.
         activity.title,status_grid.title='Input data terbaru','Data periode ini'
