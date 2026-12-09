@@ -631,3 +631,11 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
 - Kartu KPI (Streams/Pendengar/Disimpan/Saldo) dibuat lebih tinggi & menonjol.
 - Judul tiap bagian diperbesar dengan jarak lebih lega agar lebih mudah dibaca.
 - Cara pakai: tutup-buka aplikasi (4.32.0), buka Ringkasan.
+
+4.33.0: Rombak tampilan — tema "navy kaca" + sidebar mengambang + kartu donat (mirip referensi).
+- Palet gelap diganti dari grafit (hampir hitam) ke biru-navy tua; semua halaman ikut berubah,
+  kartu terasa "kaca mengambang" di atas latar navy. Aksen emas tetap.
+- Sidebar jadi kartu bulat yang mengambang (ada jarak dari tepi), garis pemisah keras dihapus.
+- Bagian "Per toko" diubah dari batang menjadi kartu "donat" (ring persen per toko) seperti
+  dasbor modern yang dikirim — tiap toko: ring + persen di tengah + nama + jumlah streams.
+- Cara pakai: tutup-buka aplikasi (pastikan 4.33.0). Tampilan langsung berubah; tidak perlu sinkron ulang.

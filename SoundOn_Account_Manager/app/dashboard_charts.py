@@ -445,6 +445,63 @@ class BarList(_Surface):
             y += 36
 
 
+class DonutRow(_Surface):
+    """Judul + nilai + kisi kartu 'donat' (ring persen) per item.
+
+    Drop-in untuk BarList: set(value, rows, sub, empty). `part` dipakai sebagai
+    porsi 0..1 yang ditampilkan sebagai ring + persen di tengah (gaya kartu referensi)."""
+
+    def __init__(self, parent, title, height=250):
+        super().__init__(parent, height, PANEL, 18)
+        self.title, self.value, self.sub, self.rows = title, '', '', []
+        self.empty = 'Belum ada data'
+
+    def set(self, value, rows, sub='', empty=None):
+        self.value, self.rows, self.sub = value, list(rows), sub
+        if empty is not None:
+            self.empty = empty
+        self.redraw()
+
+    def _paint(self, w, h):
+        self._title(self.title, self.value, sub=self.sub)
+        top = 100
+        if not self.rows:
+            self.create_text(20, top + 10, text=self.empty, fill=MUTED, font=_font(9), anchor='w', width=w - 40)
+            return
+        pad = 16
+        avail = w - pad * 2
+        cols = max(1, min(len(self.rows), int(avail // 196) or 1))
+        cw = (avail - (cols - 1) * 12) / cols
+        ch = 90
+        rows_fit = max(1, int((h - top + 4) // (ch + 12)))
+        n = min(len(self.rows), cols * rows_fit)
+        d = 58                                   # diameter ring
+        for i in range(n):
+            name, text, part, col = self.rows[i]
+            part = max(0.0, min(1.0, part))
+            r, cc = i // cols, i % cols
+            x0 = pad + cc * (cw + 12)
+            y0 = top + r * (ch + 12)
+            rounded_rect(self, x0, y0, x0 + cw, y0 + ch, 14, CARD)
+            rx, ry = x0 + 16, y0 + (ch - d) / 2
+            self.create_oval(rx, ry, rx + d, ry + d, outline=CARD_HI, width=7)
+            ext = part * 359.999
+            if ext > 0.4:
+                self.create_arc(rx, ry, rx + d, ry + d, start=90, extent=-ext,
+                                style='arc', outline=col, width=7)
+            self.create_text(rx + d / 2, ry + d / 2, text='%d%%' % round(part * 100),
+                             fill=WHITE, font=_font(12, True))
+            tx = rx + d + 14
+            avail_t = int(cw - d - 40)
+            nm, nf = str(name), (FONT, 10, 'bold')
+            if text_width(nf, nm) > avail_t:       # potong jadi satu baris + elipsis
+                while nm and text_width(nf, nm + '…') > avail_t:
+                    nm = nm[:-1]
+                nm = nm.rstrip() + '…'
+            self.create_text(tx, y0 + ch / 2 - 10, text=nm, fill=WHITE, font=_font(10, True), anchor='w')
+            self.create_text(tx, y0 + ch / 2 + 11, text=text, fill=DIM, font=_font(9), anchor='w')
+
+
 # ---------------------------------------------------------------- aktivitas & status
 STATUS_STYLE = {
     'OK': ('Berhasil', GREEN, 'check'),

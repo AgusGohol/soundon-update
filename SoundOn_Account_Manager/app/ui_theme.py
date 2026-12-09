@@ -42,10 +42,12 @@ PALETTES = {
     # agar panel terasa "mengambang" tanpa bayangan. HOVER untuk sorotan baris/kartu/nav.
     # LINE_SOFT = garis rambut pemisah di DALAM kartu; LINE = tepi luar kartu.
     # ACCENT_HI/ACCENT_DIM = turunan emas (sorot & latar lembut); *_DIM = latar lencana status.
-    'dark': dict(BG='#0a0a0c', SIDE='#08080a', PANEL='#151518', CARD='#1c1c21', CARD_HI='#26262c',
-                 HOVER='#2e2e35', LINE='#2a2a30', LINE_SOFT='#201f25', WHITE='#f4f4f5', DIM='#a1a1aa',
-                 MUTED='#6c6c75', PURPLE='#eca23e', ACCENT_HI='#f2b85f', ACCENT_DIM='#3a2f1c',
-                 GREEN='#36d07a', GREEN_DIM='#17311f', RED='#f0435a', RED_DIM='#331a1f', BLUE='#6ea8fe', AMBER='#eca23e'),
+    # Deep navy "glass" (4.33.0) — latar biru-tua, kartu mengambang, aksen emas.
+    # Disamakan dengan referensi dasbor modern yang dikirim Agus (kartu kaca di atas navy).
+    'dark': dict(BG='#0a0f1e', SIDE='#0e1526', PANEL='#131c32', CARD='#18233c', CARD_HI='#212f4c',
+                 HOVER='#293855', LINE='#273450', LINE_SOFT='#1b2840', WHITE='#eef2fb', DIM='#9aa7c0',
+                 MUTED='#6a7690', PURPLE='#eca23e', ACCENT_HI='#f3bd6a', ACCENT_DIM='#33291a',
+                 GREEN='#35d07a', GREEN_DIM='#13322a', RED='#f0556a', RED_DIM='#3a1e28', BLUE='#6ea8fe', AMBER='#eca23e'),
     'light': dict(BG='#f6f6f7', SIDE='#efeff1', PANEL='#ffffff', CARD='#ffffff', CARD_HI='#f3f3f5',
                   HOVER='#ececef', LINE='#e3e3e7', LINE_SOFT='#eeeef1', WHITE='#18181b', DIM='#52525b',
                   MUTED='#8a8a93', PURPLE='#d8881f', ACCENT_HI='#b86f12', ACCENT_DIM='#fbf1dd',

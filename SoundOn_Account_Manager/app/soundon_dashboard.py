@@ -52,7 +52,7 @@ import ui_theme as UI
 from date_picker import PeriodButton, MonthButton
 from ui_theme import (bg_of, BG, SIDE, PANEL, CARD, LINE, LINE_SOFT, HOVER, WHITE, DIM, MUTED, PURPLE, GREEN, RED, BLUE, AMBER,
                       FONT, RoundedPanel, RoundButton, icon_badge, avatar, pill, menu_button, ACCENTS)
-APP_VERSION='4.32.0'
+APP_VERSION='4.33.0'
 CATEGORY_FILE=os.path.join(BASE,'categories.json')
 INVENTORY_FILE=os.path.join(BASE,'phone_inventory.json')
 DEFAULT_CATEGORIES=['Indonesia','Negara Lain','Belum dikategorikan']
@@ -3258,9 +3258,10 @@ import app_login as AL
 root.withdraw()
 if not AL.gate(root):
     root.destroy();raise SystemExit(0)
-sidebar=tk.Frame(root,bg=SIDE,width=232,highlightthickness=0)
-sidebar.pack(side='left',fill='y');sidebar.pack_propagate(False)
-tk.Frame(root,bg=LINE,width=1).pack(side='left',fill='y')
+# Sidebar "mengambang": kartu bulat navy dengan jarak dari tepi (4.33.0).
+_side_wrap=tk.Frame(root,bg=BG);_side_wrap.pack(side='left',fill='y')
+sidebar=UI.RoundedPanel(_side_wrap,outer=BG,color=SIDE,radius=20,width=236)
+sidebar.pack(side='left',fill='y',padx=(16,0),pady=16);sidebar.pack_propagate(False)
 brand=tk.Frame(sidebar,bg=SIDE);brand.pack(fill='x',padx=18,pady=(24,26))
 _logo=tk.Canvas(brand,width=40,height=40,bg=SIDE,highlightthickness=0)
 UI.rounded_rect(_logo,0,0,40,40,11,PURPLE);UI.draw_icon(_logo,'music',9,9,22,'#ffffff');_logo.pack(side='left')
@@ -3482,7 +3483,7 @@ tile_royalti=DC.MetricTile(_sec_pay,'Penarikan','export')
 balance_list=DC.BarList(_sec_pay,'Saldo tersedia',height=158)
 # Bagian: Per toko (Spotify, Apple Music, dll. — dari data sinkron)
 _sec_store=_ov_section('Per toko','store','Streams per toko (Spotify, Apple Music, dll.)')
-store_bars=DC.BarList(_sec_store,'Streams per toko',height=250)
+store_bars=DC.DonutRow(_sec_store,'Streams per toko',height=240)
 # Bagian: Lagu teratas (dari katalog lagu yang ditangkap saat sinkron)
 _sec_songs=_ov_section('Lagu teratas','headphones','Lagu dengan Streams terbanyak semua akun')
 songs_bars=DC.BarList(_sec_songs,'Lagu teratas',height=250)
@@ -4033,9 +4034,10 @@ def update_overview(start,end,platform):
         ordered=sorted(store_tot.items(),key=lambda x:x[1],reverse=True)
         shi=max([v for _,v in ordered] or [1]) or 1
         store_sum=sum(v for _,v in ordered)
+        _store_cols=[DC.ACCENT,UI.BLUE,UI.GREEN,UI.mix(DC.ACCENT,UI.WHITE,0.3),UI.mix(UI.BLUE,UI.WHITE,0.3),UI.RED]
         store_bars.set(number(store_sum),
-                       [(auto_sync.store_name(sid),number(v)+'  ·  '+_pct(v,store_sum),v/shi,DC.ACCENT if i==0 else UI.mix(PANEL,UI.INK,0.35))
-                        for i,(sid,v) in enumerate(ordered[:10])],
+                       [(auto_sync.store_name(sid),number(v)+' streams',(v/store_sum if store_sum else 0),_store_cols[i%len(_store_cols)])
+                        for i,(sid,v) in enumerate(ordered[:8])],
                        sub='%d toko · periode ini'%len(ordered))
     else:
         store_bars.set('—',[],empty=('Belum tersedia — Sinkron untuk mengisi (Spotify, Apple Music, dll.).' if is_soundon()
