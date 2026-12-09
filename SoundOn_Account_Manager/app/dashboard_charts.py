@@ -906,7 +906,7 @@ class GroupTable(tk.Canvas):
                 bx0 = max(x0, bx1 - avail)
                 rounded_rect(self, bx0, cy + 9, bx1, cy + 13, 2, mix(self._bg, INK, 0.08))
                 if bars[key] > 0:
-                    rounded_rect(self, bx1 - max(4, (bx1 - bx0) * min(1, bars[key])), cy + 9, bx1, cy + 13, 2, mix(GREEN, self._bg, 0.25))
+                    rounded_rect(self, bx1 - max(4, (bx1 - bx0) * min(1, bars[key])), cy + 9, bx1, cy + 13, 2, mix(ACCENT, self._bg, 0.5))
             elif sub:
                 self.create_text(tx, cy + 10, text=_fit(sub, _font(8), avail), fill=MUTED, font=_font(8), anchor=align)
         self._actions(r.get('actions'), w - 10, cy)

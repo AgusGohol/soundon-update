@@ -586,3 +586,11 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
   Pengaturan tetap di "UMUM". Semua halaman tetap bisa diakses.
 - Berikutnya: halaman Rilisan, Royalti lengkap, dan Negara/Lagu teratas jadi
   bagian di dalam Ringkasan.
+
+4.28.0: Halaman "Rilisan" (tahap B tiru konsol) + bilah tabel jadi amber.
+- Menu baru "Rilisan" (setelah Royalti): tab Album & Lagu, dari data song/list
+  yang sudah disinkron. Album = grup lagu per albumId (judul, artis, akun,
+  tanggal rilis, jumlah lagu, streams). Genre/UPC/Status menyusul (butuh
+  endpoint halaman rilisan SoundOn).
+- Semua bilah proporsi di tabel kini berwarna amber (seperti konsol), tak lagi hijau.
+- Cara pakai: tutup-buka aplikasi (4.28.0), Sinkron akun SoundOn, buka menu Rilisan.

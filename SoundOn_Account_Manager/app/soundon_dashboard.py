@@ -52,7 +52,7 @@ import ui_theme as UI
 from date_picker import PeriodButton, MonthButton
 from ui_theme import (bg_of, BG, SIDE, PANEL, CARD, LINE, WHITE, DIM, MUTED, PURPLE, GREEN, RED, BLUE, AMBER,
                       FONT, RoundedPanel, RoundButton, icon_badge, avatar, pill, menu_button, ACCENTS)
-APP_VERSION='4.27.0'
+APP_VERSION='4.28.0'
 CATEGORY_FILE=os.path.join(BASE,'categories.json')
 INVENTORY_FILE=os.path.join(BASE,'phone_inventory.json')
 DEFAULT_CATEGORIES=['Indonesia','Negara Lain','Belum dikategorikan']
@@ -2660,6 +2660,99 @@ def render_active_page():
         if not accounts:label(page_body,'Belum ada akun.',12,DIM).pack(pady=20)
         elif not with_songs and is_soundon():
             label(page_body,'Daftar lagu dibaca otomatis saat Sinkron. Sinkron akun SoundOn sekali lagi (versi 4.19.0+) agar katalog lagu terisi.',10,DIM,wraplength=760,justify='left').pack(anchor='w',padx=24,pady=(2,10))
+    elif active_page=='Rilisan':
+        # Semua album & lagu dari semua akun (dari song/list yang ditangkap saat Sinkron).
+        v=get_rilisan_vars();clear_traces(v.values())
+        acct_colors={a['id']:DC.daily_color(i) for i,a in enumerate(accounts)}
+        allsongs=[(a,s) for a in accounts for s in (a.get('songs') or []) if isinstance(s,dict)]
+        with_songs=[a for a in accounts if a.get('songs')]
+        def _rel_fmt(rel):
+            try:
+                if isinstance(rel,dict):
+                    f=rel.get('formatted') or ''
+                    if len(f)>=10 and f[4]=='-':
+                        return '%d %s %s'%(int(f[8:10]),BULAN_PENDEK[int(f[5:7])-1],f[:4])
+                    ts=rel.get('timestamp')
+                    if ts:
+                        dd=datetime.fromtimestamp(int(ts));return '%d %s %d'%(dd.day,BULAN_PENDEK[dd.month-1],dd.year)
+            except Exception:pass
+            return '—'
+        def _rel_key(rel):
+            try:
+                if isinstance(rel,dict):return str(rel.get('timestamp') or rel.get('formatted') or '')
+            except Exception:pass
+            return ''
+        # Album = grup lagu per (akun, albumId). Judul album diwakili lagu paling banyak stream.
+        albums={}
+        for a,s in allsongs:
+            key=(a['id'],s.get('albumId') or s.get('songId'))
+            al=albums.get(key)
+            if al is None:
+                al=albums[key]={'acct':a,'tracks':0,'stream':0,'rel':s.get('release'),
+                                'title':s.get('title'),'artist':s.get('artist') or a['name'],'_top':-1}
+            al['tracks']+=1;al['stream']+=s.get('stream',0)
+            if s.get('stream',0)>al['_top']:
+                al['_top']=s.get('stream',0);al['title']=s.get('title');al['artist']=s.get('artist') or a['name'];al['rel']=s.get('release')
+        album_list=list(albums.values())
+        n_album,n_lagu=len(album_list),len(allsongs)
+        tot_stream=sum(s.get('stream',0) for _,s in allsongs)
+        # ---- Bagian tetap: tab Album/Lagu + filter + ringkasan
+        top=fixed_area()
+        bar_f=tk.Frame(top,bg=PANEL);bar_f.pack(fill='x',pady=(0,12))
+        label(bar_f,'TAMPILAN',8,MUTED,bold=True).pack(side='left',padx=(0,8))
+        DC.Segmented(bar_f,['Album','Lagu'],v['tab'].get(),
+                     lambda val:(v['tab'].set(val),root.after_idle(render_active_page))).pack(side='left')
+        ttk.Combobox(bar_f,textvariable=v['acct'],values=['Semua akun']+[a['name'] for a in with_songs],
+                     state='readonly',style='Dark.TCombobox',width=20).pack(side='left',padx=(12,8))
+        UI.search_entry(bar_f,v['q'],'Cari judul / artis…',width=22).pack(side='right')
+        stat_row(top,[('Album','music',number(n_album),f'dari {len(with_songs)} akun'),
+                      ('Lagu','headphones',number(n_lagu),'total lagu semua akun'),
+                      ('Streams','wave',number(tot_stream),'gabungan semua rilisan'),
+                      ('Tampilan','grid',v['tab'].get(),'tab aktif')])
+        is_album=(v['tab'].get()=='Album')
+        if is_album:
+            cols=[('judul','RILISAN',40,'w'),('akun','AKUN',18,'w'),('rilis','RILIS',16,'e'),('lagu','LAGU',10,'e'),('stream','STREAMS',16,'e')]
+        else:
+            cols=[('judul','LAGU',44,'w'),('akun','AKUN',18,'w'),('rilis','RILIS',16,'e'),('stream','STREAMS',14,'e')]
+        tbl=DC.GroupTable(page_body,cols,actions_width=0,
+                          empty_text=('Belum ada data rilisan. Sinkron akun SoundOn sekali lagi untuk membaca katalog.'
+                                      if is_soundon() else 'Katalog rilisan otomatis baru tersedia untuk SoundOn.'))
+        tbl.pack(fill='x',padx=12,pady=(0,12))
+        himax=max([al['stream'] for al in album_list]+[s.get('stream',0) for _,s in allsongs]+[1])
+        def fill_rel(*_):
+            if not tbl.winfo_exists():return
+            q=v['q'].get().strip().casefold();pick=v['acct'].get()
+            if is_album:
+                src=[al for al in album_list if pick=='Semua akun' or al['acct']['name']==pick]
+                src=[al for al in src if not q or q in str(al['title']).casefold() or q in str(al['artist']).casefold() or q in al['acct']['name'].casefold()]
+                src.sort(key=lambda al:_rel_key(al['rel']),reverse=True)
+                rows=[{'kind':'group','title':'Album','sub':f'{len(src)} album · {number(sum(al["stream"] for al in src))} streams','right':''}]
+                for al in src:
+                    col=acct_colors.get(al['acct']['id']) or PURPLE
+                    rows.append({'kind':'item','name':al['title'],'accent':col,
+                        'cells':{'judul':(al['title'],WHITE,True),'akun':(al['acct']['name'],col,False),
+                                 'rilis':(_rel_fmt(al['rel']),DIM,False),'lagu':(number(al['tracks']),WHITE,False),
+                                 'stream':(number(al['stream']),WHITE,True)},
+                        'subs':{'judul':al['artist']},'bars':{'stream':(al['stream']/himax) if himax else 0}})
+            else:
+                src=[(a,s) for a,s in allsongs if pick=='Semua akun' or a['name']==pick]
+                src=[(a,s) for a,s in src if not q or q in str(s.get('title','')).casefold() or q in str(s.get('artist','')).casefold() or q in a['name'].casefold()]
+                src.sort(key=lambda x:_rel_key(x[1].get('release')),reverse=True)
+                rows=[{'kind':'group','title':'Lagu','sub':f'{len(src)} lagu · {number(sum(s.get("stream",0) for _,s in src))} streams','right':''}]
+                for a,s in src:
+                    col=acct_colors.get(a['id']) or PURPLE
+                    title=s.get('title','(tanpa judul)')
+                    if s.get('version'):title+=f' ({s["version"]})'
+                    rows.append({'kind':'item','name':title,'accent':col,
+                        'cells':{'judul':(title,WHITE,True),'akun':(a['name'],col,False),
+                                 'rilis':(_rel_fmt(s.get('release')),DIM,False),'stream':(number(s.get('stream',0)),WHITE,True)},
+                        'subs':{'judul':s.get('artist') or a['name']},'bars':{'stream':(s.get('stream',0)/himax) if himax else 0}})
+            tbl.set(rows)
+        for k in ('q','acct'):v[k].trace_add('write',fill_rel)
+        fill_rel()
+        if not accounts:label(page_body,'Belum ada akun.',12,DIM).pack(pady=20)
+        elif not with_songs and is_soundon():
+            label(page_body,'Daftar rilisan dibaca otomatis saat Sinkron. Sinkron akun SoundOn sekali lagi agar katalog terisi. (Genre, UPC & Status menyusul.)',10,DIM,wraplength=760,justify='left').pack(anchor='w',padx=24,pady=(2,10))
     elif active_page=='Negara':
         # Perkiraan Streams per negara + estimasi pendapatan (dari Asal Streams per artis).
         v=get_country_vars();clear_traces(v.values())
@@ -2996,7 +3089,7 @@ def render_active_page():
             label(r,val,9,WHITE).pack(side='left')
         label(loc,'Backup JSON tidak mencakup profil Chrome. Pembaruan aplikasi tidak menyentuh folder data.',9,DIM).pack(anchor='w',pady=(8,0))
 
-PER_DISTRIBUTOR_PAGES=('Dashboard','Daftar Akun','Analytics','Penghasilan','Bandingkan','Lagu','Negara','Royalti','Notifikasi')
+PER_DISTRIBUTOR_PAGES=('Dashboard','Daftar Akun','Analytics','Penghasilan','Bandingkan','Lagu','Rilisan','Negara','Royalti','Notifikasi')
 # Label tampilan menu/judul (kunci internal tetap, agar tak merusak logika halaman).
 # Disamakan dengan konsol web: Dashboard->Ringkasan, Daftar Akun->Akun.
 PAGE_LABELS={'Dashboard':'Ringkasan','Daftar Akun':'Akun'}
@@ -3010,6 +3103,7 @@ def page_subtitle_text(name):
             'Penghasilan':f'{d}  ·  Pantau saldo tersedia dan pendapatan bulanan seluruh akun.',
             'Bandingkan':f'{d}  ·  Bandingkan tren Streams harian antar akun dalam satu grafik.',
             'Lagu':f'{d}  ·  Katalog lagu semua akun: Streams, TikTok, dan Disimpan per lagu.',
+            'Rilisan':f'{d}  ·  Semua album dan lagu dari semua akun.',
             'Negara':f'{d}  ·  Perkiraan Streams per negara & estimasi pendapatan (dari Asal Streams).',
             'Royalti':f'{d}  ·  Rincian royalti per toko, tren bulanan, dan saldo — dari data resmi SoundOn.',
             'Notifikasi':f'{d}  ·  Kotak masuk notifikasi semua akun dari SoundOn.',
@@ -3150,7 +3244,7 @@ def update_distributor_chrome():
     except NameError:pass
 # Urutan menu utama disamakan dengan konsol web: Ringkasan, Akun, Lagu, Royalti,
 # Notifikasi, Bandingkan. (Rilisan & Log sinkron menyusul di tahap berikutnya.)
-for title,icon_name in [('Dashboard','home'),('Daftar Akun','users'),('Lagu','headphones'),('Royalti','coins'),('Notifikasi','info'),('Bandingkan','pulse')]:
+for title,icon_name in [('Dashboard','home'),('Daftar Akun','users'),('Lagu','headphones'),('Royalti','coins'),('Rilisan','music'),('Notifikasi','info'),('Bandingkan','pulse')]:
     _nav(nav,title,icon_name)
 label(nav,'LAINNYA',8,MUTED,bold=True).pack(anchor='w',padx=12,pady=(14,4))
 for title,icon_name in [('Analytics','chart'),('Penghasilan','wallet'),('Negara','globe')]:
@@ -3574,6 +3668,13 @@ def get_songs_vars():
     if not _songs_vars:
         _songs_vars.update(sort=tk.StringVar(value='Streams terbanyak'),q=tk.StringVar(),acct=tk.StringVar(value='Semua akun'))
     return _songs_vars
+
+_rilisan_vars={}
+def get_rilisan_vars():
+    """Pilihan halaman Rilisan (tetap selama aplikasi terbuka)."""
+    if not _rilisan_vars:
+        _rilisan_vars.update(tab=tk.StringVar(value='Album'),q=tk.StringVar(),acct=tk.StringVar(value='Semua akun'))
+    return _rilisan_vars
 
 _compare_vars={}
 def get_compare_vars():
