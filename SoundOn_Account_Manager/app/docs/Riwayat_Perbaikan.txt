@@ -672,3 +672,11 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
   (tampilan + suka), dan disimpan. Filter per akun, pencarian judul/artis/versi, urutan (termasuk Rilis terbaru).
   Menampilkan 100 lagu dulu, tombol "Tampilkan 100 lagi" untuk sisanya.
 - Sampul lagu diambil dari alamat gambar SoundOn yang tersimpan saat Sinkron; bila kedaluwarsa, diganti huruf awal.
+
+4.37.0: Tampilan baru (beta) — halaman Royalti dan Rilisan kini tersedia.
+- Royalti: 4 kartu (Saldo semua akun, Royalti tahun berjalan, Bulan terakhir, Bisa tarik dana),
+  grafik royalti per bulan (Per akun / Per toko, arahkan kursor untuk rincian), Saldo per akun,
+  Rincian per Toko/Trek/Artis/Wilayah dengan pencarian, dan Laporan bulanan dengan perubahan.
+- Rilisan: kisi Album & single (klik untuk daftar lagu) dan tabel Semua lagu, filter akun, pencarian.
+- Angka Akun/Tersinkron di sidebar kini langsung terisi di halaman mana pun.
+- Cara pakai: tutup-buka aplikasi (4.37.0), klik "Tampilan baru (beta)", buka menu Royalti atau Rilisan.

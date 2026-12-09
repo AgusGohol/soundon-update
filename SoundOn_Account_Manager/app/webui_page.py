@@ -213,6 +213,21 @@ h1 em{font-family:var(--serif);font-style:italic;font-weight:400;color:var(--acc
 .ver2{font-size:11px;font-weight:650;color:var(--accent-ink);background:var(--accent-soft);border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:1px}
 .ak-grid{grid-template-columns:30px minmax(190px,2.3fr) 110px minmax(116px,1.3fr) 92px 56px 56px 48px minmax(118px,1.25fr) 92px}
 .lg-grid{grid-template-columns:minmax(250px,3fr) 112px minmax(130px,1.4fr) 120px 96px}
+.ry-d{grid-template-columns:minmax(220px,2.6fr) minmax(130px,1.3fr) 70px 110px 90px}
+.ry-m{grid-template-columns:minmax(0,1fr) 90px 120px}
+.ry-d .who b{font-weight:600}
+.albums{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:18px;margin-bottom:18px}
+.alb{padding:12px 12px 14px;cursor:pointer;transition:transform .15s,box-shadow .15s;display:flex;flex-direction:column;min-width:0}
+.alb:hover{transform:translateY(-3px);box-shadow:var(--shadow-hi)}
+.alb .art{position:relative;aspect-ratio:1;border-radius:14px;overflow:hidden;margin-bottom:12px;background:var(--soft2)}
+.alb .art img,.alb .art span{width:100%;height:100%;object-fit:cover;display:grid;place-items:center;color:#fff;font-size:44px;font-weight:700}
+.alb .art em{position:absolute;left:8px;bottom:8px;font-style:normal;font-size:11px;font-weight:700;background:rgba(20,26,51,.72);color:#fff;border-radius:999px;padding:3px 9px;backdrop-filter:blur(4px)}
+.alb>b{font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.alb>small{color:var(--dim);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.alb .meta{display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-size:12px;color:var(--muted)}
+.alb .meta b{color:var(--ink);font-size:13px}
+.alb .acct{margin-top:8px;font-size:11.5px;color:var(--accent-ink);background:var(--accent-soft);border-radius:999px;padding:2px 9px;align-self:flex-start;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:1120px){.ry-d{grid-template-columns:minmax(180px,2fr) minmax(120px,1.3fr) 64px 100px}.c-dl{display:none}}
 @media (max-width:1380px){.ak-grid{grid-template-columns:34px minmax(200px,2.3fr) 118px minmax(120px,1.3fr) 96px 64px minmax(120px,1.25fr) 96px}.c-art,.c-hp{display:none}}
 @media (max-width:1120px){.ak-grid{grid-template-columns:minmax(190px,2fr) 112px minmax(110px,1.2fr) minmax(110px,1.2fr)}.c-no,.c-lis,.c-song,.c-spark{display:none}
   .lg-grid{grid-template-columns:minmax(220px,3fr) minmax(120px,1.4fr) 110px 90px}.c-rel{display:none}}
@@ -336,6 +351,59 @@ h1 em{font-family:var(--serif);font-style:italic;font-weight:400;color:var(--acc
       </div>
     </div>
 
+    <div class="page" id="pg-royalti" hidden>
+      <section class="hero">
+        <div><h1>Rincian <em>royalti</em></h1><div class="sub" id="rySub">&nbsp;</div></div>
+      </section>
+      <section class="grid kpis" id="ryKpis"></section>
+      <div id="ryBody">
+        <section class="grid two">
+          <div class="card panel">
+            <div class="ph">
+              <div><h3>Royalti per bulan</h3><small>12 bulan terakhir · arahkan kursor untuk rincian</small></div>
+              <div class="seg" id="ryMode"><button data-m="akun">Per akun</button><button data-m="toko">Per toko</button></div>
+            </div>
+            <div class="big" id="ryBig">—</div>
+            <svg class="chart" id="ryChart" style="height:250px"></svg>
+            <div class="legend" id="ryLegend" style="margin-top:6px"></div>
+          </div>
+          <div class="card panel">
+            <div class="ph"><div><h3>Saldo per akun</h3><small id="ryBalSub">&nbsp;</small></div></div>
+            <div class="rows" id="ryBal" style="max-height:330px;overflow:auto;padding-right:4px"></div>
+          </div>
+        </section>
+        <div class="card tablecard">
+          <div class="toolbar">
+            <div><h3 style="margin:0 6px 0 4px;font-size:16px">Rincian</h3><small class="muted" id="ryDetailSub" style="margin-left:4px"></small></div>
+            <div class="seg" id="ryTabs"></div>
+            <div class="spacer"></div>
+            <label class="search"><span id="ryQi"></span><input id="ryQ" placeholder="Cari rincian…" autocomplete="off"></label>
+          </div>
+          <div id="ryDetail"></div>
+        </div>
+        <div class="card tablecard">
+          <div class="toolbar"><h3 style="margin:0 4px;font-size:16px">Laporan bulanan</h3><small class="muted">total per bulan · 3 akun teratas</small></div>
+          <div id="ryMonthly"></div>
+        </div>
+        <p class="muted" style="font-size:12.5px;margin:-12px 4px 24px">Royalti adalah nilai kotor sebelum potongan, sesuai laporan Royalti SoundOn. Data dibaca saat Sinkron dengan "Baca juga Saldo" aktif.</p>
+      </div>
+    </div>
+
+    <div class="page" id="pg-rilisan" hidden>
+      <section class="hero">
+        <div><h1>Semua <em>rilisan</em></h1><div class="sub" id="rlSub">&nbsp;</div></div>
+      </section>
+      <section class="grid kpis" id="rlKpis"></section>
+      <div class="toolbar card" style="margin-bottom:18px">
+        <div class="seg" id="rlTabs"><button data-t="album">Album &amp; single</button><button data-t="lagu">Semua lagu</button></div>
+        <label class="search"><span id="rlQi"></span><input id="rlQ" placeholder="Cari judul, artis, atau akun…" autocomplete="off"></label>
+        <div class="spacer"></div>
+        <label class="ctl flat">Akun <select id="rlAcc"></select></label>
+      </div>
+      <div id="rlBody"></div>
+      <div class="more" id="rlFoot"></div>
+    </div>
+
     <div class="page" id="pg-lagu" hidden>
       <section class="hero">
         <div><h1>Katalog <em>lagu</em></h1><div class="sub" id="lgSub">&nbsp;</div></div>
@@ -424,7 +492,7 @@ const P = {
 const ic = (n, s = 18, w = 1.8) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${P[n] || ''}</svg>`;
 
 const NAV = [
-  ['Ringkasan','home',true],['Akun','users',true],['Lagu','music',true],['Royalti','wallet'],['Rilisan','disc'],
+  ['Ringkasan','home',true],['Akun','users',true],['Lagu','music',true],['Royalti','wallet',true],['Rilisan','disc',true],
   ['Notifikasi','bell'],['Bandingkan','compare']
 ];
 const NAV2 = [['Pengaturan','gear']];
@@ -861,11 +929,218 @@ async function loadLagu(quiet) {
   renderLagu();
 }
 
+/* ---------- halaman Royalti */
+let RY = null, RY_MODE = 'akun', RY_TAB = null;
+const BLN = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+const monLabel = m => BLN[+m.slice(5, 7) - 1] + ' ' + m.slice(2, 4);
+function stackedBars(svg, labels, series, fmt) {
+  const W = svg.clientWidth || 640, H = 250, L = 56, R = 10, T = 12, B = 30;
+  const n = labels.length;
+  if (!n) { svg.innerHTML = ''; return; }
+  const totals = labels.map((_, i) => series.reduce((s, x) => s + (x.vals[i] || 0), 0));
+  let hi = Math.max(...totals) || 1; const mag = Math.pow(10, Math.floor(Math.log10(hi)));
+  hi = Math.ceil(hi / mag * 2) / 2 * mag;
+  const slot = (W - L - R) / n, bw = Math.min(34, slot * 0.58);
+  const y = v => T + (1 - v / hi) * (H - T - B);
+  let g = '';
+  for (let i = 0; i <= 4; i++) {
+    const v = hi * i / 4, yy = y(v);
+    g += `<line x1="${L}" x2="${W - R}" y1="${yy}" y2="${yy}" stroke="#eef0f7" stroke-dasharray="${i ? '4 5' : ''}"/>
+      <text x="${L - 10}" y="${yy + 4}" text-anchor="end" fill="#9298b5" font-size="11">${fmt(v, true)}</text>`;
+  }
+  labels.forEach((lab, i) => {
+    const cx = L + slot * i + slot / 2;
+    let base = H - B;
+    const parts = series.map(s => ({s, v: s.vals[i] || 0})).filter(p => p.v > 0);
+    parts.forEach((p, k) => {
+      const h = (H - T - B) * p.v / hi, top = k === parts.length - 1;
+      g += top
+        ? `<path d="M${cx - bw / 2} ${base} V${base - h + 6} Q${cx - bw / 2} ${base - h} ${cx - bw / 2 + 6} ${base - h} H${cx + bw / 2 - 6} Q${cx + bw / 2} ${base - h} ${cx + bw / 2} ${base - h + 6} V${base} Z" fill="${p.s.color}"/>`
+        : `<rect x="${cx - bw / 2}" y="${base - h}" width="${bw}" height="${h}" fill="${p.s.color}"/>`;
+      base -= h;
+    });
+    if (n <= 14 || i % 2 === 0) g += `<text x="${cx}" y="${H - 9}" text-anchor="middle" fill="#9298b5" font-size="11">${lab}</text>`;
+    g += `<rect class="hit" data-i="${i}" x="${cx - slot / 2}" y="${T}" width="${slot}" height="${H - T - B}" fill="transparent"/>`;
+  });
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.innerHTML = g;
+  const tip = $('#tip');
+  svg.querySelectorAll('.hit').forEach(r => {
+    r.onmousemove = e => {
+      const i = +r.dataset.i;
+      const rows = series.map(s => [s, s.vals[i] || 0]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]);
+      tip.innerHTML = `<b>${labels[i]} · ${fmt(totals[i])}</b><br>` + rows.slice(0, 8).map(([s, v]) => `<span style="color:${s.color}">●</span> ${esc(s.name)}: ${fmt(v)}`).join('<br>');
+      tip.style.left = Math.min(e.clientX + 14, innerWidth - 260) + 'px'; tip.style.top = (e.clientY + 14) + 'px'; tip.style.opacity = 1;
+    };
+    r.onmouseleave = () => tip.style.opacity = 0;
+  });
+}
+function renderRoyalti() {
+  if (!RY) return;
+  const cur = RY.currency, m = v => money(v, cur);
+  const short = (v, axis) => axis && cur === 'USD' ? '$' + (v >= 1000 ? (v / 1000).toFixed(1).replace('.0', '') + 'k' : Math.round(v)) : m(v);
+  const lm = RY.last_month;
+  $('#rySub').textContent = RY.accounts ? `${RY.accounts} dari ${RY.account_count} akun punya data royalti · nilai kotor dalam ${cur}${RY.mixed ? ' · beberapa mata uang' : ''}` : `${RY.account_count} akun ${RY.distributor}`;
+  $('#liveText').textContent = 'Royalti tahun ' + RY.year;
+  $('#ryKpis').innerHTML = [
+    kpiCard({label:'Saldo semua akun', icon:'wallet', color:'#16a368', soft:'#e1f5ec', value: RY.accounts ? m(RY.balance) : null, naText:'Belum ada data', foot: `${RY.accounts} akun`}),
+    kpiCard({label:'Royalti ' + RY.year, icon:'music', color:'#4f5fe6', soft:'#e8ebfd', value: RY.accounts ? m(RY.year_total) : null, naText:'Belum ada data', foot: 'tahun berjalan',
+             spark: RY.trend.slice(-8)}),
+    kpiCard({label:'Bulan terakhir', icon:'compare', color:'#0ea5a4', soft:'#ddf5f3', value: lm ? m(lm[1]) : null, naText:'—', foot: lm ? monLabel(lm[0]).replace(' ', ' 20') : ''}),
+    kpiCard({label:'Bisa tarik dana', icon:'arrowout', color:'#e39a1f', soft:'#fdf1dc', value: RY.accounts ? `${RY.withdraw_ok} / ${RY.accounts}` : null, naText:'—', foot: 'akun memenuhi minimal penarikan'})
+  ].join('');
+  if (!RY.accounts) {
+    $('#ryBody').innerHTML = `<div class="card empty" style="padding:40px"><b>Belum ada data royalti</b>${RY.auto ? 'Aktifkan "Baca juga Saldo" di Pengaturan aplikasi lama, lalu Sinkron akun SoundOn.' : 'Rincian royalti otomatis baru tersedia untuk SoundOn.'}</div>`;
+    return;
+  }
+  // grafik per bulan
+  const names = RY_MODE === 'toko' ? RY.stores.slice(0, 7) : RY.per_account.slice().sort((a, b) => b.year - a.year).slice(0, 7).map(p => p.name);
+  const src = RY_MODE === 'toko' ? RY.trend_stores : RY.trend_accounts;
+  const series = names.map((nm, i) => ({name: nm, color: PALETTE[i % PALETTE.length], vals: RY.months.map(mm => (src[mm] || {})[nm] || 0)}));
+  const other = RY.months.map((mm, i) => Math.max(0, RY.trend[i] - series.reduce((s, x) => s + x.vals[i], 0)));
+  if (other.some(v => v > 0.005)) series.push({name: 'Lainnya', color: '#c9cee6', vals: other});
+  $('#ryLegend').innerHTML = series.map(s => `<span><i style="background:${s.color}"></i>${esc(s.name)}</span>`).join('');
+  $('#ryBig').innerHTML = `${m(RY.year_total)} <span style="font-size:13px;color:var(--muted);font-weight:600">tahun ${RY.year}</span>`;
+  document.querySelectorAll('#ryMode button').forEach(b => b.classList.toggle('on', b.dataset.m === RY_MODE));
+  stackedBars($('#ryChart'), RY.months.map(monLabel), series, short);
+  // saldo per akun
+  const bhi = Math.max(1e-9, ...RY.per_account.map(p => p.balance));
+  $('#ryBal').innerHTML = RY.per_account.map((p, i) => `<div class="rowi">
+      <span class="rank" style="background:${AVA[i % AVA.length]};color:#fff">${esc(p.name.trim().charAt(0).toUpperCase())}</span>
+      <div class="t"><b title="${esc(p.name)}">${esc(p.name)}</b><small>${p.withdrawable ? '<span style="color:var(--green);font-weight:650">Bisa ditarik</span> · ' : ''}tahun ini ${money(p.year, p.currency)}</small>
+        <div class="bar"><i style="width:${Math.max(2, p.balance / bhi * 100)}%;background:${p.withdrawable ? 'var(--green)' : '#a9b2f5'}"></i></div></div>
+      <div class="v">${money(p.balance, p.currency)}<small>saldo</small></div></div>`).join('');
+  $('#ryBalSub').textContent = `${RY.withdraw_ok} akun bisa ditarik · total ${m(RY.balance)}`;
+  // rincian per dimensi
+  if (!RY.tabs.includes(RY_TAB)) RY_TAB = RY.tabs[0] || null;
+  $('#ryTabs').innerHTML = RY.tabs.map(t => `<button class="${t === RY_TAB ? 'on' : ''}" data-t="${esc(t)}">${esc(t)}</button>`).join('');
+  document.querySelectorAll('#ryTabs button').forEach(b => b.onclick = () => { RY_TAB = b.dataset.t; renderRoyalti(); });
+  renderRyDetail();
+  // laporan bulanan
+  $('#ryMonthly').innerHTML = RY.months.slice().reverse().map((mm, k) => {
+    const i = RY.months.length - 1 - k, per = Object.entries(RY.trend_accounts[mm] || {}).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]);
+    const prev = i > 0 ? RY.trend[i - 1] : null, ch = prev ? (RY.trend[i] - prev) / prev * 100 : null;
+    return `<div class="tr r ry-m">
+      <div><b>${BULAN_FULL[+mm.slice(5, 7) - 1]} ${mm.slice(0, 4)}</b><small class="muted" style="display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${per.slice(0, 3).map(([n, v]) => esc(n) + ' ' + m(v)).join(' · ') || '—'}</small></div>
+      <span class="num">${ch === null ? '' : `<span class="chip ${ch >= 0 ? 'up' : 'down'}">${ch >= 0 ? '↗ +' : '↘ '}${Math.round(ch)}%</span>`}</span>
+      <span class="num"><b>${m(RY.trend[i])}</b></span></div>`;
+  }).join('') || '<div class="empty">Belum ada laporan bulanan.</div>';
+}
+const BULAN_FULL = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
+function renderRyDetail() {
+  const cur = RY.currency, q = $('#ryQ').value.trim().toLowerCase();
+  const all = (RY.breakdowns[RY_TAB] || []);
+  const rows = all.filter(d => !q || String(d.value).toLowerCase().includes(q));
+  const tot = all.reduce((s, d) => s + d.royalty, 0) || 1, hi = Math.max(1e-9, ...rows.map(d => d.royalty));
+  $('#ryDetail').innerHTML = rows.length ? `<div class="tr h ry-d"><span>${esc(RY_TAB || '')}</span><span class="num">Royalti</span><span class="num">Porsi</span><span class="num">Streams</span><span class="num c-dl">Unduhan</span></div>` +
+    rows.slice(0, 200).map((d, i) => `<div class="tr r ry-d">
+      <div class="who"><span class="rank">${i + 1}</span><div><b title="${esc(d.value)}">${esc(d.value)}</b></div></div>
+      <div class="num"><b style="color:${d.royalty ? 'var(--ink)' : 'var(--muted)'}">${money(d.royalty, cur)}</b><div class="mbar"><i style="width:${Math.max(2, d.royalty / hi * 100)}%;background:var(--green)"></i></div></div>
+      <span class="num muted">${(d.royalty / tot * 100).toFixed(1).replace('.', ',')}%</span>
+      <span class="num">${d.streams ? num(d.streams) : '<span class="muted">—</span>'}</span>
+      <span class="num c-dl">${d.downloads ? num(d.downloads) : '<span class="muted">—</span>'}</span></div>`).join('')
+    : `<div class="empty"><b>${all.length ? 'Tidak ada yang cocok' : 'Belum ada rincian'}</b>${all.length ? 'Ubah kata pencarian.' : 'Sinkron akun SoundOn untuk mengisi rincian.'}</div>`;
+  $('#ryDetailSub').textContent = `${rows.length} ${RY_TAB ? RY_TAB.toLowerCase() : ''} · 12 bulan terakhir · total ${money(tot, cur)}`;
+}
+async function loadRoyalti(quiet) {
+  if (!quiet) $('#ryKpis').innerHTML = Array(4).fill('<div class="card kpi"><div class="skel" style="height:36px;width:60%"></div><div class="skel" style="height:30px;width:70%;margin-top:18px"></div></div>').join('');
+  RY = await api('/api/royalty');
+  setDist(RY.distributor);
+  renderRoyalti();
+}
+
+/* ---------- halaman Rilisan (album dikelompokkan dari katalog lagu) */
+let RL = null, RL_TAB = 'album', RL_LIMIT = 48;
+function albumsOf(songs) {
+  const map = new Map();
+  songs.forEach(s => {
+    const key = s.account_id + '|' + (s.album || s.id || s.title);
+    let a = map.get(key);
+    if (!a) { a = {key, tracks: [], streams: 0, tiktok: 0, top: -1, account: s.account, account_id: s.account_id}; map.set(key, a); }
+    a.tracks.push(s); a.streams += s.streams; a.tiktok += s.tiktok_views;
+    if (s.streams > a.top) { a.top = s.streams; a.title = s.title; a.artist = s.artist || s.account; a.cover = s.cover; }
+    if (!a.release || (s.release && s.release > a.release)) a.release = s.release || a.release;
+  });
+  return [...map.values()];
+}
+function renderRilisan() {
+  if (!RL) return;
+  const q = $('#rlQ').value.trim().toLowerCase(), acc = $('#rlAcc').value;
+  const songs = RL.songs.filter(s => !acc || String(s.account_id) === acc);
+  const albums = albumsOf(songs);
+  document.querySelectorAll('#rlTabs button').forEach(b => b.classList.toggle('on', b.dataset.t === RL_TAB));
+  $('#rlKpis').innerHTML = [
+    kpiCard({label:'Album / single', icon:'disc', color:'#4f5fe6', soft:'#e8ebfd', value: num(albums.length), foot: `dari ${new Set(songs.map(s => s.account_id)).size} akun`}),
+    kpiCard({label:'Lagu', icon:'music', color:'#0ea5a4', soft:'#ddf5f3', value: num(songs.length), foot: 'semua trek'}),
+    kpiCard({label:'Streams', icon:'headphones', color:'#ec4899', soft:'#fde7f3', value: num(songs.reduce((s, x) => s + x.streams, 0)), foot: 'gabungan semua rilisan'}),
+    kpiCard({label:'Rilis terbaru', icon:'bell', color:'#e39a1f', soft:'#fdf1dc', value: (() => { const r = songs.map(s => s.release).filter(Boolean).sort().pop(); return r ? tglPanjang(r) : null; })(), naText: '—',
+             foot: (() => { const s = songs.filter(x => x.release).sort((a, b) => b.release.localeCompare(a.release))[0]; return s ? esc(s.title) : ''; })()})
+  ].join('');
+  const byRel = (a, b) => (b.release || '').localeCompare(a.release || '') || b.streams - a.streams;
+  if (RL_TAB === 'album') {
+    const list = albums.filter(a => !q || (a.title + ' ' + a.artist + ' ' + a.account + ' ' + a.tracks.map(t => t.title).join(' ')).toLowerCase().includes(q)).sort(byRel);
+    $('#rlBody').innerHTML = list.length ? `<div class="albums">${list.slice(0, RL_LIMIT).map((a, i) => `<div class="card alb fade" data-k="${esc(a.key)}">
+        <div class="art">${a.cover ? `<img src="${esc(a.cover)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-col="${AVA[i % AVA.length]}" data-fb="${esc(a.title.trim().charAt(0).toUpperCase())}">` : `<span style="background:${AVA[i % AVA.length]}">${esc(a.title.trim().charAt(0).toUpperCase())}</span>`}
+          <em>${a.tracks.length > 1 ? a.tracks.length + ' lagu' : 'Single'}</em></div>
+        <b title="${esc(a.title)}">${esc(a.title)}</b><small title="${esc(a.artist)}">${esc(a.artist)}</small>
+        <div class="meta"><span>${a.release ? tglPanjang(a.release) : 'Tanggal rilis —'}</span><b>${compact(a.streams)}</b></div>
+        <div class="acct">${esc(a.account)}</div></div>`).join('')}</div>` : `<div class="card empty" style="padding:40px"><b>${RL.songs.length ? 'Tidak ada rilisan yang cocok' : 'Belum ada data rilisan'}</b>${RL.songs.length ? 'Ubah kata pencarian atau pilihan akun.' : (RL.auto ? 'Daftar rilisan dibaca otomatis saat Sinkron akun SoundOn.' : 'Katalog rilisan otomatis baru tersedia untuk SoundOn.')}</div>`;
+    $('#rlFoot').innerHTML = list.length > RL_LIMIT ? `<button class="btn" id="rlMore">${ic('chevron', 16, 2)}Tampilkan ${Math.min(48, list.length - RL_LIMIT)} lagi</button>` : '';
+    document.querySelectorAll('.alb img').forEach(img => img.onerror = () => {
+      const sp = document.createElement('span'); sp.style.background = img.dataset.col; sp.textContent = img.dataset.fb; img.replaceWith(sp);
+    });
+    document.querySelectorAll('.alb').forEach(el => el.onclick = () => openAlbum(list.find(a => a.key === el.dataset.k)));
+  } else {
+    const list = songs.filter(s => !q || (s.title + ' ' + s.version + ' ' + s.artist + ' ' + s.account).toLowerCase().includes(q)).sort(byRel);
+    const hi = Math.max(1, ...list.map(s => s.streams));
+    $('#rlBody').innerHTML = `<div class="card tablecard">${list.length ? `<div class="tr h lg-grid"><span>Lagu</span><span class="c-rel">Rilis</span><span class="num">Streams</span><span class="num">TikTok</span><span class="num">Disimpan</span></div>` +
+      list.slice(0, RL_LIMIT * 2).map((s, i) => `<div class="tr r lg-grid"><div class="who">${coverHtml(s, i)}<div><b title="${esc(s.title)}">${esc(s.title)}${s.version ? `<span class="ver2">${esc(s.version)}</span>` : ''}</b><small>${esc(s.artist && s.artist !== s.account ? s.artist + ' · ' + s.account : s.account)}</small></div></div>
+        <span class="c-rel muted">${s.release ? tglPanjang(s.release) : '—'}</span>
+        <div class="num"><b>${num(s.streams)}</b><div class="mbar"><i style="width:${s.streams ? Math.max(3, s.streams / hi * 100) : 0}%"></i></div></div>
+        <div class="num">${s.tiktok_views ? `<b>${num(s.tiktok_views)}</b><small>${num(s.tiktok_likes)} suka</small>` : '<span class="muted">—</span>'}</div>
+        <span class="num">${s.saves ? num(s.saves) : '<span class="muted">—</span>'}</span></div>`).join('') : '<div class="empty"><b>Tidak ada lagu yang cocok</b></div>'}</div>`;
+    document.querySelectorAll('#rlBody img.cover').forEach(img => img.onerror = () => {
+      const sp = document.createElement('span'); sp.className = 'cover'; sp.style.background = img.dataset.col; sp.textContent = img.dataset.fb; img.replaceWith(sp);
+    });
+    $('#rlFoot').innerHTML = list.length > RL_LIMIT * 2 ? `<button class="btn" id="rlMore">${ic('chevron', 16, 2)}Tampilkan lebih banyak</button>` : '';
+  }
+  const mb = $('#rlMore'); if (mb) mb.onclick = () => { RL_LIMIT += 48; renderRilisan(); };
+}
+function openAlbum(a) {
+  if (!a) return;
+  const tracks = a.tracks.slice().sort((x, y) => y.streams - x.streams), hi = Math.max(1, ...tracks.map(t => t.streams));
+  $('#modal').innerHTML = `<button class="x" id="mx">${ic('x', 16, 2)}</button>
+    <div style="display:flex;gap:16px;align-items:center;margin-bottom:18px">
+      ${a.cover ? `<img class="cover" style="width:84px;height:84px;border-radius:16px" src="${esc(a.cover)}" alt="" referrerpolicy="no-referrer" onerror="this.style.visibility='hidden'">` : `<span class="cover" style="width:84px;height:84px;border-radius:16px;background:var(--accent);font-size:28px">${esc(a.title.trim().charAt(0).toUpperCase())}</span>`}
+      <div style="min-width:0"><h3 style="margin:0;font-size:20px">${esc(a.title)}</h3><div class="muted" style="margin-top:2px">${esc(a.artist)} · ${esc(a.account)}</div>
+        <div style="display:flex;gap:8px;margin-top:8px;flex-wrap:wrap"><span class="chip neutral">${a.tracks.length > 1 ? a.tracks.length + ' lagu' : 'Single'}</span><span class="chip neutral">${a.release ? tglPanjang(a.release) : 'Tanggal rilis —'}</span><span class="chip up">${num(a.streams)} streams</span></div></div>
+    </div>
+    <div class="rows">${tracks.map((t, i) => `<div class="rowi"><span class="rank">${i + 1}</span>
+      <div class="t"><b>${esc(t.title)}${t.version ? `<span class="ver2">${esc(t.version)}</span>` : ''}</b><small>${esc(t.artist || a.artist)}${t.tiktok_views ? ' · TikTok ' + num(t.tiktok_views) : ''}</small>
+        <div class="bar"><i style="width:${Math.max(2, t.streams / hi * 100)}%"></i></div></div>
+      <div class="v">${num(t.streams)}<small>streams</small></div></div>`).join('')}</div>`;
+  $('#veil').classList.add('show');
+  $('#mx').onclick = closeModal;
+}
+async function loadRilisan(quiet) {
+  if (!quiet) $('#rlBody').innerHTML = '<div class="albums">' + Array(8).fill('<div class="card alb"><div class="skel" style="aspect-ratio:1"></div></div>').join('') + '</div>';
+  RL = await api('/api/songs');
+  const cur = $('#rlAcc').value;
+  $('#rlAcc').innerHTML = '<option value="">Semua akun</option>' + RL.accounts.map(a => `<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('');
+  if ([...$('#rlAcc').options].some(o => o.value === cur)) $('#rlAcc').value = cur;
+  $('#rlSub').textContent = `${num(albumsOf(RL.songs).length)} rilisan · ${num(RL.songs.length)} lagu dari ${RL.accounts.length} akun ${RL.distributor}`;
+  $('#liveText').textContent = RL.updated ? 'Katalog diperbarui ' + shortTime(RL.updated) : 'Katalog dibaca saat Sinkron';
+  setDist(RL.distributor);
+  renderRilisan();
+}
+
 /* ---------- navigasi + muat ulang otomatis */
 const PAGES = {
   ringkasan: {name: 'Ringkasan', month: true, load: q => loadOverview(q)},
   akun: {name: 'Akun', month: true, load: q => loadAkun(q)},
-  lagu: {name: 'Lagu', month: false, load: q => loadLagu(q)}
+  lagu: {name: 'Lagu', month: false, load: q => loadLagu(q)},
+  royalti: {name: 'Royalti', month: false, load: q => loadRoyalti(q)},
+  rilisan: {name: 'Rilisan', month: false, load: q => loadRilisan(q)}
 };
 let CUR = 'ringkasan', STAMP = null;
 function setSide(total, synced) { $('#sAcc').textContent = total; $('#sSync').textContent = synced; }
@@ -901,11 +1176,14 @@ function route() {
 }
 async function init() {
   buildNav();
-  $('#akQi').innerHTML = searchIcon(); $('#lgQi').innerHTML = searchIcon();
+  ['#akQi', '#lgQi', '#ryQi', '#rlQi'].forEach(x => $(x).innerHTML = searchIcon());
+  document.querySelectorAll('#ryMode button').forEach(b => b.onclick = () => { RY_MODE = b.dataset.m; renderRoyalti(); });
+  document.querySelectorAll('#rlTabs button').forEach(b => b.onclick = () => { RL_TAB = b.dataset.t; RL_LIMIT = 48; renderRilisan(); });
   try {
     const m = await api('/api/meta');
     STAMP = m.stamp;
     $('#ver').textContent = m.version ? 'v' + m.version : '';
+    if (m.account_count !== undefined) setSide(m.account_count, m.synced_count);
     $('#month').innerHTML = m.months.map(x => `<option value="${x.key}">${x.label}</option>`).join('');
   } catch (e) { $('#err').textContent = 'Tidak bisa terhubung ke aplikasi: ' + e.message; $('#err').style.display = 'block'; }
   $('#month').onchange = () => load();
@@ -916,7 +1194,10 @@ async function init() {
   $('#lgQ').oninput = () => { clearTimeout(qt); qt = setTimeout(() => { LG_LIMIT = 100; renderLagu(); }, 120); };
   $('#lgAcc').onchange = () => { LG_LIMIT = 100; renderLagu(); };
   $('#lgSort').onchange = () => { LG_LIMIT = 100; renderLagu(); };
-  let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => CUR === 'ringkasan' && DATA && renderTrend(), 120); });
+  $('#ryQ').oninput = () => { clearTimeout(qt); qt = setTimeout(() => RY && renderRyDetail(), 120); };
+  $('#rlQ').oninput = () => { clearTimeout(qt); qt = setTimeout(() => { RL_LIMIT = 48; renderRilisan(); }, 150); };
+  $('#rlAcc').onchange = () => { RL_LIMIT = 48; renderRilisan(); };
+  let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (CUR === 'ringkasan' && DATA) renderTrend(); if (CUR === 'royalti' && RY) renderRoyalti(); }, 120); });
   window.addEventListener('hashchange', route);
   route();
   setInterval(async () => {

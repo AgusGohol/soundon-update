@@ -385,6 +385,85 @@ def songs_page():
             'account_count': len(accts), 'updated': max(updated) if updated else None}
 
 
+def royalty_page():
+    """Gabungan Rincian Royalti resmi SoundOn (a['royalty']) semua akun — sama dengan halaman
+    Royalti aplikasi lama: KPI, tren per bulan (per akun & per toko), saldo per akun, rincian per
+    dimensi (Toko/Trek/Album/Artis/Wilayah) dan laporan bulanan."""
+    dist = active_distributor()
+    accts = load_accounts(dist)
+    stores, trend, tstores, taccts, bd, per_account = {}, {}, {}, {}, {}, []
+    total = balance = 0.0
+    cur, curs, n, withdraw_ok = None, set(), 0, 0
+    for a in accts:
+        r = a.get('royalty')
+        if not isinstance(r, dict):
+            continue
+        n += 1
+        c = r.get('currency') or 'USD'
+        curs.add(c)
+        cur = cur or c
+        total += r.get('total', 0) or 0
+        balance += r.get('balance', 0) or 0
+        if r.get('withdrawable'):
+            withdraw_ok += 1
+        for s in r.get('stores') or []:
+            sid = str(s.get('id'))
+            g = stores.setdefault(sid, {'value': s.get('name') or store_name(sid), 'royalty': 0, 'streams': 0, 'downloads': 0})
+            g['royalty'] += s.get('royalty', 0) or 0
+            g['streams'] += s.get('streams', 0) or 0
+            g['downloads'] += s.get('downloads', 0) or 0
+        acct_year = 0.0
+        for item in r.get('trend') or []:
+            try:
+                m, amt = item[0], item[1] or 0
+            except (TypeError, IndexError, KeyError):
+                continue
+            trend[m] = trend.get(m, 0) + amt
+            taccts.setdefault(m, {})
+            taccts[m][a.get('name', '')] = taccts[m].get(a.get('name', ''), 0) + amt
+            acct_year += amt
+        for m, sm in (r.get('trend_stores') or {}).items():
+            d = tstores.setdefault(m, {})
+            for sn, amt in (sm or {}).items():
+                d[sn] = d.get(sn, 0) + (amt or 0)
+        for label, rows in (r.get('breakdowns') or {}).items():
+            agg = bd.setdefault(label, {})
+            for row in rows or []:
+                key = str(row.get('value'))
+                g = agg.setdefault(key, {'value': row.get('value'), 'royalty': 0, 'streams': 0, 'downloads': 0})
+                g['royalty'] += row.get('royalty', 0) or 0
+                g['streams'] += row.get('streams', 0) or 0
+                g['downloads'] += row.get('downloads', 0) or 0
+        per_account.append({'id': a['id'], 'name': a.get('name', ''), 'balance': r.get('balance', 0) or 0,
+                            'withdrawable': bool(r.get('withdrawable')), 'currency': c,
+                            'year': acct_year or (r.get('total', 0) or 0)})
+    trend_sorted = sorted(trend.items())
+    year = trend_sorted[-1][0][:4] if trend_sorted else str(date.today().year)
+    year_total = sum(amt for m, amt in trend_sorted if m[:4] == year) or total
+    try:
+        import auto_sync
+        order = list(auto_sync.GROUPFIELD_LABELS.values())
+    except Exception:
+        order = ['Toko', 'Trek', 'Album', 'Artis', 'Wilayah']
+    breakdowns = {lbl: sorted(d.values(), key=lambda x: x['royalty'], reverse=True) for lbl, d in bd.items()}
+    if 'Toko' not in breakdowns and stores:
+        breakdowns['Toko'] = sorted(stores.values(), key=lambda x: x['royalty'], reverse=True)
+    tabs = [t for t in order if t in breakdowns] + sorted(t for t in breakdowns if t not in order)
+    months = [m for m, _ in trend_sorted]
+    return {
+        'distributor': dist, 'auto': dist == DEFAULT_DIST, 'currency': cur or 'USD', 'mixed': len(curs) > 1,
+        'accounts': n, 'account_count': len(accts), 'total': total, 'balance': balance, 'year': year,
+        'year_total': year_total, 'withdraw_ok': withdraw_ok,
+        'last_month': list(trend_sorted[-1]) if trend_sorted else None,
+        'months': months, 'trend': [amt for _, amt in trend_sorted],
+        'trend_accounts': {m: taccts.get(m, {}) for m in months},
+        'trend_stores': {m: tstores.get(m, {}) for m in months},
+        'stores': [s['value'] for s in sorted(stores.values(), key=lambda x: x['royalty'], reverse=True)],
+        'per_account': sorted(per_account, key=lambda x: x['balance'], reverse=True),
+        'tabs': tabs, 'breakdowns': {t: breakdowns[t][:500] for t in tabs},
+    }
+
+
 def available_months(n=12):
     t = date.today()
     keys = month_keys(n, t)[::-1]
@@ -437,9 +516,16 @@ class _Handler(BaseHTTPRequestHandler):
                 return self._send(200, json.dumps(accounts_page((q.get('month') or [None])[0], plat), ensure_ascii=False))
             if url.path == '/api/songs':
                 return self._send(200, json.dumps(songs_page(), ensure_ascii=False))
+            if url.path == '/api/royalty':
+                return self._send(200, json.dumps(royalty_page(), ensure_ascii=False))
             if url.path == '/api/meta':
+                accts = load_accounts(active_distributor())
+                cur = date.today().strftime('%Y-%m')
+                synced = sum(1 for a in accts if month_record(a, cur, 'Semua Platform'))
                 return self._send(200, json.dumps({'months': available_months(), 'stamp': data_stamp(),
-                                                   'version': self.server.app_version}, ensure_ascii=False))
+                                                   'version': self.server.app_version,
+                                                   'account_count': len(accts), 'synced_count': synced},
+                                                  ensure_ascii=False))
             if url.path == '/api/stamp':
                 return self._send(200, json.dumps({'stamp': data_stamp()}))
         except Exception as exc:          # jangan sampai jendela kosong tanpa penjelasan
