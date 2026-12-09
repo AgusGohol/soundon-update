@@ -481,3 +481,9 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
 - Dengan ini kartu/bagian yang sudah berisi data asli: Streams, Pendengar, Disimpan, Saldo, TikTok (Video/Tampilan/Suka), Pendapatan, Penarikan.
 - Tersisa "menunggu sinkron": Per toko (rincian Spotify/Apple/YouTube) — perlu sinkron per toko, menyusul.
 - Tutup-buka aplikasi (pastikan 4.10.0); pastikan opsi "Riwayat Transaksi" aktif di Pengaturan sinkron agar Pendapatan/Penarikan terisi.
+
+4.11.0: Penemuan endpoint — rekam SEMUA sumber data SoundOn ke berkas.
+- Saat Sinkron, untuk 2 akun pertama aplikasi kini mencatat daftar endpoint (alamat API/JSON) yang dipakai halaman Analytics SoundOn beserta ringkas metriknya, DAN menulis seluruh isinya ke satu berkas di folder ~/SoundOnAccounts/diagnostics/ (endpoints_<akun>_<waktu>.json).
+- Tujuannya menyalin SEMUA data dari sumber aslinya: kirim berkas itu (atau baris [DIAG] di log) ke pengembang, lalu setiap field dipetakan ke aplikasi.
+- Tidak ada perubahan tampilan di versi ini.
+- Langkah: buka aplikasi (4.11.0) → Sinkron 1 akun → buka folder SoundOnAccounts/diagnostics → kirim berkas endpoints_...json yang baru.

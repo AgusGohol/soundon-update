@@ -600,6 +600,50 @@ def metrics_report(texts, limit=60):
     return found
 
 
+def _ep_path(url):
+    try:
+        p = urllib.parse.urlsplit(url)
+        return p.path or url[:80]
+    except Exception:
+        return str(url)[:80]
+
+
+def endpoint_report(urls, texts, limit=60):
+    """Ringkasan tiap endpoint JSON: path + metrik yang ditemukan. Untuk melihat
+    sumber data (endpoint) SoundOn dan isinya."""
+    out, seen = [], set()
+    for u, t in zip(urls, texts):
+        path = _ep_path(u)
+        if path in seen:
+            continue
+        try:
+            json.loads(t)
+        except Exception:
+            continue
+        seen.add(path)
+        mr = metrics_report([t], limit=20)
+        out.append((path, mr))
+        if len(out) >= limit:
+            break
+    return out
+
+
+def dump_endpoints(urls, texts, path, max_body=40000):
+    """Tulis semua endpoint JSON (URL + isi) ke satu berkas, untuk dipetakan ke aplikasi."""
+    items = []
+    for u, t in zip(urls, texts):
+        body = t if len(t) <= max_body else t[:max_body] + '…(terpotong)'
+        try:
+            parsed = json.loads(t)
+            keys = list(parsed.keys()) if isinstance(parsed, dict) else ['(list)']
+        except Exception:
+            keys = ['(bukan JSON)']
+        items.append({'url': u, 'len': len(t), 'keys': keys[:40], 'body': body})
+    with open(path, 'w', encoding='utf-8') as f:
+        json.dump(items, f, ensure_ascii=False, indent=1)
+    return len(items)
+
+
 def read_card_fallback(page, kind):
     try:
         return page.evaluate(CARD_JS, CARD_LABELS[kind])
@@ -1057,6 +1101,7 @@ class Syncer:
         """Baca Streams & Pendengar untuk periode self.start..self.end di tab ini."""
         url = analytics_url(self.start, self.end, self.platform)
         captured = []
+        cap_urls = []                                 # URL endpoint, sejajar indeks dengan captured
 
         def _grab(resp):
             try:
@@ -1070,6 +1115,7 @@ class Syncer:
                 body = resp.text()
                 if body and 2 < len(body) < 4_000_000:
                     captured.append(body)
+                    cap_urls.append(resp.url or '')
             except Exception:
                 pass
         page.on('response', _grab)
@@ -1171,6 +1217,25 @@ class Syncer:
                              % (len(mr), ', '.join('%s=%s' % (k, v) for k, v in list(mr.items())[:40]) or '—'))
                 except Exception as exc:
                     self.log('  [DIAG] gagal ringkas JSON: %s' % str(exc)[:120])
+                # ---- Endpoint: daftar sumber data + tulis semua isinya ke berkas ----
+                try:
+                    eps = endpoint_report(cap_urls, captured)
+                    self.log('  [DIAG] endpoint JSON (%d unik):' % len(eps))
+                    for path, mr in eps:
+                        tail = (' → ' + ', '.join('%s=%s' % (k, v) for k, v in list(mr.items())[:10])) if mr else ''
+                        self.log('    ◦ %s%s' % (path, tail))
+                except Exception as exc:
+                    self.log('  [DIAG] gagal ringkas endpoint: %s' % str(exc)[:120])
+                try:
+                    ddir = os.path.join(os.path.expanduser('~'), 'SoundOnAccounts', 'diagnostics')
+                    os.makedirs(ddir, exist_ok=True)
+                    safe = re.sub(r'[^\w.-]+', '_', str(a.get('name', a.get('id', 'akun')))).strip('_') or 'akun'
+                    fpath = os.path.join(ddir, 'endpoints_%s_%s.json' % (safe, datetime.now().strftime('%Y%m%d-%H%M%S')))
+                    n = dump_endpoints(cap_urls, captured, fpath)
+                    self.log('  [DIAG] %d endpoint ditulis ke berkas: %s' % (n, fpath))
+                    self.log('  [DIAG] (kirim berkas itu ke pengembang untuk menyalin SEMUA data)')
+                except Exception as exc:
+                    self.log('  [DIAG] gagal menulis berkas endpoint: %s' % str(exc)[:120])
             # ---- Kartu metrik lain di halaman Analytics: Disimpan (Penyimpanan) + TikTok (Video/Tampilan/Suka).
             def _card_num(labels):
                 try:
