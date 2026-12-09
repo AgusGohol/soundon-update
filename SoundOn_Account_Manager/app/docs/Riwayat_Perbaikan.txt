@@ -607,3 +607,8 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
   tidak lagi menimpa judul (muncul "…" bila seri terlalu banyak).
 - Cara pakai: tutup-buka aplikasi (4.29.0), aktifkan "Baca juga Saldo tersedia" di Pengaturan, lalu Sinkron
   akun SoundOn → buka menu Royalti.
+
+4.30.0: Ringkasan menampilkan "Negara teratas" (tahap D — tiru konsol web).
+- Halaman Ringkasan kini punya bagian "Negara teratas": perkiraan Streams per negara (6 teratas),
+  seperti konsol web. Rincian lengkap tetap di menu Negara.
+- Terisi otomatis bila "Baca juga Asal Streams" aktif saat Sinkron akun SoundOn.

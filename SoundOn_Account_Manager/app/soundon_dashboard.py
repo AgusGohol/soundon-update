@@ -52,7 +52,7 @@ import ui_theme as UI
 from date_picker import PeriodButton, MonthButton
 from ui_theme import (bg_of, BG, SIDE, PANEL, CARD, LINE, WHITE, DIM, MUTED, PURPLE, GREEN, RED, BLUE, AMBER,
                       FONT, RoundedPanel, RoundButton, icon_badge, avatar, pill, menu_button, ACCENTS)
-APP_VERSION='4.29.0'
+APP_VERSION='4.30.0'
 CATEGORY_FILE=os.path.join(BASE,'categories.json')
 INVENTORY_FILE=os.path.join(BASE,'phone_inventory.json')
 DEFAULT_CATEGORIES=['Indonesia','Negara Lain','Belum dikategorikan']
@@ -3484,6 +3484,9 @@ store_bars=DC.BarList(_sec_store,'Streams per toko',height=250)
 # Bagian: Lagu teratas (dari katalog lagu yang ditangkap saat sinkron)
 _sec_songs=_ov_section('Lagu teratas','headphones','Lagu dengan Streams terbanyak semua akun')
 songs_bars=DC.BarList(_sec_songs,'Lagu teratas',height=250)
+# Bagian: Negara teratas (perkiraan Streams per negara — ringkas; detail di menu Negara)
+_sec_country=_ov_section('Negara teratas','globe','Perkiraan Streams per negara')
+country_bars=DC.BarList(_sec_country,'Negara teratas',height=250)
 # Bagian: Sinkron (aktivitas + status)
 _sec_sync=_ov_section('Sinkron','sync','Aktivitas & status akun')
 activity=DC.Activity(_sec_sync,'Aktivitas sinkron terakhir',on_link=open_sync_log,height=158)
@@ -3493,7 +3496,7 @@ def _reflow_overview():
     """Tata ulang isi tiap bagian menyesuaikan lebar (responsif)."""
     width=_ov_canvas.winfo_width() or 1100
     narrow=width<880
-    for fr in (_sec_stream,_sec_tt,_sec_pay,_sec_store,_sec_songs,_sec_sync):
+    for fr in (_sec_stream,_sec_tt,_sec_pay,_sec_store,_sec_songs,_sec_country,_sec_sync):
         for ch in fr.winfo_children():ch.grid_forget()
         for cc in range(3):fr.grid_columnconfigure(cc,weight=0,uniform='')
     # Streaming: grafik garis (lebih lebar) + batang
@@ -3525,6 +3528,9 @@ def _reflow_overview():
     # Lagu teratas
     songs_bars.grid(row=0,column=0,sticky='nsew')
     _sec_songs.grid_columnconfigure(0,weight=1)
+    # Negara teratas
+    country_bars.grid(row=0,column=0,sticky='nsew')
+    _sec_country.grid_columnconfigure(0,weight=1)
     # Sinkron: aktivitas + status
     if narrow:
         activity.grid(row=0,column=0,sticky='nsew',pady=(0,8));status_grid.grid(row=1,column=0,sticky='nsew')
@@ -4046,6 +4052,20 @@ def update_overview(start,end,platform):
     else:
         songs_bars.set('—',[],empty=('Belum ada data lagu — Sinkron akun SoundOn (4.19.0+) untuk membaca daftar lagu. Lihat semua di menu Lagu.'
                                      if is_soundon() else 'Katalog lagu otomatis baru tersedia untuk SoundOn.'))
+    # ---- Negara teratas (ringkas; detail lengkap di menu Negara)
+    if is_soundon():
+        c_rows,c_tot,_c_rev,_c_n=country_breakdown(accounts,start,end,platform)
+        if c_rows:
+            chi=c_rows[0]['streams'] or 1
+            country_bars.set(number(c_tot)+' streams',
+                             [(r['name']+'  ·  '+_pct(r['streams'],c_tot),number(r['streams']),
+                               (r['streams']/chi) if chi else 0,DC.ACCENT if i==0 else UI.mix(PANEL,UI.INK,0.35))
+                              for i,r in enumerate(c_rows[:6])],
+                             sub='%d negara · perkiraan · lihat semua di menu Negara'%len(c_rows))
+        else:
+            country_bars.set('—',[],empty='Belum ada data Asal Streams — aktifkan "Baca juga Asal Streams" di Pengaturan lalu Sinkron. Detail di menu Negara.')
+    else:
+        country_bars.set('—',[],empty='Perkiraan negara otomatis baru tersedia untuk SoundOn.')
     if not is_soundon():
         # Distributor tanpa sinkron: aktivitas = input manual terbaru, status = akun yang sudah diisi periode ini.
         activity.title,status_grid.title='Input data terbaru','Data periode ini'
