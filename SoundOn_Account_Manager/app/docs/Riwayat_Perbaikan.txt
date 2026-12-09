@@ -487,3 +487,7 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
 - Tujuannya menyalin SEMUA data dari sumber aslinya: kirim berkas itu (atau baris [DIAG] di log) ke pengembang, lalu setiap field dipetakan ke aplikasi.
 - Tidak ada perubahan tampilan di versi ini.
 - Langkah: buka aplikasi (4.11.0) → Sinkron 1 akun → buka folder SoundOnAccounts/diagnostics → kirim berkas endpoints_...json yang baru.
+
+4.12.0: Sinkron satu akun saja (tanpa harus sinkron semua).
+- Tombol baru "Sinkron akun ini (baca dari SoundOn)" di menu aksi akun (tombol "⋯"/Aksi pada kartu & baris, serta klik-kanan baris di Daftar Akun). Menjalankan sinkron penuh hanya untuk akun itu — berguna untuk mencoba cepat atau mengambil diagnostik endpoint tanpa menunggu semua akun.
+- Tutup-buka aplikasi (pastikan 4.12.0). Cara pakai: Daftar Akun → pilih akun → tombol ⋯ (Aksi) → "Sinkron akun ini".

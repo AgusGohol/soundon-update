@@ -52,7 +52,7 @@ import ui_theme as UI
 from date_picker import PeriodButton, MonthButton
 from ui_theme import (bg_of, BG, SIDE, PANEL, CARD, LINE, WHITE, DIM, MUTED, PURPLE, GREEN, RED, BLUE, AMBER,
                       FONT, RoundedPanel, RoundButton, icon_badge, avatar, pill, menu_button, ACCENTS)
-APP_VERSION='4.11.0'
+APP_VERSION='4.12.0'
 CATEGORY_FILE=os.path.join(BASE,'categories.json')
 INVENTORY_FILE=os.path.join(BASE,'phone_inventory.json')
 DEFAULT_CATEGORIES=['Indonesia','Negara Lain','Belum dikategorikan']
@@ -1611,7 +1611,8 @@ def show_actions(a):
     ht=tk.Frame(head,bg=PANEL);ht.pack(side='left')
     label(ht,a['name'],13,bold=True).pack(anchor='w')
     label(ht,D.of(a)+'  ·  Akun #'+str(a['id'])+'  ·  '+account_category(a),9,DIM).pack(anchor='w')
-    first=[('Unggah lagu ke akun ini','music',lambda:quick_upload(a),'primary')] if is_soundon(a) else \
+    first=[('Sinkron akun ini (baca dari SoundOn)','sync',lambda:start_sync(only_ids=[a['id']]),'primary'),
+           ('Unggah lagu ke akun ini','music',lambda:quick_upload(a),'secondary')] if is_soundon(a) else \
           [('Isi data (Streams, Saldo, Pendapatan)','edit',lambda:edit(a),'primary'),('Buka situs '+D.of(a),'external',lambda:open_account(a),'secondary')]
     items=first+[('Ubah nama','edit',lambda:rename(a),'secondary'),
            ('Pindahkan ke distributor lain','music',lambda:move_distributor(a),'secondary'),
@@ -3380,8 +3381,12 @@ wrap=panel(table_view);wrap.pack(fill='both',expand=True)
 from account_table import AccountTable
 def _row_menu(r):
     a=r['account']
-    return [('Baca Streams',lambda:read_visible(a,'streams')),('Baca Pendengar',lambda:read_visible(a,'listeners')),
+    items=[]
+    if is_soundon(a):
+        items.append(('Sinkron akun ini',lambda:start_sync(only_ids=[a['id']])))
+    items+=[('Baca Streams',lambda:read_visible(a,'streams')),('Baca Pendengar',lambda:read_visible(a,'listeners')),
             ('Baca Saldo',lambda:read_visible(a,'balance'))]
+    return items
 # Bilah pilihan: muncul saat ada akun yang dicentang (untuk hapus sekaligus).
 sel_bar=tk.Frame(wrap,bg=UI.mix(PANEL,RED,0.08))
 sel_text=tk.StringVar()
