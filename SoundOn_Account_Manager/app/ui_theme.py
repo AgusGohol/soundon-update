@@ -36,12 +36,14 @@ def save_settings(**changes):
 
 PALETTES = {
     # Gelap: hitam-grafit dengan aksen hijau (sejak 4.17.0). PURPLE = warna aksen utama (nama token tetap).
-    'dark': dict(BG='#0a0a0b', SIDE='#0d0d0e', PANEL='#141416', CARD='#1b1b1e', CARD_HI='#242428',
-                 LINE='#2b2b30', WHITE='#f4f4f5', DIM='#a1a1aa', MUTED='#6c6c75', PURPLE='#22c55e',
-                 GREEN='#4ade80', RED='#f0435a', BLUE='#8fa8ff', AMBER='#f5b544'),
+    # PURPLE = token aksen utama (dipakai di seluruh app). Disamakan dengan konsol web
+    # "Jamal Sound": emas/amber. GREEN tetap untuk status positif (Aktif, bisa ditarik, Terkirim).
+    'dark': dict(BG='#0a0a0b', SIDE='#09090a', PANEL='#141416', CARD='#1b1b1e', CARD_HI='#242428',
+                 LINE='#2b2b30', WHITE='#f4f4f5', DIM='#a1a1aa', MUTED='#6c6c75', PURPLE='#eca23e',
+                 GREEN='#36d07a', RED='#f0435a', BLUE='#6ea8fe', AMBER='#eca23e'),
     'light': dict(BG='#eef1f7', SIDE='#ffffff', PANEL='#ffffff', CARD='#f5f7fb', CARD_HI='#eaeef5',
-                  LINE='#dfe4ee', WHITE='#18213a', DIM='#56647b', MUTED='#8692a6', PURPLE='#10b981',
-                  GREEN='#0e9f6e', RED='#dc4560', BLUE='#2b80ea', AMBER='#c98a12'),
+                  LINE='#dfe4ee', WHITE='#18213a', DIM='#56647b', MUTED='#8692a6', PURPLE='#b5790c',
+                  GREEN='#0e9f6e', RED='#dc4560', BLUE='#2b80ea', AMBER='#b5790c'),
 }
 THEME = 'light' if load_settings().get('theme') == 'light' else 'dark'
 _P = PALETTES[THEME]
@@ -51,6 +53,20 @@ PURPLE, GREEN, RED, BLUE, AMBER = _P['PURPLE'], _P['GREEN'], _P['RED'], _P['BLUE
 # Arah "angkat" permukaan (hover/tombol) dan warna untuk mempertegas teks aksen.
 INK = '#ffffff' if THEME == 'dark' else '#0b1220'
 TINT = '#ffffff' if THEME == 'dark' else '#000000'
+
+
+def _luma(hexc):
+    try:
+        h = hexc.lstrip('#')
+        r, g, b = (int(h[i:i + 2], 16) / 255.0 for i in (0, 2, 4))
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b
+    except Exception:
+        return 0.0
+
+
+# Warna teks di atas permukaan beraksen (tombol primary). Aksen emas = terang,
+# jadi teksnya gelap agar kontras (seperti tombol di konsol web).
+ON_ACCENT = '#211604' if _luma(PURPLE) > 0.55 else '#ffffff'
 
 FONT = 'Segoe UI'
 FONT_SEMI = 'Segoe UI Semibold'
@@ -307,7 +323,7 @@ class RoundButton(tk.Canvas):
                 variant = 'custom'
         self.variant = variant
         if variant == 'primary':
-            fill, hover, fgc, outline = PURPLE, mix(PURPLE, '#ffffff', 0.12), '#ffffff', ''
+            fill, hover, fgc, outline = PURPLE, mix(PURPLE, '#ffffff', 0.12), ON_ACCENT, ''
         elif variant == 'danger':
             fill, hover, fgc, outline = mix(self._bg, RED, 0.16), mix(self._bg, RED, 0.28), mix(RED, TINT, 0.25), ''
         elif variant == 'ghost':

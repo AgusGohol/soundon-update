@@ -569,3 +569,12 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
   (untuk pemetaan bila ada struktur baru).
 - Cara pakai: tutup-buka aplikasi (4.25.0), lalu Sinkron akun SoundOn; buka menu
   Notifikasi. Bila masih 0, kirim berkas notices_<akun>.json agar saya sesuaikan.
+
+4.26.0: Tampilan disamakan dengan konsol web "Jamal Sound" — aksen EMAS/AMBER.
+- Aksen utama seluruh aplikasi diganti dari hijau ke emas/amber (tombol, menu
+  aktif, grafik, chip, bilah tabel), dengan teks gelap di atas tombol amber agar
+  kontras — persis gaya konsol web.
+- Status positif tetap hijau (Aktif, bisa ditarik, Terkirim); angka turun merah.
+- Berlaku di semua halaman: Ringkasan, Daftar Akun, Lagu, Royalti, Negara,
+  Notifikasi, Bandingkan, Analytics, Penghasilan.
+- Cara pakai: tutup-buka aplikasi (pastikan 4.26.0).
