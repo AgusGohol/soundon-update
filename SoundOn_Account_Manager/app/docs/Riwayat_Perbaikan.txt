@@ -662,3 +662,13 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
   Aman: hanya bisa dibuka dari komputer ini (127.0.0.1) dengan kunci acak; tidak ada data yang dikirim ke internet.
 - Aplikasi lama tetap dipakai untuk Sinkron, Unggah, dan halaman lain. Halaman lain (Akun, Lagu, Royalti,
   Rilisan, Notifikasi, Bandingkan, Pengaturan) menyusul bertahap di tampilan baru.
+
+4.36.0: Tampilan baru (beta) — halaman Akun dan Lagu kini tersedia.
+- Menu Akun dan Lagu di tampilan baru sudah bisa dibuka (sebelumnya bertanda "segera").
+- Akun: 4 kartu ringkasan (Streams, Pendengar, Saldo, Perlu perhatian), tabel semua akun dengan status sinkron,
+  batang streams, pendengar, jumlah lagu/artis/HP, saldo, dan grafik 14 hari. Filter kategori (Indonesia,
+  Amerika Serikat, dst.), pencarian nama/ID, dan urutan (termasuk "Perlu perhatian dulu"). Klik baris untuk rincian.
+- Lagu: katalog semua lagu dari semua akun — sampul lagu, judul + versi, artis, tanggal rilis, streams, TikTok
+  (tampilan + suka), dan disimpan. Filter per akun, pencarian judul/artis/versi, urutan (termasuk Rilis terbaru).
+  Menampilkan 100 lagu dulu, tombol "Tampilkan 100 lagi" untuk sisanya.
+- Sampul lagu diambil dari alamat gambar SoundOn yang tersimpan saat Sinkron; bila kedaluwarsa, diganti huruf awal.

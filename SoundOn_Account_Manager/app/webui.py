@@ -301,6 +301,90 @@ def overview(month=None, platform='Semua Platform'):
     }
 
 
+def _spark14(a):
+    today = date.today()
+    ds = a.get('daily_streams') or {}
+    return [ds.get((today - timedelta(days=13 - i)).isoformat()) for i in range(14)]
+
+
+def accounts_page(month=None, platform='Semua Platform'):
+    """Baris halaman Akun: semua akun distributor aktif dengan angka bulan yang dipilih."""
+    dist = active_distributor()
+    accts = load_accounts(dist)
+    today = date.today()
+    month = month if (month and re.fullmatch(r'\d{4}-\d{2}', month)) else today.strftime('%Y-%m')
+    status = {}
+    for when, st, aid, _name, _note in sync_results():
+        status[aid] = (st, when)
+    rows = []
+    for a in accts:
+        r = month_record(a, month, platform) or {}
+        s_state, s_when = status.get(str(a['id']), (None, None))
+        songs = a.get('songs') or []
+        rows.append({
+            'id': a['id'], 'name': a.get('name', ''), 'category': category(a),
+            'streams': r.get('streams') if r else None, 'approx': bool(r.get('streams_approx')),
+            'listeners': r.get('listeners') if r else None, 'saves': r.get('saves') if r else None,
+            'balance': float(a.get('balance', 0) or 0) if a.get('balance_updated') else None,
+            'currency': str(a.get('currency') or 'IDR').upper(),
+            'phones': int(a.get('phone_count', 0) or 0), 'artists': int(a.get('artist_count', 0) or 0),
+            'songs': int(a.get('song_count', 0) or 0) or len(songs),
+            'status': s_state if dist == DEFAULT_DIST else ('OK' if r else None),
+            'last_sync': a.get('balance_updated') or r.get('updated') or (s_when + ':00' if s_when else None),
+            'updated': r.get('updated') if r else None,
+            'notices': sum(1 for n in (a.get('notices') or {}).get('items', []) if isinstance(n, dict) and not n.get('read'))
+            if isinstance(a.get('notices'), dict) else 0,
+            'spark': _spark14(a),
+        })
+    cats = sorted({r['category'] for r in rows}, key=str.casefold)
+    y, m = int(month[:4]), int(month[5:])
+    return {'distributor': dist, 'auto': dist == DEFAULT_DIST, 'month': month,
+            'month_label': BULAN[m - 1] + ' ' + str(y), 'rows': rows, 'categories': cats}
+
+
+def _release_iso(rel):
+    """releaseTime SoundOn ({formatted, timestamp} atau teks) -> 'YYYY-MM-DD' atau ''."""
+    try:
+        if isinstance(rel, dict):
+            f = str(rel.get('formatted') or '')
+            if len(f) >= 10 and f[4] == '-':
+                return f[:10]
+            ts = rel.get('timestamp')
+            if ts:
+                ts = int(ts)
+                return datetime.fromtimestamp(ts / 1000 if ts > 10 ** 11 else ts).strftime('%Y-%m-%d')
+        s = str(rel or '')
+        return s[:10] if re.match(r'\d{4}-\d{2}-\d{2}', s) else ''
+    except (TypeError, ValueError, OSError, OverflowError):
+        return ''
+
+
+def songs_page():
+    """Katalog lagu semua akun (dari daftar lagu yang ditangkap saat Sinkron)."""
+    dist = active_distributor()
+    accts = load_accounts(dist)
+    out = []
+    for a in accts:
+        for s in a.get('songs') or []:
+            if not isinstance(s, dict):
+                continue
+            cover = str(s.get('cover') or '')
+            out.append({
+                'id': s.get('songId') or '', 'album': s.get('albumId') or '',
+                'title': s.get('title') or '(tanpa judul)', 'version': s.get('version') or '',
+                'artist': s.get('artist') or '', 'account': a.get('name', ''), 'account_id': a['id'],
+                'release': _release_iso(s.get('release')),
+                'cover': cover if cover.startswith('https://') else '',
+                'streams': int(s.get('stream', 0) or 0), 'listeners': int(s.get('listeners', 0) or 0),
+                'saves': int(s.get('saves', 0) or 0), 'tiktok_videos': int(s.get('tiktok_videos', 0) or 0),
+                'tiktok_views': int(s.get('tiktok_views', 0) or 0), 'tiktok_likes': int(s.get('tiktok_likes', 0) or 0),
+            })
+    updated = [a.get('songs_updated') for a in accts if a.get('songs') and a.get('songs_updated')]
+    return {'distributor': dist, 'auto': dist == DEFAULT_DIST, 'songs': out,
+            'accounts': [{'id': a['id'], 'name': a.get('name', '')} for a in accts if a.get('songs')],
+            'account_count': len(accts), 'updated': max(updated) if updated else None}
+
+
 def available_months(n=12):
     t = date.today()
     keys = month_keys(n, t)[::-1]
@@ -324,7 +408,7 @@ class _Handler(BaseHTTPRequestHandler):
         self.send_header('Referrer-Policy', 'no-referrer')
         self.send_header('Content-Security-Policy',
                          "default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; "
-                         "img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'")
+                         "img-src 'self' data: https:; connect-src 'self'; frame-ancestors 'none'")
         self.end_headers()
         self.wfile.write(data)
 
@@ -348,6 +432,11 @@ class _Handler(BaseHTTPRequestHandler):
             if url.path == '/api/overview':
                 plat = (q.get('platform') or ['Semua Platform'])[0]
                 return self._send(200, json.dumps(overview((q.get('month') or [None])[0], plat), ensure_ascii=False))
+            if url.path == '/api/accounts':
+                plat = (q.get('platform') or ['Semua Platform'])[0]
+                return self._send(200, json.dumps(accounts_page((q.get('month') or [None])[0], plat), ensure_ascii=False))
+            if url.path == '/api/songs':
+                return self._send(200, json.dumps(songs_page(), ensure_ascii=False))
             if url.path == '/api/meta':
                 return self._send(200, json.dumps({'months': available_months(), 'stamp': data_stamp(),
                                                    'version': self.server.app_version}, ensure_ascii=False))
