@@ -578,3 +578,11 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
 - Berlaku di semua halaman: Ringkasan, Daftar Akun, Lagu, Royalti, Negara,
   Notifikasi, Bandingkan, Analytics, Penghasilan.
 - Cara pakai: tutup-buka aplikasi (pastikan 4.26.0).
+
+4.27.0: Struktur menu disamakan dengan konsol web (tahap A).
+- Menu utama berurutan seperti konsol: Ringkasan, Akun, Lagu, Royalti, Notifikasi,
+  Bandingkan. "Dashboard" kini bernama "Ringkasan", "Daftar Akun" -> "Akun".
+- Analytics, Penghasilan, Negara dipindah ke grup "LAINNYA"; Inventaris HP &
+  Pengaturan tetap di "UMUM". Semua halaman tetap bisa diakses.
+- Berikutnya: halaman Rilisan, Royalti lengkap, dan Negara/Lagu teratas jadi
+  bagian di dalam Ringkasan.

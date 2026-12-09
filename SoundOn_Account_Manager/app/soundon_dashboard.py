@@ -52,7 +52,7 @@ import ui_theme as UI
 from date_picker import PeriodButton, MonthButton
 from ui_theme import (bg_of, BG, SIDE, PANEL, CARD, LINE, WHITE, DIM, MUTED, PURPLE, GREEN, RED, BLUE, AMBER,
                       FONT, RoundedPanel, RoundButton, icon_badge, avatar, pill, menu_button, ACCENTS)
-APP_VERSION='4.26.0'
+APP_VERSION='4.27.0'
 CATEGORY_FILE=os.path.join(BASE,'categories.json')
 INVENTORY_FILE=os.path.join(BASE,'phone_inventory.json')
 DEFAULT_CATEGORIES=['Indonesia','Negara Lain','Belum dikategorikan']
@@ -2997,6 +2997,11 @@ def render_active_page():
         label(loc,'Backup JSON tidak mencakup profil Chrome. Pembaruan aplikasi tidak menyentuh folder data.',9,DIM).pack(anchor='w',pady=(8,0))
 
 PER_DISTRIBUTOR_PAGES=('Dashboard','Daftar Akun','Analytics','Penghasilan','Bandingkan','Lagu','Negara','Royalti','Notifikasi')
+# Label tampilan menu/judul (kunci internal tetap, agar tak merusak logika halaman).
+# Disamakan dengan konsol web: Dashboard->Ringkasan, Daftar Akun->Akun.
+PAGE_LABELS={'Dashboard':'Ringkasan','Daftar Akun':'Akun'}
+def page_label(name):
+    return PAGE_LABELS.get(name,name)
 def page_subtitle_text(name):
     d=ACTIVE_DIST[0]
     return {'Semua Distributor':'Ringkasan gabungan semua distributor. Klik kartu distributor untuk membuka halamannya.',
@@ -3068,7 +3073,7 @@ def switch_page(name):
         if not dash.winfo_manager():dash.pack(fill='both',expand=True)
         refresh()
         return
-    page_title.configure(text=name)
+    page_title.configure(text=page_label(name))
     page_subtitle.configure(text=page_subtitle_text(name))
     # Sembunyikan Dashboard sepenuhnya (bukan ditimpa) agar tidak ada sisa gambar.
     if dash.winfo_manager():dash.pack_forget()
@@ -3121,7 +3126,7 @@ label(_brand_text,'Dashboard',15,bold=True).pack(anchor='w')
 label(_brand_text,'Distributor Musik',9,DIM).pack(anchor='w')
 nav=tk.Frame(sidebar,bg=SIDE);nav.pack(fill='x',padx=12)
 def _nav(parent,title,icon_name):
-    control=UI.NavItem(parent,title,icon_name,lambda title=title:switch_page(title))
+    control=UI.NavItem(parent,page_label(title),icon_name,lambda title=title:switch_page(title))
     control.pack(fill='x',pady=2)
     control.set_active(title=='Dashboard')
     nav_controls[title]=control
@@ -3143,7 +3148,12 @@ def update_distributor_chrome():
         for w in hero_actions.winfo_children():w.pack_forget()
         for w in (_hero_soundon if is_soundon() else _hero_manual):w.pack(side='left',padx=(0,8))
     except NameError:pass
-for title,icon_name in [('Dashboard','home'),('Daftar Akun','users'),('Analytics','chart'),('Penghasilan','wallet'),('Bandingkan','pulse'),('Lagu','headphones'),('Negara','globe'),('Royalti','coins'),('Notifikasi','info')]:
+# Urutan menu utama disamakan dengan konsol web: Ringkasan, Akun, Lagu, Royalti,
+# Notifikasi, Bandingkan. (Rilisan & Log sinkron menyusul di tahap berikutnya.)
+for title,icon_name in [('Dashboard','home'),('Daftar Akun','users'),('Lagu','headphones'),('Royalti','coins'),('Notifikasi','info'),('Bandingkan','pulse')]:
+    _nav(nav,title,icon_name)
+label(nav,'LAINNYA',8,MUTED,bold=True).pack(anchor='w',padx=12,pady=(14,4))
+for title,icon_name in [('Analytics','chart'),('Penghasilan','wallet'),('Negara','globe')]:
     _nav(nav,title,icon_name)
 label(nav,'UMUM',8,MUTED,bold=True).pack(anchor='w',padx=12,pady=(14,4))
 for title,icon_name in [('Inventaris HP','phone'),('Pengaturan','gear')]:
