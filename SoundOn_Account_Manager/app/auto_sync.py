@@ -1482,6 +1482,112 @@ class Syncer:
                         summary[key].append((a, note))
         return summary
 
+    # ------------------------------------------------------------ penemuan (discovery)
+    def discover(self, a, url, seconds=180):
+        """Mode penemuan untuk distributor mana pun (bukan khusus SoundOn):
+        buka situs distributor, lalu rekam SEMUA endpoint JSON + kartu angka yang terlihat
+        selama `seconds` detik sambil pengguna login & membuka halaman statistik/earnings,
+        kemudian tulis berkas diagnostik. Tidak mengandaikan struktur halaman apa pun.
+        Mengembalikan (status, keterangan, path_berkas_atau_None)."""
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as pw:
+            return self._discover_one(pw, a, url, seconds)
+
+    def _discover_one(self, pw, a, url, seconds):
+        if not self.ready(a):
+            # Untuk penemuan, Chrome selalu dibuka dengan jendela (pengguna harus login & menavigasi).
+            self._launch(a, hidden=False)
+        browser = page = None
+        captured, cap_urls = [], []
+
+        def _grab(resp):
+            try:
+                url_l = (resp.url or '').lower()
+                ct = (resp.headers or {}).get('content-type', '').lower()
+                if ('json' not in ct and not url_l.endswith('.json')) or url_l.endswith('.js'):
+                    return
+                if len(captured) >= 400:
+                    return
+                body = resp.text()
+                if body and 2 < len(body) < 4_000_000:
+                    captured.append(body)
+                    cap_urls.append(resp.url or '')
+            except Exception:
+                pass
+        try:
+            browser = pw.chromium.connect_over_cdp('http://127.0.0.1:%d' % self.port_for(a), timeout=15000)
+            ctx = browser.contexts[0] if browser.contexts else None
+            if ctx is None:
+                raise RuntimeError('Profil Chrome belum siap.')
+            page = ctx.pages[0] if ctx.pages else ctx.new_page()
+            page.on('response', _grab)
+            try:
+                page.bring_to_front()
+            except Exception:
+                pass
+            if url:
+                try:
+                    page.goto(url, wait_until='domcontentloaded', timeout=60000)
+                except Exception:
+                    pass
+            self.log('  penemuan %s: Chrome dibuka. Login lalu buka halaman statistik/earnings Anda.' % a.get('name', ''))
+            waited, last = 0, 0
+            while waited < seconds:
+                if self.should_stop():
+                    self.log('  penemuan %s: dihentikan pengguna setelah %d dtk.' % (a.get('name', ''), waited))
+                    break
+                self._sleep(1.0)
+                waited += 1
+                if waited - last >= 15:
+                    last = waited
+                    try:
+                        self.on_progress(waited, seconds, a)
+                    except Exception:
+                        pass
+                    self.log('  penemuan %s: %d/%d dtk · %d endpoint JSON tertangkap'
+                             % (a.get('name', ''), waited, seconds, len(captured)))
+            # Ringkasan kartu angka yang terlihat (membantu pemetaan).
+            try:
+                cards = page.evaluate(ALL_CARDS_JS) or []
+            except Exception:
+                cards = []
+            if cards:
+                self.log('  [DIAG %s] kartu di layar (%d):' % (a.get('name', ''), len(cards)))
+                for c in cards[:30]:
+                    self.log('    • %s = %s' % (c.get('label', ''), c.get('value', '')))
+            try:
+                eps = endpoint_report(cap_urls, captured)
+                self.log('  [DIAG %s] endpoint JSON (%d unik):' % (a.get('name', ''), len(eps)))
+                for path, mr in eps:
+                    tail = (' → ' + ', '.join('%s=%s' % (k, v) for k, v in list(mr.items())[:10])) if mr else ''
+                    self.log('    ◦ %s%s' % (path, tail))
+            except Exception:
+                pass
+            if not captured:
+                return 'gagal', ('tidak ada data JSON tertangkap — pastikan Anda sudah login dan '
+                                 'membuka halaman statistik/earnings sebelum waktu habis'), None
+            ddir = os.path.join(os.path.expanduser('~'), 'SoundOnAccounts', 'diagnostics')
+            os.makedirs(ddir, exist_ok=True)
+            dist = re.sub(r'[^\w.-]+', '_', str(a.get('distributor', 'dist'))).strip('_') or 'dist'
+            safe = re.sub(r'[^\w.-]+', '_', str(a.get('name', a.get('id', 'akun')))).strip('_') or 'akun'
+            fpath = os.path.join(ddir, 'endpoints_%s_%s_%s.json'
+                                 % (dist, safe, datetime.now().strftime('%Y%m%d-%H%M%S')))
+            n = dump_endpoints(cap_urls, captured, fpath)
+            self.log('  penemuan %s: %d endpoint ditulis ke %s' % (a.get('name', ''), n, fpath))
+            return 'ok', 'tertangkap %d endpoint JSON, %d kartu layar' % (n, len(cards)), fpath
+        finally:
+            try:
+                if page is not None:
+                    page.remove_listener('response', _grab)
+            except Exception:
+                pass
+            # Jangan tutup Chrome: biarkan terbuka agar pengguna bisa melanjutkan; hanya lepas koneksi CDP.
+            try:
+                if browser is not None:
+                    browser.close()
+            except Exception:
+                pass
+
     def _round(self, accounts, summary, again=False):
         """Sinkron satu putaran, satu per satu atau beberapa Chrome bersamaan (workers).
         Mengembalikan False bila dihentikan pengguna."""

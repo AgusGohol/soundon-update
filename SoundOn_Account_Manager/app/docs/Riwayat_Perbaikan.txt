@@ -504,3 +504,8 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
 - Semua distributor memakai layout baru: KPI (Streams/Pendengar/Disimpan/Saldo), bagian Streaming, TikTok, Penghasilan, Per toko, Sinkron.
 - Teks placeholder dibuat umum (tidak lagi menyebut "SoundOn") sehingga wajar untuk distributor mana pun.
 - Fitur baca-otomatis (sinkron) masih khusus SoundOn; distributor lain diisi lewat Data. Sinkron otomatis per situs akan ditambahkan bertahap (perlu tangkapan diagnostik tiap situs).
+
+4.15.0: "Rekam data situs" — alat penemuan data untuk distributor non-SoundOn (dasar sinkron otomatis per situs).
+- Daftar Akun → pilih akun distributor (mis. DistroKid) → ⋯ Aksi → "Rekam data situs (untuk sinkron otomatis)".
+- Aplikasi membuka situs distributor; Anda login & buka halaman statistik/earnings; aplikasi merekam ±3 menit semua endpoint JSON + kartu angka, lalu menulis berkas di SoundOnAccounts\diagnostics.
+- Kirim berkas itu ke pengembang untuk mengaktifkan sinkron otomatis distributor tersebut (bertahap, mulai DistroKid).

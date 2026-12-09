@@ -52,7 +52,7 @@ import ui_theme as UI
 from date_picker import PeriodButton, MonthButton
 from ui_theme import (bg_of, BG, SIDE, PANEL, CARD, LINE, WHITE, DIM, MUTED, PURPLE, GREEN, RED, BLUE, AMBER,
                       FONT, RoundedPanel, RoundButton, icon_badge, avatar, pill, menu_button, ACCENTS)
-APP_VERSION='4.14.0'
+APP_VERSION='4.15.0'
 CATEGORY_FILE=os.path.join(BASE,'categories.json')
 INVENTORY_FILE=os.path.join(BASE,'phone_inventory.json')
 DEFAULT_CATEGORIES=['Indonesia','Negara Lain','Belum dikategorikan']
@@ -793,6 +793,69 @@ def ask_month_and_sync():
         w.destroy();start_sync(periods=[month_period(y,m)])
     button(acts,'Mulai sinkron',go,True,icon='sync').pack(side='right')
     button(acts,'Batal',w.destroy,variant='ghost').pack(side='right',padx=6)
+
+def start_discovery(a):
+    """Mode penemuan untuk distributor non-SoundOn: buka situsnya, rekam semua endpoint
+    JSON + kartu angka sambil pengguna login & membuka halaman statistik, lalu tulis berkas
+    diagnostik untuk dipetakan (dasar sinkron otomatis per situs)."""
+    if _sync_state['running']:
+        messagebox.showinfo('Sedang berjalan','Sinkron/penemuan sedang berjalan: '+_sync_state['text'],parent=root);return
+    dist=D.of(a)
+    url=D.url_for(dist)
+    secs=180
+    if not messagebox.askyesno('Rekam data situs — '+dist,
+        f'Aplikasi akan membuka situs {dist} di Chrome akun "{a["name"]}".\n\n'
+        f'1) Login bila diminta.\n'
+        f'2) Buka halaman STATISTIK / ANALYTICS / EARNINGS Anda (yang menampilkan angka streams, dll.).\n'
+        f'3) Biarkan terbuka ± {secs//60} menit; aplikasi merekam data situs secara otomatis.\n\n'
+        f'Setelah selesai, kirim berkas yang dibuat kepada pengembang untuk mengaktifkan sinkron otomatis {dist}.\n\n'
+        f'Mulai sekarang?',parent=root):
+        return
+    _sync_state.update(running=True,stop=False)
+    _set_sync_status(f'Rekam data {dist} · {a["name"]} — buka halaman statistik Anda…')
+    result={}
+    syncer=auto_sync.Syncer(start=date.today(),end=date.today(),periods=[(date.today(),date.today())],
+        platform='Semua Platform',open_closed=True,chrome_path=chrome_path,profile_dir=profile,
+        port_for=port_for,ready=debugger_ready,read_card=_read_card_any,parse_number=parse_streams_display,
+        on_progress=lambda i,n,acc:ui_call(lambda:_set_sync_status(f'Rekam data {dist} · {i}/{n} dtk — buka halaman statistik Anda…')),
+        on_result=lambda acc,r:None,should_stop=lambda:_sync_state['stop'],log=_sync_log)
+    def worker():
+        try:
+            status,note,path=syncer.discover(a,url,seconds=secs);result.update(status=status,note=note,path=path,error=None)
+        except Exception as exc:
+            err=str(exc)
+            if 'No module named' in err and 'playwright' in err:err='Playwright belum terpasang. Jalankan app\\install_dependencies.bat.'
+            _sync_log('ERROR penemuan: '+err);result.update(status='gagal',note=err,path=None,error=err)
+        ui_call(lambda:_finish_discovery(dist,result))
+    threading.Thread(target=worker,daemon=True).start()
+
+def _finish_discovery(dist,result):
+    _sync_state['running']=False
+    stamp=datetime.now().strftime('%d/%m %H:%M')
+    if result.get('status')=='ok':
+        _set_sync_status(f'Rekam data {dist} selesai ({stamp}): {result.get("note","")}')
+        path=result.get('path') or ''
+        folder=os.path.dirname(path)
+        w=tk.Toplevel(root);w.title('Rekam data situs selesai');w.configure(bg=PANEL);w.transient(root);w.resizable(False,False)
+        body=tk.Frame(w,bg=PANEL);body.pack(padx=22,pady=18,fill='both')
+        label(body,'Rekam data situs selesai',14,bold=True).pack(anchor='w')
+        label(body,f'{dist}: {result.get("note","")}.',10,justify='left',wraplength=520).pack(anchor='w',pady=(8,0))
+        label(body,'Berkas tersimpan di:',9,DIM).pack(anchor='w',pady=(10,0))
+        label(body,path,9,justify='left',wraplength=520).pack(anchor='w')
+        label(body,'Kirim berkas ini kepada pengembang untuk mengaktifkan sinkron otomatis '+dist+'.',9,DIM,justify='left',wraplength=520).pack(anchor='w',pady=(10,0))
+        acts=tk.Frame(body,bg=PANEL);acts.pack(fill='x',pady=(16,0))
+        def openfolder():
+            try:os.startfile(folder)
+            except Exception:
+                try:subprocess.Popen(['xdg-open',folder])
+                except Exception:pass
+        button(acts,'Buka folder berkas',openfolder,True,icon='external').pack(side='right')
+        button(acts,'Tutup',w.destroy,variant='ghost').pack(side='right',padx=6)
+    else:
+        _set_sync_status(f'Rekam data {dist} gagal ({stamp}): {result.get("note","")}')
+        messagebox.showinfo('Rekam data situs',f'Belum berhasil menangkap data {dist}.\n\n{result.get("note","")}\n\n'
+                            'Coba lagi: pastikan Anda login dan membuka halaman statistik/earnings sebelum waktu habis.',parent=root)
+    refresh()
 
 def start_sync(auto=False,periods=None,only_ids=None,plat=None):
     """Baca Streams & Pendengar semua akun dari Analytics SoundOn (di latar belakang).
@@ -1616,7 +1679,9 @@ def show_actions(a):
     label(ht,D.of(a)+'  ·  Akun #'+str(a['id'])+'  ·  '+account_category(a),9,DIM).pack(anchor='w')
     first=[('Sinkron akun ini (baca dari SoundOn)','sync',lambda:start_sync(only_ids=[a['id']]),'primary'),
            ('Unggah lagu ke akun ini','music',lambda:quick_upload(a),'secondary')] if is_soundon(a) else \
-          [('Isi data (Streams, Saldo, Pendapatan)','edit',lambda:edit(a),'primary'),('Buka situs '+D.of(a),'external',lambda:open_account(a),'secondary')]
+          [('Isi data (Streams, Saldo, Pendapatan)','edit',lambda:edit(a),'primary'),
+           ('Rekam data situs (untuk sinkron otomatis)','sync',lambda:start_discovery(a),'secondary'),
+           ('Buka situs '+D.of(a),'external',lambda:open_account(a),'secondary')]
     items=first+[('Ubah nama','edit',lambda:rename(a),'secondary'),
            ('Pindahkan ke distributor lain','music',lambda:move_distributor(a),'secondary'),
            ('Atur jumlah HP, artis & lagu','grid',lambda:edit_account_counts(a),'secondary'),
