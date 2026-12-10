@@ -52,7 +52,7 @@ import ui_theme as UI
 from date_picker import PeriodButton, MonthButton
 from ui_theme import (bg_of, BG, SIDE, PANEL, CARD, LINE, LINE_SOFT, HOVER, WHITE, DIM, MUTED, PURPLE, GREEN, RED, BLUE, AMBER,
                       FONT, RoundedPanel, RoundButton, icon_badge, avatar, pill, menu_button, ACCENTS)
-APP_VERSION='4.42.0'
+APP_VERSION='4.43.0'
 CATEGORY_FILE=os.path.join(BASE,'categories.json')
 INVENTORY_FILE=os.path.join(BASE,'phone_inventory.json')
 DEFAULT_CATEGORIES=['Indonesia','Negara Lain','Belum dikategorikan']
@@ -782,6 +782,7 @@ METRIC_LABELS = {
 # ---------------------------------------------------------------- sinkron otomatis
 import auto_sync
 import transactions as TX
+import login_store as LS
 SYNC_LOG=os.path.join(BASE,'sync_log.txt')
 _sync_state={'running':False,'stop':False,'text':''}
 
@@ -798,6 +799,7 @@ def sync_settings():
             'retry_failed':bool(st.get('sync_retry_failed',True)),
             'transactions':bool(st.get('sync_transactions',True)),
             'workers':_sync_workers(st.get('sync_workers',1)),'hidden':bool(st.get('sync_hidden',True)),
+            'auto_login':bool(st.get('sync_auto_login',True)),
             'last_date':st.get('sync_last_date',''),'last_summary':st.get('sync_last_summary','')}
 
 def _sync_log(text):
@@ -955,7 +957,7 @@ def start_sync(auto=False,periods=None,only_ids=None,plat=None,web=False):
         ptxt=', '.join(f'{p[0]} s.d. {p[1]}' for p in periods)
         if not messagebox.askyesno('Sinkron semua akun',f'Baca {what} untuk {len(targets)} akun SoundOn\nPeriode: {ptxt} · {plat}\n\n{extra}\n'
                                    f'Perkiraan waktu ± {minutes} menit. Aplikasi tetap bisa dipakai.{note}\n\nMulai sekarang?',parent=root):return
-    _sync_state.update(running=True,stop=False,periods=list(periods),plat=plat,web=web,i=0,n=len(targets),cur='',
+    _sync_state.update(running=True,stop=False,periods=list(periods),plat=plat,web=web,i=0,n=len(targets),cur='',kind='sync',
                        started=datetime.now().strftime('%Y-%m-%d %H:%M:%S'))
     _set_sync_status(f'Sinkron dimulai · {len(targets)} akun'+(' (ulang)' if only_ids is not None else ''))
     busy=_upload_busy_accounts()
@@ -996,7 +998,9 @@ def start_sync(auto=False,periods=None,only_ids=None,plat=None,web=False):
         on_region=lambda a,row:ui_call(lambda:apply_region(a,row)),retry_failed=cfg['retry_failed'],
         workers=cfg['workers'],hidden=cfg['hidden'],
         on_transactions=(lambda a,rows:ui_call(lambda:apply_transactions(a,rows))) if cfg['transactions'] else None,
-        on_royalty=(lambda a,data:ui_call(lambda:apply_royalty(a,data))) if cfg['balance'] else None)
+        on_royalty=(lambda a,data:ui_call(lambda:apply_royalty(a,data))) if cfg['balance'] else None,
+        get_login=(lambda a:LS.get(a['id'])) if cfg['auto_login'] else None,
+        on_login=lambda a,ok,msg:LS.record_result(a['id'],ok,msg))
     def worker():
         try:summary=syncer.run(targets);error=None
         except Exception as exc:
@@ -1118,6 +1122,49 @@ def _sync_done_dialog(text,login_items):
     if login_items:
         button(acts,'Buka akun yang perlu login',lambda:open_login_accounts(login_items)).pack(side='right',padx=6)
     button(acts,'Tutup',w.destroy,variant='ghost').pack(side='right',padx=(0,6))
+
+def start_login(only_ids=None):
+    """Login otomatis (email + kata sandi tersimpan) untuk akun SoundOn, satu per satu, di latar belakang.
+    Akun yang sesinya masih aktif tidak diisi ulang. Dipanggil dari tampilan baru (thread Tk)."""
+    if _sync_state['running']:raise ValueError('Sinkron/login sedang berjalan: '+_sync_state.get('text',''))
+    saved=LS.summary()
+    targets=[a for a in soundon_list if str(a['id']) in saved]
+    if only_ids is not None:
+        wanted={str(x) for x in only_ids}
+        targets=[a for a in targets if str(a['id']) in wanted]
+    if not targets:raise ValueError('Belum ada akun SoundOn dengan data login. Impor data login lebih dulu.')
+    if not chrome_path():raise ValueError('Google Chrome tidak ditemukan.')
+    _sync_state.update(running=True,stop=False,web=True,i=0,n=len(targets),cur='',kind='login',
+                       started=datetime.now().strftime('%Y-%m-%d %H:%M:%S'))
+    _set_sync_status(f'Login otomatis dimulai · {len(targets)} akun')
+    busy=_upload_busy_accounts()
+    today=date.today()
+    syncer=auto_sync.Syncer(start=today,end=today,periods=[(today,today)],platform='Semua Platform',open_closed=True,
+        chrome_path=chrome_path,profile_dir=profile,port_for=port_for,ready=debugger_ready,read_card=_read_card_any,
+        parse_number=parse_streams_display,on_progress=lambda i,n,a:ui_call(lambda:_sync_progress(i,n,a)),
+        on_result=lambda a,r:None,should_stop=lambda:_sync_state['stop'],busy_account=lambda a:str(a['id']) in busy,
+        log=_sync_log,get_login=lambda a:LS.get(a['id']),on_login=lambda a,ok,msg:LS.record_result(a['id'],ok,msg))
+    def worker():
+        try:summary=syncer.login_all(targets,wait_manual=120);error=None
+        except Exception as exc:
+            summary=None;error=str(exc)
+            if 'No module named' in error and 'playwright' in error:error='Playwright belum terpasang. Jalankan app\\install_dependencies.bat.'
+            _sync_log('ERROR login: '+error)
+        ui_call(lambda:_finish_login(summary,error))
+    threading.Thread(target=worker,daemon=True).start()
+    return len(targets)
+
+def _finish_login(summary,error):
+    _sync_state['running']=False
+    stamp=datetime.now().strftime('%d/%m %H:%M')
+    if error:text=f'Login otomatis gagal ({stamp}): {error}'
+    else:
+        text=(f'Login otomatis {stamp}: {len(summary["ok"])} berhasil · {len(summary["sudah"])} sudah login · '
+              f'{len(summary["gagal"])} gagal · {len(summary["lewati"])} dilewati'+(' · dihentikan' if _sync_state['stop'] else ''))
+    _set_sync_status(text)
+    try:UI.save_settings(login_last_summary=text)
+    except OSError:pass
+    refresh()
 
 def stop_sync():
     if _sync_state['running']:
@@ -3519,6 +3566,13 @@ def _web_retry_count():
         _web_retry_cache.update(key=key,n=len(pending[0]) if pending else 0)
     return _web_retry_cache['n']
 
+def _web_login_count():
+    try:
+        saved=LS.summary()
+        return sum(1 for a in list(soundon_list) if str(a['id']) in saved)
+    except Exception:
+        return 0
+
 def _web_status():
     """Dibaca dari thread server (hanya membaca, tidak menyentuh Tk)."""
     cfg=sync_settings();n=len(soundon_list)
@@ -3531,7 +3585,9 @@ def _web_status():
             'started':_sync_state.get('started') if running else None,
             'last_summary':cfg['last_summary'],'last_date':cfg['last_date'],'retry_count':_web_retry_count(),
             'soundon_count':n,'per_account_minutes':round(per,2),'estimate_minutes':max(1,round(n*per)) if n else 0,
-            'options':{k:cfg[k] for k in ('balance','regions','transactions','workers','hidden','open_closed')},
+            'options':{k:cfg[k] for k in ('balance','regions','transactions','workers','hidden','open_closed','auto_login')},
+            'kind':_sync_state.get('kind','sync') if running else None,
+            'logins':_web_login_count(),
             'upload_busy':bool(um is not None and getattr(um,'busy',False)),
             'categories':list(categories),'distributors':D.names(),'active_distributor':ACTIVE_DIST[0],
             'chrome':bool(chrome_path())}
@@ -3658,6 +3714,72 @@ def _web_upload_action(act,body):
         return _run_on_tk(go)
     raise ValueError('Aksi tidak dikenal.')
 
+def _web_login_rows(rows):
+    return [{k:r[k] for k in ('line','key','email','account_id','account_name','note','problem')} for r in rows]
+
+def _web_login_action(act,body):
+    """Data login SoundOn: impor daftar, ubah per akun, hapus, dan jalankan login otomatis.
+    Kata sandi hanya masuk ke sini (dari jendela tampilan baru di PC ini) dan tidak pernah dikirim balik."""
+    def accounts():
+        return [{'id':str(a['id']),'name':a.get('name','')} for a in soundon_list]
+    if act in ('login_preview','login_import'):
+        text=body.get('text')
+        if not isinstance(text,str) or not text.strip():raise ValueError('Tempel daftar data login lebih dulu.')
+        if len(text)>300_000:raise ValueError('Daftar terlalu besar (maksimal 300 KB).')
+        def go():
+            accts=accounts()
+            rows=LS.parse_import(text,accts)
+            if act=='login_preview':
+                return {'rows':_web_login_rows(rows),'accounts':accts}
+            pick=body.get('pick') or {}
+            if not isinstance(pick,dict):raise ValueError('Pilihan akun tidak valid.')
+            ids={a['id'] for a in accts};names={a['id']:a['name'] for a in accts}
+            for r in rows:
+                chosen=pick.get(str(r['line']))
+                if isinstance(chosen,str) and chosen in ids and r['email'] and r['password'] and len(r['password'])<=LS.MAX_FIELD:
+                    # Pilihan akun dari pengguna menggantikan hasil pencocokan nama (dan catatan baris ganda).
+                    r['account_id']=chosen;r['account_name']=names[chosen];r['problem']=''
+            final={}
+            for r in rows:
+                if r['account_id'] and not r['problem'] and r['password']:final[r['account_id']]=r
+            if not final:raise ValueError('Belum ada baris yang siap disimpan. Periksa baris bertanda merah.')
+            try:n=LS.set_many([(aid,r['email'],r['password']) for aid,r in final.items()])
+            except OSError as exc:raise ValueError('Data login tidak bisa disimpan: '+str(exc))
+            skipped=sum(1 for r in rows if r['problem'] or not r['account_id'])
+            return {'message':f'Data login {n} akun disimpan'+(f' · {skipped} baris dilewati' if skipped else ''),'saved':n}
+        return _run_on_tk(go)
+    if act=='login_set':
+        email=body.get('email');pw=body.get('password')
+        if not isinstance(email,str) or not isinstance(pw,str):raise ValueError('Isi email dan kata sandi.')
+        def go():
+            a=_web_account(body)
+            if not is_soundon(a):raise ValueError('Login otomatis hanya untuk akun SoundOn.')
+            try:LS.set_login(a['id'],email,pw)
+            except OSError as exc:raise ValueError('Data login tidak bisa disimpan: '+str(exc))
+            return {'message':f'Data login "{a["name"]}" disimpan.'}
+        return _run_on_tk(go)
+    if act=='login_get_email':
+        def go():
+            a=_web_account(body)
+            return {'email':LS.email_of(a['id'])}
+        return _run_on_tk(go)
+    if act=='login_remove':
+        def go():
+            a=_web_account(body)
+            try:gone=LS.remove(a['id'])
+            except OSError as exc:raise ValueError('Data login tidak bisa diubah: '+str(exc))
+            if not gone:raise ValueError('Akun ini belum punya data login.')
+            return {'message':f'Data login "{a["name"]}" dihapus.'}
+        return _run_on_tk(go)
+    if act=='login_run':
+        ids=body.get('ids')
+        if ids is not None and (not isinstance(ids,list) or not ids or len(ids)>500):raise ValueError('Daftar akun tidak valid.')
+        def go():
+            n=start_login([str(x) for x in ids] if ids else None)
+            return {'message':f'Login otomatis dimulai · {n} akun'}
+        return _run_on_tk(go)
+    raise ValueError('Aksi tidak dikenal.')
+
 def _web_action(body):
     """Dipanggil dari thread server; validasi di sini, perubahan dijalankan di thread Tk."""
     act=body.get('action')
@@ -3709,6 +3831,8 @@ def _web_action(body):
         return _run_on_tk(go)
     if act.startswith('upload_'):
         return _web_upload_action(act,body)
+    if act.startswith('login_'):
+        return _web_login_action(act,body)
     if act=='account_add':
         name=_web_text(body,'name',80);cat=_web_text(body,'category',40)
         dist=body.get('distributor') or ACTIVE_DIST[0]

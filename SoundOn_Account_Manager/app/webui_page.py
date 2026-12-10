@@ -569,6 +569,20 @@ svg .ln.glow{filter:drop-shadow(0 4px 6px color-mix(in srgb,var(--c) 45%,transpa
 .up-log .ph{display:flex;align-items:flex-start;justify-content:space-between}
 .set .num2{width:74px;height:34px;border:1px solid var(--line);border-radius:10px;text-align:center;font:inherit;font-weight:650;background:rgba(255,255,255,.85)}
 .modal.wide{width:min(880px,100%)}
+.hacts{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.lk{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:620;color:var(--accent);margin-top:4px}
+.lk.bad{color:var(--red)}
+.lbox{display:flex;align-items:center;gap:12px;margin-top:16px;padding:12px 14px;border-radius:14px;background:var(--soft)}
+.lbox .lic{width:34px;height:34px;border-radius:11px;display:grid;place-items:center;background:var(--accent-soft);color:var(--accent);flex:none}
+.lbox.bad .lic{background:var(--red-soft);color:var(--red)}
+.lbox .tx{flex:1;min-width:0}.lbox .tx b{display:block;font-size:13.5px}
+.lbox .tx small{display:block;color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis}
+.pwrow{display:flex;gap:8px}.pwrow input{flex:1}
+.lp-grid{display:grid;grid-template-columns:46px minmax(0,1.1fr) minmax(0,1.3fr) minmax(0,1.4fr) minmax(0,1fr);gap:10px;align-items:center}
+#liPrev .tr{padding:9px 12px}#liPrev select{width:100%;height:34px;border:1px solid var(--line);border-radius:10px;padding:0 8px;font:inherit;font-size:13px;background:#fff}
+#liPrev{max-height:320px;overflow:auto;margin-top:14px;border:1px solid var(--line);border-radius:14px}
+.lirow{display:flex;gap:10px;align-items:center;margin-top:10px;flex-wrap:wrap}
+@media (max-width:700px){.lp-grid{grid-template-columns:34px minmax(0,1fr) minmax(0,1fr)}.lp-grid .c-key,.lp-grid .c-mail{display:none}}
 .ed-tabs{margin:14px 0 4px}
 .ed-pane{display:none}
 .ed-pane.on{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 16px;margin-top:14px;animation:fadein .25s ease both}
@@ -682,7 +696,8 @@ svg .ln.glow{filter:drop-shadow(0 4px 6px color-mix(in srgb,var(--c) 45%,transpa
     <div class="page" id="pg-akun" hidden>
       <section class="hero">
         <div><h1>Akun <em>Anda</em></h1><div class="sub" id="akSub">&nbsp;</div></div>
-        <button class="btn primary" id="akAdd"></button>
+        <div class="hacts"><button class="btn ghost" id="akLogin"></button><button class="btn" id="akLoginAll"></button>
+          <button class="btn primary" id="akAdd"></button></div>
       </section>
       <section class="grid kpis" id="akKpis"></section>
       <div class="card tablecard">
@@ -1039,6 +1054,7 @@ const tglPanjang = s => {
 
 /* ---------- icons (garis 1.8px, 24x24) */
 const P = {
+  key:'<circle cx="7.5" cy="15.5" r="4.5"/><path d="m10.7 12.3 9.8-9.8"/><path d="m16 7 3 3"/><path d="m18.5 4.5 2 2"/>',
   phone:'<rect x="6.5" y="2.5" width="11" height="19" rx="2.6"/><path d="M10.5 18.5h3"/>',
   pie:'<path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M15 3.5A8 8 0 0 1 20.5 9H15z"/>',
   owner:'<circle cx="12" cy="8" r="3.6"/><path d="M4.5 20.5c.9-3.9 3.9-6 7.5-6s6.6 2.1 7.5 6"/><path d="m17.5 3.5 1 2 2 .3-1.5 1.4.4 2-1.9-1-1.9 1 .4-2-1.5-1.4 2-.3z"/>',
@@ -1378,6 +1394,7 @@ function openAccount(id, obj) {
     <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px">
       <b>Streams 14 hari terakhir</b><small style="color:var(--muted)">total ${num(total14)}</small></div>
     <div style="display:flex;gap:6px">${bars}</div>
+    ${auto ? loginBox(a.login) : ''}
     <div class="acts">
       <button class="btn primary" id="maEdit">${ic('pencil', 15, 2)}Edit akun</button>
       ${auto ? `<button class="btn" id="maSync">${ic('sync', 15, 2)}Sinkron akun ini</button>` : ''}
@@ -1391,7 +1408,168 @@ function openAccount(id, obj) {
   if (auto) {
     $('#maSync').onclick = () => openSyncModal([a.id], a.name);
     $('#maOpen').onclick = e => doAction({action: 'account_open', id: a.id}, e.currentTarget);
+    $('#maLogin').onclick = () => openLoginEdit(a);
+    const lr = $('#maLoginRun');
+    if (lr) lr.onclick = async e => {
+      if (APP && APP.running) { toast('Tunggu sinkron/login yang sedang berjalan selesai.'); return; }
+      try { await doAction({action: 'login_run', ids: [a.id]}, e.currentTarget, 'Memulai…'); closeModal(); } catch (x) {}
+    };
   }
+}
+function loginTag(l) {
+  if (!l) return '';
+  const bad = l.last && !l.last.ok;
+  const tip = l.email + (l.last ? ' · ' + (l.last.ok ? 'berhasil' : 'gagal: ' + l.last.msg) + ' · ' + l.last.at : ' · belum pernah dipakai');
+  return `<small class="lk ${bad ? 'bad' : ''}" title="${esc(tip)}">${ic('key', 12, 2.2)}${bad ? 'Login otomatis gagal' : 'Login otomatis'}</small>`;
+}
+function loginBox(l) {
+  const bad = l && l.last && !l.last.ok;
+  const sub = !l ? 'Simpan email + kata sandi SoundOn agar akun ini login sendiri saat sesinya habis.'
+    : esc(l.email) + (l.last ? ' · ' + (l.last.ok ? 'terakhir berhasil' : 'gagal: ' + esc(l.last.msg)) + ' · ' + esc(l.last.at) : ' · belum pernah dipakai');
+  return `<div class="lbox ${bad ? 'bad' : ''}"><span class="lic">${ic('key', 17, 2)}</span>
+    <div class="tx"><b>${!l ? 'Belum ada data login' : bad ? 'Login otomatis gagal' : 'Login otomatis aktif'}</b><small title="${sub.replace(/"/g, '&quot;')}">${sub}</small></div>
+    ${l ? `<button class="btn ghost" id="maLoginRun">${ic('sync', 14, 2)}Login sekarang</button>` : ''}
+    <button class="btn ghost" id="maLogin">${l ? 'Ubah' : 'Atur'}</button></div>`;
+}
+function afterLoginChange() {
+  load(true);
+  pollApp();
+}
+function needApp() {
+  if (!APP || !APP.connected) { toast('Aplikasi utama tidak terhubung. Buka tampilan ini dari aplikasi SoundOn.'); return false; }
+  return true;
+}
+function openLoginEdit(a) {
+  if (!needApp()) return;
+  const has = !!a.login;
+  openModal(`<div class="mh"><span class="badge" style="background:var(--accent-soft);color:var(--accent)">${ic('key', 18, 2)}</span>
+      <div><h3>Data login · ${esc(a.name)}</h3><p>Dipakai untuk login otomatis ke SoundOn</p></div></div>
+    <div class="form">
+      <label class="fld">Email SoundOn<input id="leEmail" type="email" maxlength="254" autocomplete="off" spellcheck="false"></label>
+      <label class="fld">Kata sandi<span class="pwrow"><input id="lePw" type="password" maxlength="254" autocomplete="new-password"
+        placeholder="${has ? 'Ketik kata sandi (yang tersimpan tidak ditampilkan)' : ''}"><button class="btn ghost" id="leShow" type="button">${ic('eye', 15, 2)}</button></span></label>
+    </div>
+    <div class="facts"><div><span>${ic('check', 15, 2)}</span>Disimpan terenkripsi di PC ini (pengaman Windows) dan hanya diketik ke formulir login SoundOn di Chrome akun ini.</div></div>
+    <div class="ferr" id="leErr"></div>
+    <div class="mact">${has ? `<button class="btn ghost" id="leDel" style="color:var(--red)">${ic('trash', 15, 2)}Hapus data login</button><span class="spacer"></span>` : ''}
+      <button class="btn ghost" id="leCancel">Batal</button><button class="btn primary" id="leSave">${ic('check', 15, 2)}Simpan</button></div>`);
+  $('#leCancel').onclick = closeModal;
+  $('#leShow').onclick = () => { const i = $('#lePw'); i.type = i.type === 'password' ? 'text' : 'password'; };
+  if (has) post('/api/action', {action: 'login_get_email', id: a.id}).then(d => { if (!$('#leEmail').value) $('#leEmail').value = d.email || ''; }).catch(() => {});
+  setTimeout(() => $(has ? '#lePw' : '#leEmail').focus(), 60);
+  $('#leSave').onclick = async e => {
+    $('#leErr').textContent = '';
+    const email = $('#leEmail').value.trim(), pw = $('#lePw').value;
+    if (!email) { $('#leErr').textContent = 'Isi email SoundOn.'; return; }
+    if (!pw) { $('#leErr').textContent = 'Isi kata sandi.'; return; }
+    try { await doAction({action: 'login_set', id: a.id, email, password: pw}, e.currentTarget, 'Menyimpan…'); closeModal(); afterLoginChange(); }
+    catch (x) { $('#leErr').textContent = x.message; }
+  };
+  const del = $('#leDel');
+  if (del) del.onclick = async e => {
+    if (!del.dataset.sure) { del.dataset.sure = '1'; del.innerHTML = ic('trash', 15, 2) + 'Klik lagi untuk menghapus'; return; }
+    try { await doAction({action: 'login_remove', id: a.id}, e.currentTarget, 'Menghapus…'); closeModal(); afterLoginChange(); }
+    catch (x) { $('#leErr').textContent = x.message; }
+  };
+}
+const LI_PW_PROBLEMS = ['kata sandi kosong', 'kata sandi terlalu panjang', 'email tidak ditemukan di baris ini'];
+function openLoginImport() {
+  if (!needApp()) return;
+  const n = APP.logins || 0;
+  openModal(`<div class="mh"><span class="badge" style="background:var(--accent-soft);color:var(--accent)">${ic('key', 18, 2)}</span>
+      <div><h3>Data login SoundOn</h3><p>${n ? n + ' akun sudah punya data login · impor untuk menambah atau mengganti' : 'Impor email + kata sandi banyak akun sekaligus'}</p></div></div>
+    <div class="facts">
+      <div><span>${ic('check', 15, 2)}</span><p style="margin:0">Satu akun per baris: <b>nama akun</b> (atau ID / Account_12), <b>email</b>, <b>kata sandi</b>. Salin 3 kolom langsung dari Excel / Google Sheets, atau pisahkan dengan koma / titik koma.</p></div>
+      <div><span>${ic('check', 15, 2)}</span>Disimpan terenkripsi di PC ini dan hanya dipakai untuk login ke SoundOn. Kata sandi tidak ditampilkan lagi setelah disimpan.</div>
+    </div>
+    <label class="fld" style="margin-top:14px">Daftar data login<textarea id="liText" rows="7" spellcheck="false" autocomplete="off"
+      placeholder="James Lawrence Drulias Tiktok&#9;james@email.com&#9;kata-sandi&#10;Dian Maharani, dian@email.com, kata-sandi"></textarea></label>
+    <div class="lirow"><label class="btn ghost" style="cursor:pointer">${ic('folder', 15, 2)}Pilih berkas .csv / .txt<input type="file" id="liFile" accept=".csv,.txt,.tsv" hidden></label>
+      <small class="muted" id="liInfo"></small><span style="flex:1"></span>
+      <button class="btn primary" id="liCheck">${ic('eye', 15, 2)}Periksa daftar</button></div>
+    <div id="liPrev" style="display:none"></div>
+    <div class="ferr" id="liErr"></div>
+    <div class="mact" id="liAct" style="display:none"><small class="muted" id="liSum"></small><span class="spacer"></span>
+      <button class="btn ghost" id="liCancel">Batal</button><button class="btn primary" id="liSave">${ic('check', 15, 2)}Simpan</button></div>`);
+  $('#modal').classList.add('wide');
+  let rows = null, accts = [];
+  const text = () => $('#liText').value;
+  $('#liText').oninput = () => { rows = null; $('#liPrev').style.display = 'none'; $('#liAct').style.display = 'none'; };
+  $('#liFile').onchange = () => {
+    const f = $('#liFile').files[0]; if (!f) return;
+    if (f.size > 300000) { $('#liErr').textContent = 'Berkas terlalu besar (maksimal 300 KB).'; return; }
+    const rd = new FileReader();
+    rd.onload = () => { $('#liText').value = String(rd.result || ''); $('#liInfo').textContent = f.name; $('#liText').oninput(); $('#liCheck').click(); };
+    rd.readAsText(f);
+  };
+  const ready = r => r.email && !LI_PW_PROBLEMS.includes(r.problem) && r.pick;
+  const summarize = () => {
+    const last = {};
+    rows.forEach(r => { if (ready(r)) last[r.pick] = r.line; });
+    rows.forEach(r => r.dup = ready(r) && last[r.pick] !== r.line ? last[r.pick] : 0);
+    const ok = Object.keys(last).length, bad = rows.filter(r => !ready(r)).length;
+    rows.forEach(r => {
+      const el = document.querySelector(`#liPrev [data-st="${r.line}"]`); if (!el) return;
+      el.innerHTML = r.dup ? `<span class="chip neutral">Diganti baris ${r.dup}</span>`
+        : ready(r) ? `<span class="chip ${r.note === 'cocok sebagian' && r.pick === r.account_id ? 'warn' : 'up'}">${r.note === 'cocok sebagian' && r.pick === r.account_id ? 'Cek akunnya' : 'Siap'}</span>`
+        : `<span class="chip down" title="${esc(r.problem || 'pilih akunnya')}">${esc(LI_PW_PROBLEMS.includes(r.problem) ? r.problem : 'Pilih akunnya')}</span>`;
+    });
+    $('#liSum').textContent = `${ok} akun siap disimpan` + (bad ? ` · ${bad} baris dilewati` : '');
+    $('#liSave').disabled = !ok;
+    $('#liSave').innerHTML = ic('check', 15, 2) + (ok ? `Simpan ${ok} akun` : 'Simpan');
+  };
+  $('#liCheck').onclick = async e => {
+    $('#liErr').textContent = '';
+    if (!text().trim()) { $('#liErr').textContent = 'Tempel daftar atau pilih berkas lebih dulu.'; return; }
+    busy(e.currentTarget, true, 'Memeriksa…');
+    try {
+      const d = await post('/api/action', {action: 'login_preview', text: text()});
+      rows = d.rows; accts = d.accounts;
+      rows.forEach(r => r.pick = r.problem && !LI_PW_PROBLEMS.includes(r.problem) && !r.account_id ? '' : (r.account_id || ''));
+      if (!rows.length) { $('#liErr').textContent = 'Tidak ada baris data login yang terbaca.'; return; }
+      const opts = sel => `<option value="">— pilih akun —</option>` + accts.map(a => `<option value="${esc(a.id)}" ${a.id === sel ? 'selected' : ''}>${esc(a.name)} · #${esc(a.id)}</option>`).join('');
+      $('#liPrev').innerHTML = `<div class="tr h lp-grid"><span>Baris</span><span class="c-key">Di daftar</span><span class="c-mail">Email</span><span>Akun SoundOn</span><span>Status</span></div>` +
+        rows.map(r => `<div class="tr r lp-grid"><span class="muted">${r.line}</span>
+          <span class="c-key" title="${esc(r.key)}" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.key) || '<span class="muted">—</span>'}</span>
+          <span class="c-mail" title="${esc(r.email)}" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.email) || '<span class="muted">—</span>'}</span>
+          <span>${r.email && !LI_PW_PROBLEMS.includes(r.problem) ? `<select data-l="${r.line}">${opts(r.pick)}</select>` : '<span class="muted">—</span>'}</span>
+          <span data-st="${r.line}"></span></div>`).join('');
+      $('#liPrev').style.display = ''; $('#liAct').style.display = '';
+      $('#liPrev').querySelectorAll('select').forEach(sel => sel.onchange = () => { rows.find(r => r.line === +sel.dataset.l).pick = sel.value; summarize(); });
+      summarize();
+    } catch (x) { $('#liErr').textContent = x.message; }
+    finally { busy(e.currentTarget, false); }
+  };
+  $('#liCancel').onclick = closeModal;
+  $('#liSave').onclick = async e => {
+    $('#liErr').textContent = '';
+    const pick = {};
+    rows.forEach(r => { if (ready(r)) pick[r.line] = r.pick; });
+    try { await doAction({action: 'login_import', text: text(), pick}, e.currentTarget, 'Menyimpan…'); closeModal(); afterLoginChange(); }
+    catch (x) { $('#liErr').textContent = x.message; }
+  };
+  setTimeout(() => $('#liText').focus(), 60);
+}
+function openLoginAllModal() {
+  if (!needApp()) return;
+  if (APP.running) { toast('Tunggu sinkron/login yang sedang berjalan selesai · ' + (APP.text || '')); return; }
+  const n = APP.logins || 0;
+  if (!n) { toast('Belum ada data login. Impor data login lebih dulu.'); openLoginImport(); return; }
+  openModal(`<div class="mh"><span class="badge" style="background:var(--accent-soft);color:var(--accent)">${ic('key', 18, 2)}</span>
+      <div><h3>Login otomatis semua akun</h3><p>${n} akun SoundOn dengan data login tersimpan</p></div></div>
+    <div class="facts">
+      <div><span>${ic('check', 15, 2)}</span>Akun yang sesinya masih aktif dilewati, tidak diisi ulang.</div>
+      <div><span>${ic('check', 15, 2)}</span>Chrome akun yang tertutup dibuka diperkecil, lalu ditutup lagi.</div>
+      <div><span>${ic('check', 15, 2)}</span>Bila SoundOn meminta verifikasi, jendela Chrome akun itu muncul. Selesaikan dalam 2 menit.</div>
+      <div><span>${ic('check', 15, 2)}</span>Akun yang ditolak SoundOn (email/sandi salah) tidak dicoba ulang agar tidak terkunci.</div>
+    </div>
+    <div class="ferr" id="laErr"></div>
+    <div class="mact"><button class="btn ghost" id="laCancel">Batal</button><button class="btn primary" id="laGo">${ic('key', 15, 2)}Mulai login</button></div>
+    <p style="color:var(--muted);font-size:12px;margin:12px 0 0">Sinkron juga login sendiri saat menemukan akun "Perlu login" (Pengaturan › Sinkron otomatis).</p>`);
+  $('#laCancel').onclick = closeModal;
+  $('#laGo').onclick = async e => {
+    try { await doAction({action: 'login_run'}, e.currentTarget, 'Memulai…'); closeModal(); } catch (x) { $('#laErr').textContent = x.message; }
+  };
 }
 function closeModal() { $('#veil').classList.remove('show'); }
 $('#veil').addEventListener('click', e => { if (e.target.id === 'veil') closeModal(); });
@@ -1441,7 +1619,7 @@ function renderAkun() {
     <span class="c-no muted">${i + 1}</span>
     <div class="who"><span class="av" style="background:${colorOf[r.id]}">${esc((r.name || '?').trim().charAt(0).toUpperCase())}</span>
       <div><b title="${esc(r.name)}">${esc(r.name)}</b><small>#${esc(r.id)} · ${esc(r.category)}</small></div></div>
-    <div>${statusChip(r.status)}<small class="muted" style="display:block;font-size:11.5px;margin-top:4px">${shortTime(r.last_sync)}</small></div>
+    <div>${statusChip(r.status)}<small class="muted" style="display:block;font-size:11.5px;margin-top:4px">${shortTime(r.last_sync)}</small>${loginTag(r.login)}</div>
     <div class="num"><b>${r.streams === null ? '<span class="muted">—</span>' : num(r.streams) + (r.approx ? ' ≈' : '')}</b>
       <div class="mbar"><i style="width:${r.streams ? Math.max(3, r.streams / hi * 100) : 0}%;background:${colorOf[r.id]}"></i></div></div>
     <span class="num c-lis">${r.listeners === null || r.listeners === undefined ? '<span class="muted">—</span>' : num(r.listeners)}</span>
@@ -1481,6 +1659,7 @@ async function loadAkun(quiet) {
   $('#akOwnerCtl').style.display = own.length ? '' : 'none';
   $('#akOwner').innerHTML = `<option value="">Semua</option>` + own.map(o => `<option ${o === AK_OWNER ? 'selected' : ''}>${esc(o)}</option>`).join('') +
     `<option value="__none" ${AK_OWNER === '__none' ? 'selected' : ''}>Belum ditentukan</option>`;
+  $('#akLogin').style.display = $('#akLoginAll').style.display = AK.auto ? '' : 'none';
   renderAkCats(); renderAkun();
 }
 
@@ -1964,7 +2143,8 @@ const SYNC_OPTS = [
   ['sync_transactions', 'Baca juga Riwayat Transaksi', 'Untuk rekap pendapatan bulanan.'],
   ['sync_open_closed', 'Buka Chrome akun yang tertutup', 'Dibuka diperkecil, lalu ditutup lagi setelah dibaca.'],
   ['sync_hidden', 'Sembunyikan Chrome sinkron', 'Tanpa jendela; bila SoundOn menolak, akun itu dibaca dengan Chrome diperkecil.'],
-  ['sync_retry_failed', 'Ulangi akun yang gagal', 'Sekali lagi di akhir sinkron untuk akun yang perlu login, dilewati, atau gagal.']
+  ['sync_retry_failed', 'Ulangi akun yang gagal', 'Sekali lagi di akhir sinkron untuk akun yang perlu login, dilewati, atau gagal.'],
+  ['sync_auto_login', 'Login otomatis saat perlu login', 'Akun dengan data login tersimpan login sendiri lalu langsung dibaca. Atur di Akun › Data login.']
 ];
 function renderSettings() {
   if (!ST) return;
@@ -2157,13 +2337,26 @@ function renderTopActions() {
   ub.style.display = connected ? '' : 'none';
   if (!connected) { sb.style.display = 'none'; return; }
   sb.style.display = '';
-  sb.innerHTML = APP.running ? `<span class="spin">${ic('sync', 16, 2)}</span>Sinkron ${APP.n && APP.i ? APP.i + '/' + APP.n : '…'}` : ic('sync', 16, 2) + 'Sinkron';
+  sb.innerHTML = APP.running ? `<span class="spin">${ic('sync', 16, 2)}</span>${APP.kind === 'login' ? 'Login' : 'Sinkron'} ${APP.n && APP.i ? APP.i + '/' + APP.n : '…'}` : ic('sync', 16, 2) + 'Sinkron';
 }
+let APP_LAST_KIND = 'sync';
 function renderSyncBar() {
   const bar = $('#syncbar');
   if (!APP || !APP.connected) { bar.className = 'card syncbar'; return; }
   if (APP.running) {
     APP_SEEN_RUN = true;
+    APP_LAST_KIND = APP.kind || 'sync';
+    if (APP_LAST_KIND === 'login') {
+      const st = APP.n && APP.i > 0, pc = st ? Math.round((APP.i - 1) / APP.n * 100) : 0;
+      bar.className = 'card syncbar show fade';
+      bar.innerHTML = `<span class="sbic"><span class="spin">${ic('key', 19, 2)}</span></span>
+        <div class="sbt"><b>${APP.stopping ? 'Menghentikan login setelah akun ini…' : st ? `Login otomatis · akun ${APP.i} dari ${APP.n}` : 'Login otomatis dimulai · menyiapkan Chrome…'}</b>
+          <small>${st ? esc(APP.current) + ' · ' : ''}akun yang masih login dilewati</small>
+          <div class="pbar ${st ? '' : 'ind'}"><i style="width:${pc}%"></i></div></div>
+        ${APP.stopping ? '' : `<button class="btn ghost" id="sbStop">${ic('stop', 14, 2)}Hentikan</button>`}`;
+      const sp = $('#sbStop'); if (sp) sp.onclick = e => doAction({action: 'sync_stop'}, e.currentTarget, 'Menghentikan…');
+      return;
+    }
     const started = APP.n && APP.i > 0;
     const pct = started ? Math.round((APP.i - 1) / APP.n * 100) : 0;
     const left = APP.n ? Math.ceil((APP.n - Math.max(0, APP.i - 1)) * APP.per_account_minutes) : 0;
@@ -2174,6 +2367,19 @@ function renderSyncBar() {
         <div class="pbar ${started ? '' : 'ind'}"><i style="width:${pct}%"></i></div></div>
       ${APP.stopping ? '' : `<button class="btn ghost" id="sbStop">${ic('stop', 14, 2)}Hentikan</button>`}`;
     const st = $('#sbStop'); if (st) st.onclick = e => doAction({action: 'sync_stop'}, e.currentTarget, 'Menghentikan…');
+    return;
+  }
+  if (APP_LAST_KIND === 'login') {
+    const lt = APP.text || '';
+    if (!APP_SEEN_RUN || !lt || APP_HIDE_DONE === lt) { bar.className = 'card syncbar'; return; }
+    const lw = /gagal/i.test(lt) && !/ 0 gagal/.test(lt);
+    bar.className = 'card syncbar show fade ' + (lw ? 'warn' : 'done');
+    bar.innerHTML = `<span class="sbic">${ic(lw ? 'bell' : 'check', 19, 2)}</span>
+      <div class="sbt"><b>${lw ? 'Login otomatis selesai — ada akun yang gagal' : 'Login otomatis selesai'}</b><small>${esc(lt)}</small></div>
+      <button class="btn ghost" id="sbLog">Lihat riwayat</button>
+      <button class="btn ghost" id="sbClose" title="Tutup">${ic('x', 14, 2)}</button>`;
+    $('#sbLog').onclick = () => { location.hash = '#pengaturan'; };
+    $('#sbClose').onclick = () => { APP_HIDE_DONE = lt; renderSyncBar(); };
     return;
   }
   // Setelah sinkron selesai (yang terlihat di jendela ini): ringkasan + tombol ulangi.
@@ -3154,6 +3360,10 @@ async function init() {
   initUpload();
   $('#akAdd').innerHTML = ic('plus', 16, 2) + 'Tambah akun';
   $('#akAdd').onclick = openAddModal;
+  $('#akLogin').innerHTML = ic('key', 16, 2) + 'Data login';
+  $('#akLogin').onclick = openLoginImport;
+  $('#akLoginAll').innerHTML = ic('sync', 16, 2) + 'Login semua';
+  $('#akLoginAll').onclick = openLoginAllModal;
   $('#ovAdd').onclick = openAddModal;
   renderTopActions();
   pollApp();

@@ -232,6 +232,11 @@ def overview(month=None, platform='Semua Platform'):
         status[aid] = (st, when)
 
     days = [today - timedelta(days=13 - i) for i in range(14)]
+    try:
+        import login_store
+        logins = login_store.summary() if dist == DEFAULT_DIST else {}
+    except Exception:
+        logins = {}
     cards = []
     for a in sorted(accts, key=lambda a: (recs[str(a['id'])] or {}).get('streams', 0) or 0, reverse=True):
         r = recs[str(a['id'])] or {}
@@ -247,6 +252,7 @@ def overview(month=None, platform='Semua Platform'):
             'currency': str(a.get('currency') or 'IDR').upper(),
             'status': s_state if dist == DEFAULT_DIST else ('OK' if r else None),
             'last_sync': when or None,
+            'login': logins.get(str(a['id'])),
             'spark': [ds.get(d.isoformat()) for d in days],
         })
 
@@ -317,6 +323,11 @@ def accounts_page(month=None, platform='Semua Platform'):
     status = {}
     for when, st, aid, _name, _note in sync_results():
         status[aid] = (st, when)
+    try:
+        import login_store
+        logins = login_store.summary()
+    except Exception:
+        logins = {}
     rows = []
     for a in accts:
         r = month_record(a, month, platform) or {}
@@ -337,6 +348,7 @@ def accounts_page(month=None, platform='Semua Platform'):
             if isinstance(a.get('notices'), dict) else 0,
             'spark': _spark14(a),
             'owners': account_owners(a),
+            'login': logins.get(str(a['id'])) if dist == DEFAULT_DIST else None,
         })
     cats = sorted({r['category'] for r in rows}, key=str.casefold)
     y, m = int(month[:4]), int(month[5:])
@@ -868,7 +880,7 @@ def daily_page(aid=None, days=14):
 
 # Kunci Pengaturan yang boleh diubah dari tampilan baru (nilai sama persis dengan aplikasi lama).
 SYNC_BOOL_KEYS = ('sync_enabled', 'sync_open_closed', 'sync_balance', 'sync_regions', 'sync_transactions',
-                  'sync_hidden', 'sync_retry_failed')
+                  'sync_hidden', 'sync_retry_failed', 'sync_auto_login')
 SYNC_DEFAULTS = {k: True for k in SYNC_BOOL_KEYS}
 
 

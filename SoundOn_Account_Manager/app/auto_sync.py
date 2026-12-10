@@ -26,6 +26,29 @@ from datetime import date, datetime, timedelta
 
 ANALYTICS_URL = 'https://www.soundon.global/library/analytics'
 ROYALTY_URL = 'https://www.soundon.global/library/royalty'
+LOGIN_URL = 'https://www.soundon.global/login?lang=id&region=ID'
+# Halaman SoundOn yang mengalihkan ke /login bila sesi akun sudah habis.
+LOGIN_CHECK_URL = 'https://www.soundon.global/library/login-after?lang=id&region=ID'
+# Keadaan formulir login SoundOn (tab "Melalui Email"): formulir tampil, pesan galat, atau verifikasi.
+LOGIN_STATE_JS = r"""() => {
+  const vis = e => { if (!e) return false; const r = e.getBoundingClientRect(); const s = getComputedStyle(e);
+    return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none'; };
+  const form = [...document.querySelectorAll('input[name="username"], input[type="email"]')].some(vis);
+  let error = '';
+  for (const e of document.querySelectorAll('.semi-form-field-error-message, .semi-toast-content, [role="alert"]')) {
+    const t = (e.innerText || '').trim();
+    if (t && vis(e)) { error = t; break; }
+  }
+  const captcha = [...document.querySelectorAll('[id*="captcha" i], [class*="captcha" i], [class*="verify-wrap" i], ' +
+    'iframe[src*="verif" i], iframe[src*="captcha" i]')].some(vis);
+  return { form, error: error.slice(0, 200), captcha };
+}"""
+
+
+def is_login_url(url):
+    """True bila halaman ini halaman login SoundOn (bukan /library/login-after)."""
+    path = (urllib.parse.urlsplit(url or '').path or '').lower().rstrip('/')
+    return path.endswith('/login') or path.endswith('/signin') or path.endswith('/sign-in')
 # Halaman promosi paket SoundOn ("Plans that grow with your career") — bukan data; ditutup/dilewati.
 UPGRADE_URL = re.compile(r'/(pricing|plans?|upgrade|subscriptions?|membership|premium)(?:[/?#]|$)', re.I)
 UPGRADE_TEXT = re.compile(r'plans that grow with your career|paket yang tumbuh', re.I)
@@ -1189,7 +1212,12 @@ class Syncer:
     def __init__(self, *, start, end, platform, open_closed, chrome_path, profile_dir, port_for, ready,
                  read_card, parse_number, on_progress, on_result, should_stop, busy_account=None, log=None,
                  read_balance=None, on_balance=None, read_regions=None, on_region=None, periods=None,
-                 retry_failed=False, workers=1, hidden=False, on_transactions=None, on_royalty=None):
+                 retry_failed=False, workers=1, hidden=False, on_transactions=None, on_royalty=None,
+                 get_login=None, on_login=None):
+        # Login otomatis: get_login(akun) -> (email, kata sandi) atau None; on_login(akun, berhasil, pesan).
+        self.get_login, self.on_login = get_login, on_login
+        self._login_refused = set()           # akun yang ditolak SoundOn (sandi salah): jangan dicoba ulang
+        self._login_lock = threading.Lock()
         self.retry_failed = retry_failed      # ulang sekali akun yang belum berhasil di akhir sinkron
         self.workers = max(1, min(3, int(workers or 1)))   # jumlah Chrome yang dibaca bersamaan
         self.hidden = hidden                  # Chrome sinkron tanpa jendela (lihat _launch)
@@ -1340,6 +1368,195 @@ class Syncer:
         major = max(int(v.split('.')[0]) for v in versions)
         return ('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) '
                 'Chrome/%d.0.0.0 Safari/537.36' % major)
+
+    # ------------------------------------------------------------ login otomatis
+    def _restore_window(self, page):
+        try:
+            cdp = page.context.new_cdp_session(page)
+            wid = cdp.send('Browser.getWindowForTarget')['windowId']
+            cdp.send('Browser.setWindowBounds', {'windowId': wid, 'bounds': {'windowState': 'normal'}})
+            cdp.detach()
+            page.bring_to_front()
+        except Exception:
+            pass
+
+    @staticmethod
+    def _session_status(page):
+        """Kode HTTP API akun SoundOn dari halaman ini: 401 = belum login, 0 = tidak terbaca."""
+        try:
+            return int(page.evaluate("""() => fetch('/api/system/basic', {credentials: 'include'})
+                .then(r => r.status).catch(() => 0)""") or 0)
+        except Exception:
+            return 0
+
+    @staticmethod
+    def _login_state(page):
+        try:
+            return page.evaluate(LOGIN_STATE_JS) or {}
+        except Exception:                    # halaman sedang berpindah (mis. tepat setelah berhasil masuk)
+            return {}
+
+    def _auto_login(self, page, a, wait_manual=0):
+        """Isi formulir login SoundOn dengan data login tersimpan akun ini lalu tekan Masuk.
+        Mengembalikan (True, pesan) bila berhasil masuk, (False, alasan) bila gagal,
+        atau (None, '') bila akun ini belum punya data login. wait_manual > 0: bila SoundOn meminta
+        verifikasi, jendela Chrome ditampilkan dan ditunggu sekian detik agar pengguna menyelesaikannya."""
+        creds = self.get_login(a) if self.get_login else None
+        if not creds:
+            return None, ''
+        key = str(a.get('id'))
+        with self._login_lock:
+            if key in self._login_refused:
+                return False, 'sudah ditolak SoundOn di sinkron ini; periksa email/kata sandi'
+        email, password = creds
+        self.log('  %s: login otomatis…' % a.get('name', ''))
+        if not is_login_url(page.url):
+            page.goto(LOGIN_URL, wait_until='domcontentloaded', timeout=60000)
+        for _ in range(50):
+            self._sleep(0.5)
+            if not is_login_url(page.url) and 'login' not in (page.url or '').lower():
+                return True, 'sesi masih aktif'
+            if self._login_state(page).get('form'):
+                break
+        else:
+            return False, 'formulir login SoundOn tidak muncul'
+        try:
+            tab = page.locator('.semi-tabs-tab').first          # "Melalui Email"
+            if tab.count() and 'active' not in (tab.get_attribute('class') or ''):
+                tab.click()
+                self._sleep(0.5)
+        except SyncStopped:
+            raise
+        except Exception:
+            pass
+        page.locator('input[name="username"]:visible, input[type="email"]:visible').first.fill(email)
+        field = page.locator('input[type="password"]:visible').first
+        field.fill(password)
+        button = page.locator('form button.semi-button-primary:visible')
+        if button.count():
+            button.first.click()
+        else:
+            field.press('Enter')
+        waited, limit, asked = 0.0, 30.0, False
+        while waited < limit:
+            self._sleep(0.5)
+            waited += 0.5
+            if not is_login_url(page.url):
+                return True, 'berhasil masuk'
+            st = self._login_state(page)
+            if st.get('error'):
+                with self._login_lock:
+                    self._login_refused.add(key)
+                return False, st['error']
+            if st.get('captcha') and not asked:
+                asked = True
+                if not wait_manual:
+                    return False, ('SoundOn meminta verifikasi (captcha). Pakai "Login otomatis" di akun ini '
+                                   'agar jendela Chrome tampil, lalu selesaikan verifikasinya sekali.')
+                self.log('  %s: SoundOn meminta verifikasi — selesaikan di jendela Chrome akun ini' % a.get('name', ''))
+                self._restore_window(page)
+                limit = waited + wait_manual
+        return False, ('verifikasi belum diselesaikan' if asked else
+                       'SoundOn tidak merespons setelah tombol Masuk ditekan')
+
+    def _login_and_report(self, page, a, wait_manual=0):
+        try:
+            ok, msg = self._auto_login(page, a, wait_manual)
+        except SyncStopped:
+            raise
+        except Exception as exc:
+            ok, msg = False, str(exc).split('\n')[0][:160]
+        if ok is None:
+            return None, ''
+        self.log('  %s: login otomatis %s — %s' % (a.get('name', ''), 'berhasil' if ok else 'gagal', msg))
+        if self.on_login:
+            try:
+                self.on_login(a, ok, msg)
+            except Exception:
+                pass
+        return ok, msg
+
+    def login_all(self, accounts, wait_manual=120):
+        """Login otomatis untuk akun-akun ini (satu per satu). Akun yang sesinya masih aktif tidak diisi ulang.
+        Mengembalikan {'ok': [...], 'sudah': [...], 'gagal': [...], 'lewati': [...]} berisi (akun, catatan)."""
+        from playwright.sync_api import sync_playwright
+        summary = {'ok': [], 'sudah': [], 'gagal': [], 'lewati': []}
+        self.log('Mulai login otomatis %d akun' % len(accounts))
+        with sync_playwright() as pw:
+            for i, a in enumerate(accounts, 1):
+                if self.should_stop():
+                    break
+                self.on_progress(i, len(accounts), a)
+                try:
+                    key, note = self._login_one(pw, a, wait_manual)
+                except SyncStopped:
+                    break
+                except Exception as exc:
+                    key, note = 'gagal', str(exc).split('\n')[0][:160]
+                summary[key].append((a, note))
+                self.log('[%s] %s: %s' % ({'ok': 'OK', 'sudah': 'OK', 'gagal': 'GAGAL', 'lewati': 'LEWATI'}[key],
+                                          a.get('name', ''), note))
+        return summary
+
+    def _login_one(self, pw, a, wait_manual):
+        if self.busy_account(a):
+            return 'lewati', 'sedang dipakai Studio unggah'
+        if not (self.get_login and self.get_login(a)):
+            return 'lewati', 'belum ada data login'
+        opened_by_us = False
+        if not self.ready(a):
+            self._launch(a, hidden=False)        # jendela diperkecil: bisa ditampilkan bila ada verifikasi
+            opened_by_us = True
+        browser = page = None
+        try:
+            browser = pw.chromium.connect_over_cdp('http://127.0.0.1:%d' % self.port_for(a), timeout=15000)
+            ctx = browser.contexts[0] if browser.contexts else None
+            if ctx is None:
+                raise RuntimeError('Profil Chrome belum siap.')
+            if opened_by_us and ctx.pages:
+                page = ctx.pages[0]
+                self._minimize(page)
+            else:
+                page = self._new_background_page(browser, ctx)
+            self._watch_popups(ctx, page)
+            page.goto(LOGIN_CHECK_URL, wait_until='domcontentloaded', timeout=60000)
+            # Belum login: SoundOn mengalihkan ke /login. Masih login: halaman tetap, dan API akun menjawab
+            # selain 401. Ditunggu 6 detik agar pengalihan yang lambat tidak dikira "sudah login".
+            for i in range(60):
+                self._sleep(0.5)
+                if is_login_url(page.url):
+                    break
+                if i >= 11 and self._session_status(page) not in (0, 401):
+                    if self.on_login:
+                        try:
+                            self.on_login(a, True, 'sesi masih aktif')
+                        except Exception:
+                            pass
+                    return 'sudah', 'sudah login'
+                if i >= 11 and self._session_status(page) == 401:
+                    page.goto(LOGIN_URL, wait_until='domcontentloaded', timeout=60000)
+                    break
+            else:
+                return 'gagal', 'SoundOn tidak memuat halaman (cek koneksi internet)'
+            ok, msg = self._login_and_report(page, a, wait_manual)
+            return ('ok' if ok else 'gagal'), msg
+        finally:
+            self._unwatch_popups()
+            try:
+                if page is not None and not opened_by_us:
+                    page.close()
+            except Exception:
+                pass
+            if opened_by_us and browser is not None:
+                try:
+                    browser.new_browser_cdp_session().send('Browser.close')
+                except Exception:
+                    pass
+            try:
+                if browser is not None:
+                    browser.close()
+            except Exception:
+                pass
 
     def _launch(self, a, hidden=False):
         """Buka Chrome profil akun. hidden=True: tanpa jendela sama sekali (headless) bila versi
@@ -2006,10 +2223,19 @@ class Syncer:
             self._watch_popups(ctx, page)
             notes, oks, first_streams = [], [], None
             periods = self.periods
+            tried_login = False
             for i, (p_start, p_end) in enumerate(periods):
                 self.start, self.end = p_start, p_end
                 self._last_streams = None
                 status, note = self._read_streams(page, a)
+                if status == 'login' and not tried_login:
+                    tried_login = True
+                    ok, msg = self._login_and_report(page, a)
+                    if ok:
+                        self._last_streams = None
+                        status, note = self._read_streams(page, a)
+                    elif ok is False:
+                        note = 'Login otomatis gagal: ' + msg
                 if i == 0:
                     first_streams = self._last_streams
                 if status == 'login':
