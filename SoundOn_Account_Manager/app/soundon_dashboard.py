@@ -52,7 +52,7 @@ import ui_theme as UI
 from date_picker import PeriodButton, MonthButton
 from ui_theme import (bg_of, BG, SIDE, PANEL, CARD, LINE, LINE_SOFT, HOVER, WHITE, DIM, MUTED, PURPLE, GREEN, RED, BLUE, AMBER,
                       FONT, RoundedPanel, RoundButton, icon_badge, avatar, pill, menu_button, ACCENTS)
-APP_VERSION='4.41.0'
+APP_VERSION='4.42.0'
 CATEGORY_FILE=os.path.join(BASE,'categories.json')
 INVENTORY_FILE=os.path.join(BASE,'phone_inventory.json')
 DEFAULT_CATEGORIES=['Indonesia','Negara Lain','Belum dikategorikan']
@@ -3415,12 +3415,34 @@ for title,icon_name in [('Analytics','chart'),('Penghasilan','wallet'),('Negara'
 label(nav,UI.caps('UMUM'),8,UI.SIDE_MUTED,bold=True).pack(anchor='w',padx=12,pady=(10,3))
 for title,icon_name in [('Inventaris HP','phone'),('Pengaturan','gear')]:
     _nav(nav,title,icon_name)
-def launch_upload_manager():
+_WEB_PRIMARY=[False]   # True: tampilan baru jadi tampilan utama (Studio klasik disembunyikan)
+def _upload_manager_alive():
+    um=globals().get('upload_manager_window')
+    try:return um if um is not None and hasattr(um,'window') and um.window.winfo_exists() else None
+    except Exception:return None
+
+def launch_upload_manager(show=None):
+    """show=None: tampilkan jendela klasik kecuali tampilan baru yang jadi tampilan utama."""
     from upload_manager import show_upload_manager
     global upload_manager_window
-    if 'upload_manager_window' in globals() and upload_manager_window.window.winfo_exists():
-        upload_manager_window.window.deiconify();upload_manager_window.window.lift();return
-    upload_manager_window=show_upload_manager(root,soundon_list,BASE,open_account,port_for,debugger_ready)
+    if show is None:show=not _WEB_PRIMARY[0]
+    um=_upload_manager_alive()
+    if um is not None:
+        if show:um.show()
+        return um
+    upload_manager_window=show_upload_manager(root,soundon_list,BASE,open_account,port_for,debugger_ready,hidden=not show)
+    if not hasattr(upload_manager_window,'window'):return None      # antrean rusak: pesan sudah ditampilkan
+    upload_manager_window.web=_WEB_PRIMARY[0]
+    return upload_manager_window
+
+def _web_upload_state():
+    """Dibaca dari thread server: hanya membaca salinan yang dibuat Studio di thread Tk."""
+    um=_upload_manager_alive()
+    snap=getattr(um,'snapshot',None) if um is not None else None
+    if snap is None:
+        import upload_manager
+        snap=upload_manager.file_snapshot(BASE,list(soundon_list))
+    return snap
 _foot=tk.Frame(sidebar,bg=SIDE);_foot.pack(side='bottom',fill='x',padx=24,pady=(0,16))
 label(_foot,'Versi '+APP_VERSION,8,UI.SIDE_MUTED).pack(side='left')
 RoundButton(_foot,'Kunci',lambda:AL.lock(root),icon='key',height=26,padx=10,font_size=8,variant='side').pack(side='right')
@@ -3533,6 +3555,109 @@ def _web_account(body):
     if a is None:raise ValueError('Akun tidak ditemukan. Muat ulang halaman.')
     return a
 
+_UPLOAD_CHOICES={'instrumental':('Yes','No'),
+    'previously_released':('No, I want to distribute a new release','Yes, I want to move my music from another distributor to SoundOn'),
+    'time_mode':('Local release','Global release'),'ownership':('100%','0%','Other'),'publisher':('Yes','No'),'pro':('Yes','No'),
+    'cml':('On','Off'),'capcut':('On','Off'),'cover_mode':('Otomatis','File','AI SoundOn (premium)'),
+    'cover_style':('3D Animation','Illustration Art','2D Animation','Masterpiece Art','Photographic Style','Cinematic Style','Silhouette Art','Pixel Art'),
+    'explicit':('Explicit','Non-Explicit','Clean'),'clip_mode':('SoundOn selected segment','Manual')}
+
+def _web_upload_job_id(body):
+    jid=body.get('id')
+    if not isinstance(jid,str) or not re.fullmatch(r'[0-9a-zA-Z_-]{1,64}',jid):raise ValueError('Lagu tidak valid.')
+    return jid
+
+def _web_upload_action(act,body):
+    def manager():
+        um=launch_upload_manager(show=False)
+        if um is None:raise ValueError('Antrean unggah (upload_queue.json) tidak terbaca. Pulihkan cadangannya lebih dulu.')
+        return um
+    def done(um,message,**extra):
+        um.update_snapshot();return dict(message=message,state=um.snapshot,**extra)
+    if act=='upload_save':
+        fields=body.get('fields')
+        if not isinstance(fields,dict):raise ValueError('Data lagu tidak valid.')
+        import upload_manager as U
+        clean={}
+        for key in U.WEB_FIELDS:
+            v=fields.get(key,'')
+            if v is None:v=''
+            if not isinstance(v,str):raise ValueError('Isian '+key+' tidak valid.')
+            limit=5000 if key=='lyrics' else 1000 if key in ('audio','cover') else 200
+            if len(v)>limit:raise ValueError('Isian '+key+' terlalu panjang.')
+            if key in _UPLOAD_CHOICES and v and v not in _UPLOAD_CHOICES[key]:raise ValueError('Pilihan '+key+' tidak dikenal.')
+            clean[key]=v
+        if clean['release_date'] and not re.fullmatch(r'\d{4}-\d{2}-\d{2}',clean['release_date']):raise ValueError('Tanggal rilis harus YYYY-MM-DD.')
+        clean['account_id']=str(fields.get('account_id',''))
+        jid=_web_upload_job_id(body) if body.get('id') else None
+        def go():
+            um=manager();new_id=um.web_save(clean,jid)
+            return done(um,'Lagu disimpan.' if jid else 'Lagu ditambahkan ke antrean.',id=new_id)
+        return _run_on_tk(go)
+    if act=='upload_template':
+        jid=_web_upload_job_id(body) if body.get('id') else None
+        def go():
+            um=manager();return {'fields':um.web_template(jid)}
+        return _run_on_tk(go)
+    if act=='upload_pick':
+        kind=body.get('kind')
+        if kind not in ('audio','cover'):raise ValueError('Jenis file tidak valid.')
+        def go():
+            types=[('Audio','*.wav *.flac *.mp3 *.aiff *.aif'),('Semua file','*.*')] if kind=='audio' else [('Gambar','*.jpg *.jpeg *.png'),('Semua file','*.*')]
+            # Jendela bantu kecil di atas jendela lain agar dialog Windows muncul di depan tampilan baru.
+            helper=tk.Toplevel(root);helper.overrideredirect(True);helper.geometry('1x1+200+200')
+            helper.attributes('-topmost',True);helper.update_idletasks();helper.lift();helper.focus_force()
+            try:path=filedialog.askopenfilename(parent=helper,title='Pilih file lagu' if kind=='audio' else 'Pilih cover',filetypes=types)
+            finally:helper.destroy()
+            return {'path':path or ''}
+        return _run_on_tk(go,timeout=900)
+    if act=='upload_cover_preview':
+        title=_web_text(body,'title',200,'Judul');artist=str(body.get('artist') or '')[:200]
+        def go():
+            import cover_art
+            path=cover_art.ensure({'title':title,'artist':artist})
+            if os.name=='nt':os.startfile(path)
+            else:subprocess.Popen(['xdg-open',path])
+            return {'message':'Pratinjau cover dibuka.'}
+        return _run_on_tk(go,timeout=60)
+    if act in ('upload_start','upload_continue','upload_delete','upload_reviewed'):
+        jid=_web_upload_job_id(body) if (body.get('id') or act!='upload_start') else None
+        def go():
+            um=manager()
+            if act=='upload_start':
+                job=um.web_start(jid);return done(um,'Mengunggah "'+job['title']+'" · Chrome akun dibuka.')
+            if act=='upload_continue':
+                job=um.web_continue(jid);return done(um,'Melanjutkan "'+job['title']+'" di halaman yang terbuka.')
+            if act=='upload_delete':
+                job=um.web_delete(jid);return done(um,'"'+job['title']+'" dihapus dari antrean. File dan draf SoundOn tetap ada.')
+            job=um.web_reviewed(jid);return done(um,'"'+job['title']+'" ditandai selesai diperiksa.')
+        return _run_on_tk(go)
+    if act=='upload_stop':
+        def go():
+            um=manager();busy=um.busy;um.stop()
+            return done(um,'Menghentikan unggahan…' if busy else 'Antrean otomatis dijeda. Tekan Mulai unggah untuk melanjutkan.')
+        return _run_on_tk(go)
+    if act=='upload_settings':
+        opts={}
+        for key in ('watch','autosubmit','monetize','auto_next'):
+            if key in body:
+                if not isinstance(body[key],bool):raise ValueError('Pilihan '+key+' tidak valid.')
+                opts[key]=body[key]
+        if 'date_offset' in body:opts['date_offset']=_web_int(body,'date_offset',1,365)
+        if not opts:raise ValueError('Tidak ada yang diubah.')
+        def go():
+            um=manager();um.web_settings(**opts);return done(um,'Pengaturan unggah disimpan.')
+        return _run_on_tk(go)
+    if act=='upload_folder':
+        def go():
+            um=manager();um.open_watch_folder();return {'message':'Folder pantau dibuka.'}
+        return _run_on_tk(go)
+    if act=='upload_clear_log':
+        def go():
+            um=manager();um.clear_log();return done(um,'Aktivitas dibersihkan.')
+        return _run_on_tk(go)
+    raise ValueError('Aksi tidak dikenal.')
+
 def _web_action(body):
     """Dipanggil dari thread server; validasi di sini, perubahan dijalankan di thread Tk."""
     act=body.get('action')
@@ -3576,11 +3701,14 @@ def _web_action(body):
         return _run_on_tk(go)
     if act=='upload':
         def go():
-            launch_upload_manager()
-            w=upload_manager_window.window
+            um=launch_upload_manager(show=True)
+            if um is None:raise ValueError('Antrean unggah tidak terbaca. Pulihkan upload_queue.json lebih dulu.')
+            w=um.window
             w.deiconify();w.lift();w.attributes('-topmost',True);w.after(800,lambda:w.attributes('-topmost',False));w.focus_force()
-            return {'message':'Jendela Unggah lagu dibuka di aplikasi desktop.'}
+            return {'message':'Studio klasik dibuka di aplikasi desktop.'}
         return _run_on_tk(go)
+    if act.startswith('upload_'):
+        return _web_upload_action(act,body)
     if act=='account_add':
         name=_web_text(body,'name',80);cat=_web_text(body,'category',40)
         dist=body.get('distributor') or ACTIVE_DIST[0]
@@ -3847,7 +3975,7 @@ def _on_root_close():
 def open_new_ui():
     try:
         import webui
-        webui.connect_app(_web_status,_web_action)
+        webui.connect_app(_web_status,_web_action,_web_upload_state)
         webui.open_window(APP_VERSION)
         _start_web_watch()
         _set_sync_status('Tampilan baru dibuka di jendela Chrome terpisah.')
@@ -4769,7 +4897,8 @@ def _start_primary_ui():
         root.deiconify();return
     try:
         import webui
-        webui.connect_app(_web_status,_web_action)
+        webui.connect_app(_web_status,_web_action,_web_upload_state)
+        _WEB_PRIMARY[0]=True
         webui.open_window(APP_VERSION)
         _start_web_watch()
     except Exception as exc:

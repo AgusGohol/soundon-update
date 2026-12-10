@@ -11,6 +11,7 @@ import subprocess
 import threading
 import time
 import uuid
+from collections import deque
 from datetime import date
 from pathlib import Path
 import tkinter as tk
@@ -73,9 +74,65 @@ def is_promo_page(page):
         return False
 
 
+# --------------------------------------------------------------- tampilan baru (web)
+# Status dikelompokkan agar halaman web bisa memberi warna/ikon yang sama dengan jendela klasik.
+def status_kind(status):
+    st=(status or '').lower()
+    if status=='Memproses':return 'busy'
+    if status=='Perlu tindakan' or st.startswith('terputus'):return 'attention'
+    if status=='Terkirim':return 'sent'
+    if 'ditinjau' in st or 'peninjauan' in st or 'diperiksa' in st:return 'review'
+    if status=='Menunggu':return 'wait'
+    return 'other'
+
+WEB_FIELDS=('title','artist','audio','cover','language','genre','songwriter','english_title','version','subgenre','record_label',
+            'instrumental','previously_released','time_mode','ownership','publisher','pro','cml','capcut','release_date','iswc',
+            'cover_mode','cover_style','lyrics_language','lyricist','contributor','contributor_role','producer','producer_role',
+            'explicit','clip_mode','lyrics')
+
+def job_view(job,accounts):
+    account=next((a for a in accounts if str(a['id'])==str(job.get('account_id'))),None)
+    view={k:job.get(k,'') for k in WEB_FIELDS}
+    view.update(id=job.get('id',''),account_id=job.get('account_id'),account=(account or {}).get('name','Akun dihapus'),
+                status=job.get('status',''),kind=status_kind(job.get('status','')),report=job.get('report',''),
+                source=job.get('source',''),draft=bool(job.get('draft_url')),submit_clicked=job.get('submit_clicked',''),
+                submitted_at=job.get('submitted_at',''),added=job.get('added',''),
+                audio_name=Path(job['audio']).name if job.get('audio') else '',
+                cover_name=Path(job['cover']).name if job.get('cover') else '')
+    return view
+
+def build_snapshot(jobs,accounts,cfg,busy=False,current='',paused=False,auto_next=True,log=(),log_seq=0,live=False):
+    kinds=[status_kind(j.get('status','')) for j in jobs]
+    try:
+        import upload_quick
+        monetize=bool(upload_quick.load_defaults().get('monetize',True))
+    except Exception:
+        monetize=True
+    return {'live':live,'busy':busy,'current':current,'paused':paused,
+            'stats':{'total':len(jobs),'wait':kinds.count('wait'),'review':kinds.count('review')+kinds.count('sent'),
+                     'sent':kinds.count('sent'),'attention':kinds.count('attention')},
+            'watch':bool(cfg.get('upload_watch',False)),'autosubmit':bool(cfg.get('upload_autosubmit',False)),
+            'monetize':monetize,'auto_next':auto_next,'date_offset':int(cfg.get('upload_date_offset',7) or 7),
+            'watch_folder':str(upload_folder.INBOX),
+            'jobs':[job_view(j,accounts) for j in jobs],
+            'accounts':[{'id':a['id'],'name':a.get('name','')} for a in accounts],
+            'log':list(log),'log_seq':log_seq}
+
+def file_snapshot(base,accounts):
+    """Antrean dari berkas saat Studio belum pernah dibuka di sesi ini."""
+    path=Path(base)/'upload_queue.json'
+    try:jobs=json.loads(path.read_text(encoding='utf-8')) if path.exists() else []
+    except (ValueError,OSError):jobs=[]
+    if not isinstance(jobs,list):jobs=[]
+    return build_snapshot(jobs,accounts,UI.load_settings())
+
+
 class UploadManager:
-    def __init__(self, root, accounts, base, open_account, port_for, ready):
+    def __init__(self, root, accounts, base, open_account, port_for, ready, hidden=False):
         self.accounts = accounts
+        self.hidden = hidden          # dikendalikan dari tampilan baru; jendela klasik disembunyikan
+        self.log_lines = deque(maxlen=400);self.log_seq = 0
+        self.snapshot = None
         self.open_account, self.port_for, self.ready = open_account, port_for, ready
         self.path = Path(base) / 'upload_queue.json'
         try:
@@ -105,10 +162,11 @@ class UploadManager:
             if job.get('status') == 'Memproses':
                 job['status'] = 'Terputus — periksa browser sebelum melanjutkan'
         self.window = tk.Toplevel(root)
-        self.window.title('SoundOn 4.41.0 — Studio unggah')
+        self.window.title('SoundOn 4.42.0 — Studio unggah')
         self.window.geometry('1120x740');self.window.minsize(920,600)
         self.window.configure(bg=BG)
         self.window.protocol('WM_DELETE_WINDOW', self.close)
+        if hidden:self.window.withdraw()
         self.configure_styles()
         # Header
         header=tk.Frame(self.window,bg=BG);header.pack(fill='x',padx=24,pady=(20,14))
@@ -180,6 +238,7 @@ class UploadManager:
 
     def clear_log(self):
         self.log.configure(state='normal');self.log.delete('1.0','end');self.log.configure(state='disabled')
+        self.log_lines.clear();self.log_seq+=1;self.update_snapshot()
 
     def configure_styles(self):
         UI.setup_styles(self.window)
@@ -232,6 +291,19 @@ class UploadManager:
             account = next((a for a in self.accounts if str(a['id']) == str(job['account_id'])), {})
             self.tree.insert('', 'end', iid=job['id'], values=(account.get('name','Akun dihapus'),job['title'],job['artist'],self.status_label(job['status'])),tags=tuple(tag for tag,active in [('odd',index%2),('attention',job['status']=='Perlu tindakan' or job['status'].startswith('Terputus')),('review','peninjauan' in job['status'].lower() or 'ditinjau' in job['status'].lower() or 'diperiksa' in job['status'].lower() or job['status']=='Terkirim'),('busy',job['status']=='Memproses')] if active))
         if selected and self.tree.exists(selected[0]): self.tree.selection_set(selected[0])
+        self.update_snapshot()
+
+    def update_snapshot(self):
+        """Dibaca server web dari thread lain: ganti seluruh objek sekaligus (tanpa mengubah isinya)."""
+        if not hasattr(self,'auto_next'):return
+        current=''
+        if self.run is not None:
+            job=next((j for j in self.jobs if j['id']==self.run['job']),None)
+            if job:current=job['id']
+        cfg=UI.load_settings()
+        cfg.update(upload_watch=self.watch.get(),upload_autosubmit=self.autosubmit.get(),upload_date_offset=self.date_offset)
+        self.snapshot=build_snapshot(self.jobs,self.accounts,cfg,busy=self.busy,current=current,paused=self.paused,
+                                     auto_next=bool(self.auto_next.get()),log=self.log_lines,log_seq=self.log_seq,live=True)
 
     def selected(self):
         selection = self.tree.selection()
@@ -399,7 +471,7 @@ class UploadManager:
         if not self.busy and job and messagebox.askyesno('Peninjauan manual','Sudah memeriksa semua data di browser? Ini hanya menandai antrean lokal; tidak mengirim rilis.',parent=self.window):
             job['status']='Selesai diperiksa manual';self.persist()
 
-    def start(self, open_target=None, job=None, unattended=False):
+    def start(self, open_target=None, job=None, unattended=False, confirmed=False):
         """unattended=True: dijalankan antrean otomatis (folder pantau) — tanpa dialog; kesalahan
         menjadi status "Perlu tindakan" dan antrean lanjut ke lagu berikutnya."""
         if self.busy:return
@@ -424,7 +496,7 @@ class UploadManager:
             if not open_target and not self.ready(account):
                 messagebox.showinfo('Buka akun','Klik Buka akun, login, lalu buka formulir unggah lagu sebelum mengisi.',parent=self.window);return
             last_step='menekan Submit (Submit otomatis aktif)' if self.autosubmit.get() else 'Submit tidak ditekan'
-            if not open_target and not messagebox.askyesno('Periksa halaman tujuan',f"Pastikan Chrome {account['name']} berada pada draf lagu {job['title']}.\nBot akan mengisi data dan menekan Next sampai Review; {last_step}.",parent=self.window):return
+            if not open_target and not confirmed and not messagebox.askyesno('Periksa halaman tujuan',f"Pastikan Chrome {account['name']} berada pada draf lagu {job['title']}.\nBot akan mengisi data dan menekan Next sampai Review; {last_step}.",parent=self.window):return
         launched=False
         if unattended:
             open_target=job.get('draft_url') or 'https://www.soundon.global/library/publish/single'
@@ -559,8 +631,11 @@ class UploadManager:
         self.persist()
         self.log_line('Monetisasi Commercial Music Licensing & CapCut: '+value+' untuk lagu berikutnya.')
 
-    def log_line(self,text):
-        self.log.configure(state='normal');self.log.insert('end',text+'\n');self.log.see('end');self.log.configure(state='disabled')
+    def log_line(self,text,gap=False):
+        self.log.configure(state='normal');self.log.insert('end',text+('\n\n' if gap else '\n'));self.log.see('end');self.log.configure(state='disabled')
+        for line in str(text).splitlines() or ['']:
+            if line.strip():self.log_lines.append({'t':datetime.now().strftime('%H:%M:%S'),'text':line})
+        self.log_seq+=1;self.update_snapshot()
 
     def open_watch_folder(self):
         upload_folder.ensure_folders()
@@ -612,7 +687,7 @@ class UploadManager:
             self.paused=False;self.persist()
             self.log_line('%d lagu ditambahkan untuk %s; diunggah otomatis satu per satu.'%(added,account_name or 'akun'))
             self.window.after(500,self.autorun_tick_once)
-        self.window.deiconify();self.window.lift()
+        if not self.hidden:self.window.deiconify();self.window.lift()
         return added
 
     def autorun_tick_once(self):
@@ -662,7 +737,7 @@ class UploadManager:
                     if job:job['submit_clicked']=report;self.persist()
                     continue
                 if jid=='log':
-                    self.log.configure(state='normal');self.log.insert('end',report+'\n');self.log.see('end');self.log.configure(state='disabled')
+                    self.log_line(report)
                     continue
                 job=next((j for j in self.jobs if j['id']==jid),None)
                 if job:
@@ -673,7 +748,7 @@ class UploadManager:
                 self.busy=False;self.run=None;self.persist()
                 if status in ('Siap ditinjau','Terkirim') and self.auto_next.get() and not self.cancel.is_set() and job and job.get('source')!='folder':
                     self.window.after(1000,lambda completed_id=jid:self.advance_queue(completed_id))
-                self.log.configure(state='normal');self.log.insert('end',report+'\n\n');self.log.see('end');self.log.configure(state='disabled')
+                self.log_line(report,gap=True)
         except queue.Empty:pass
         self.watchdog()
         if self.window.winfo_exists():self.window.after(150,self.poll)
@@ -695,8 +770,111 @@ class UploadManager:
     def close(self):
         if self.busy:
             self.stop();messagebox.showinfo('Menghentikan','Tunggu proses aktif selesai sebelum menutup jendela.',parent=self.window);return
+        if getattr(self,'web',False):
+            # Tampilan baru masih memakai Studio ini: sembunyikan saja agar antrean otomatis tetap jalan.
+            self.hidden=True;self.window.withdraw();return
         self.window.destroy()
 
 
-def show_upload_manager(root,accounts,base,open_account,port_for,ready):
-    return UploadManager(root,accounts,base,open_account,port_for,ready)
+    # ----------------------------------------------------------- dari tampilan baru (web)
+    # Dipanggil di thread Tk. Kesalahan dilempar sebagai ValueError (pesan untuk pengguna), tanpa dialog.
+    def _job(self,job_id):
+        job=next((j for j in self.jobs if j['id']==job_id),None)
+        if job is None:raise ValueError('Lagu tidak ada lagi di antrean. Muat ulang halaman.')
+        return job
+
+    def _select(self,job):
+        if self.tree.exists(job['id']):self.tree.selection_set(job['id']);self.tree.see(job['id'])
+
+    def web_save(self,fields,job_id=None):
+        if self.busy:raise ValueError('Tunggu proses unggah selesai atau tekan Hentikan.')
+        existing=self._job(job_id) if job_id else None
+        job={k:str(fields.get(k,'')).strip() for k in WEB_FIELDS}
+        account_id=fields.get('account_id')
+        if not any(str(a['id'])==str(account_id) for a in self.accounts):raise ValueError('Pilih akun tujuan.')
+        job.update(account_id=next(a['id'] for a in self.accounts if str(a['id'])==str(account_id)),
+                   id=(existing or {}).get('id',uuid.uuid4().hex),status='Menunggu',report='')
+        if existing:
+            if str(existing['account_id'])==str(job['account_id']):job['draft_url']=existing.get('draft_url','')
+            for key in ('source','added','submit_clicked','submitted_at'):
+                if existing.get(key):job[key]=existing[key]
+        validate(job,[a['id'] for a in self.accounts])
+        if existing:self.jobs[self.jobs.index(existing)]=job
+        else:self.jobs.append(job)
+        self.persist()
+        return job['id']
+
+    def web_template(self,job_id=None):
+        """Isian awal lagu baru: data lagu terakhir (atau lagu yang dipilih), tanpa judul/file."""
+        previous=self._job(job_id) if job_id else (self.jobs[-1] if self.jobs else None)
+        data=dict(previous) if previous else {}
+        for key in ('id','draft_url','status','report','source','added','submit_clicked','submitted_at','lyrics','title','audio','cover'):
+            data.pop(key,None)
+        return {k:data.get(k,'') for k in WEB_FIELDS+('account_id',)}
+
+    def _check_start(self,job):
+        if self.busy:raise ValueError('Unggahan lain sedang berjalan. Tekan Hentikan bila ingin berhenti.')
+        if job.get('submit_clicked'):
+            raise ValueError('Submit lagu ini sudah ditekan pada '+str(job['submit_clicked'])+'. Cek Library SoundOn; lagu ini tidak dikirim ulang agar tidak dobel.')
+        account=self.account(job)
+        if not account:raise ValueError('Akun untuk lagu ini sudah dihapus. Edit lagu dan pilih akun lain.')
+        validate(job,[a['id'] for a in self.accounts]);validate_automatic(job);validate_recorded_fields(job)
+        return account
+
+    def web_start(self,job_id=None):
+        """Buka Chrome akun di draf/formulir unggah lalu isi otomatis (sama dengan Mulai unggah)."""
+        if job_id:job=self._job(job_id)
+        else:
+            job=next((j for j in self.jobs if j.get('status')=='Menunggu' and not j.get('submit_clicked')),None)
+            if job is None:raise ValueError('Tidak ada lagu berstatus Menunggu. Tambah lagu atau pilih lagu di daftar.')
+        account=self._check_start(job)
+        self._select(job);self.paused=False
+        target=job.get('draft_url') or 'https://www.soundon.global/library/publish/single'
+        if not self.open_account(account,target_url=target):
+            raise ValueError('Chrome akun '+account.get('name','')+' tidak bisa dibuka.')
+        self.start(open_target=target,job=job)
+        if not self.busy:raise ValueError('Unggahan tidak dimulai. Lihat Aktivitas.')
+        return job
+
+    def web_continue(self,job_id):
+        """Lanjutkan di halaman yang sudah terbuka di Chrome akun (pengguna sudah konfirmasi di web)."""
+        job=self._job(job_id);account=self._check_start(job)
+        if not self.ready(account):raise ValueError('Chrome akun belum terbuka. Klik Mulai unggah, atau buka akun dan formulir unggah lebih dulu.')
+        self._select(job);self.paused=False
+        self.start(job=job,unattended=False,open_target=None,confirmed=True)
+        if not self.busy:raise ValueError('Unggahan tidak dimulai. Lihat Aktivitas.')
+        return job
+
+    def web_delete(self,job_id):
+        if self.busy and self.run and self.run['job']==job_id:raise ValueError('Lagu ini sedang diproses. Tekan Hentikan dulu.')
+        job=self._job(job_id);self.jobs.remove(job);self.persist();return job
+
+    def web_reviewed(self,job_id):
+        job=self._job(job_id)
+        if self.busy and self.run and self.run['job']==job_id:raise ValueError('Lagu ini sedang diproses.')
+        job['status']='Selesai diperiksa manual';self.persist();return job
+
+    def web_settings(self,watch=None,autosubmit=None,monetize=None,auto_next=None,date_offset=None):
+        if auto_next is not None:self.auto_next.set(bool(auto_next))
+        if date_offset is not None:
+            self.date_offset=int(date_offset)
+            UI.save_settings(upload_date_offset=self.date_offset)
+        if watch is not None or autosubmit is not None:
+            if watch is not None:self.watch.set(bool(watch))
+            if autosubmit is not None:self.autosubmit.set(bool(autosubmit))
+            UI.save_settings(upload_watch=self.watch.get(),upload_autosubmit=self.autosubmit.get())
+            if autosubmit:self.log_line('Submit otomatis AKTIF: setelah Review, rilis langsung dikirim ke SoundOn tanpa pemeriksaan manual.')
+            if watch:
+                upload_folder.ensure_folders();self.paused=False
+                self.log_line('Folder pantau aktif: '+str(upload_folder.INBOX))
+        if monetize is not None and bool(monetize)!=bool(self.monetize.get()):
+            self.monetize.set(bool(monetize));self.monetize_changed()
+        self.redraw()
+
+    def show(self):
+        self.hidden=False
+        self.window.deiconify();self.window.lift()
+
+
+def show_upload_manager(root,accounts,base,open_account,port_for,ready,hidden=False):
+    return UploadManager(root,accounts,base,open_account,port_for,ready,hidden=hidden)

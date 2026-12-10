@@ -959,15 +959,21 @@ def available_months(n=12):
 # ---------------------------------------------------------------- jembatan ke aplikasi utama
 # Diisi oleh aplikasi desktop (connect_app). Tanpa itu (mis. server dijalankan sendiri untuk uji),
 # tombol aksi menjelaskan bahwa aplikasi utama tidak terhubung.
-_APP = {'status': None, 'action': None}
+_APP = {'status': None, 'action': None, 'upload': None}
 
 
 class AppNotConnected(Exception):
     pass
 
 
-def connect_app(status, action):
-    _APP.update(status=status, action=action)
+def connect_app(status, action, upload=None):
+    _APP.update(status=status, action=action, upload=upload)
+
+
+def upload_state():
+    if not _APP['upload']:
+        return {'live': False, 'connected': False, 'jobs': [], 'accounts': [], 'log': [], 'stats': {}}
+    return dict(_APP['upload'](), connected=True)
 
 
 def activity():
@@ -1083,6 +1089,8 @@ class _Handler(BaseHTTPRequestHandler):
                                                   ensure_ascii=False))
             if url.path == '/api/stamp':
                 return self._send(200, json.dumps({'stamp': data_stamp()}))
+            if url.path == '/api/upload':
+                return self._send(200, json.dumps(upload_state(), ensure_ascii=False))
             if url.path == '/api/app':
                 return self._send(200, json.dumps(app_status(), ensure_ascii=False))
         except Exception as exc:          # jangan sampai jendela kosong tanpa penjelasan

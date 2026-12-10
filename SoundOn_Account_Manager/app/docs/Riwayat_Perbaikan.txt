@@ -747,3 +747,15 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
 - Lagu dan Rilisan digabung jadi satu menu "Katalog" dengan tab. Filter Pemilik di halaman Akun dan Analitik.
 - Tampilan kaca (blur transparan) + animasi: pil menu meluncur, halaman masuk bertahap, angka KPI menghitung naik,
   modal muncul memantul. Mengikuti pengaturan Windows "kurangi animasi".
+
+4.42.0: Studio unggah di tampilan baru + kaca lebih terasa + grafik beranimasi + ikon baru.
+- Menu baru "Studio unggah" (tombol Unggah lagu juga membukanya): antrean lagu dengan status berwarna,
+  Mulai unggah / Hentikan, kartu status yang menunjukkan lagu yang sedang diunggah, Tambah / Ubah lagu
+  (3 tab: Lagu & file, Rilis & hak, Kredit & lirik; tombol Pilih membuka dialog file Windows), rincian laporan
+  per lagu, Lanjutkan halaman aktif, Tandai selesai diperiksa, Hapus, pengaturan otomatis (Folder pantau,
+  Submit otomatis dengan konfirmasi, Monetisasi, Lanjut ke lagu berikutnya, tanggal rilis folder) dan Aktivitas langsung.
+  Jendela Studio klasik tetap ada (tombol "Studio klasik") dan berjalan tersembunyi di belakang.
+- Kaca lebih bening: blur lebih kuat, tepi berkilau, kilau mengikuti kursor, latar warna lebih hidup, tombol mengkilap.
+- Grafik beranimasi: garis tergambar, area naik, batang tumbuh dari bawah, cincin & donat berputar terisi,
+  titik muncul berurutan. Hanya saat data baru/pindah halaman (bukan saat jendela diubah ukurannya).
+- Logo baru (gelombang suara) termasuk ikon jendela, ikon menu & kartu bergaya duotone.
