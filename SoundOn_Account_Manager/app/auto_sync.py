@@ -804,23 +804,63 @@ def read_songs(urls, texts):
 
 
 # Peta groupField -> nama tab (seperti konsol web / halaman royalti SoundOn).
+ROYALTY_FIRST_DAY = '2019-01-01'   # awal riwayat yang diminta ke SoundOn
 GROUPFIELD_LABELS = {1: 'Toko', 2: 'Trek', 3: 'Album', 4: 'Artis', 5: 'Wilayah',
                      6: 'Jenis royalti', 7: 'Jenis penjualan', 8: 'Subjenis penjualan'}
 
 # JS dijalankan di tab SoundOn (halaman royalti) untuk mengambil SEMUA dimensi rincian
 # royalti (Trek/Album/Artis/Wilayah/…) — halaman hanya memuat groupField=1 (Toko).
 ROYALTY_FETCH_JS = r"""
-async (year) => {
-  const base='/api/revenue/royalty/list';
-  const sp=`filterParams[salesPeriod][startTime]=${year}-01-01&filterParams[salesPeriod][endTime]=${year}-12-31`;
+async (args) => {
+  // Seluruh riwayat royalti: halaman SoundOn hanya memuat 6 bulan terakhir.
+  // URL yang direkam diberi penanda #all / #yYYYY (bukan bagian dari permintaan).
+  const today=args.today, first=args.first, y0=+first.slice(0,4), y1=+today.slice(0,4);
   const out=[];
-  for (let gf=1; gf<=8; gf++){
-    try{
-      const q=`${base}?offset=0&count=100&groupField=${gf}&${sp}`;
-      const r=await fetch(q,{credentials:'include',headers:{'accept':'application/json'}});
-      const txt=await r.text();
-      out.push({url:location.origin+q,status:r.status,body:(txt||'').slice(0,900000)});
-    }catch(e){out.push({url:'gf'+gf,status:0,body:'',error:String(e)});}
+  const get=async (q)=>{
+    const r=await fetch(q,{credentials:'include',headers:{'accept':'application/json'}});
+    const txt=await r.text();
+    let j=null; try{j=JSON.parse(txt);}catch(e){}
+    const ok=r.status===200 && j && !(j.baseResp && j.baseResp.errorCode);
+    return {ok,txt,j};
+  };
+  const rng=(a,b)=>`filterParams[salesPeriod][startTime]=${a}&filterParams[salesPeriod][endTime]=${b}`+
+                     `&filterParams[reportingPeriod][startTime]=${a}&filterParams[reportingPeriod][endTime]=${b}`;
+  const list=async (gf,a,b,tag)=>{
+    let off=0, total=0; const got=[];
+    for (let p=0;p<30;p++){
+      const q=`/api/revenue/royalty/list?offset=${off}&count=100&groupField=${gf}&${rng(a,b)}`;
+      let res; try{res=await get(q);}catch(e){return false;}
+      if(!res.ok) return false;
+      got.push({url:location.origin+q+tag,status:200,body:res.txt.slice(0,900000)});
+      const rows=(res.j.revenueData||[]).length;
+      total=+res.j.total||0; off+=rows;
+      if(!rows || off>=total) break;
+    }
+    out.push(...got);
+    return true;
+  };
+  const trend=async (a,b,tag)=>{
+    const q=`/api/revenue/royalty/trend?groupField=1&${rng(a,b)}`;
+    let res; try{res=await get(q);}catch(e){return false;}
+    if(!res.ok || !res.j.periodData) return false;
+    out.push({url:location.origin+q+tag,status:200,body:res.txt.slice(0,900000)});
+    return true;
+  };
+  // Total seluruh riwayat (periode laporan)
+  try{
+    const q=`/api/revenue/royalty/total?reportingPeriod[startTime]=${first}&reportingPeriod[endTime]=${today}`;
+    const res=await get(q);
+    if(res.ok) out.push({url:location.origin+q+'#all',status:200,body:res.txt.slice(0,400000)});
+  }catch(e){}
+  // Tren: satu permintaan; bila ditolak, per tahun.
+  if(!(await trend(first,today,'#all'))){
+    for(let y=y0;y<=y1;y++) await trend(`${y}-01-01`, y===y1?today:`${y}-12-31`, '#y'+y);
+  }
+  // Rincian per dimensi: satu rentang; bila ditolak, per tahun.
+  for(let gf=1;gf<=8;gf++){
+    if(!(await list(gf,first,today,'#all'))){
+      for(let y=y0;y<=y1;y++) await list(gf,`${y}-01-01`, y===y1?today:`${y}-12-31`, '#y'+y);
+    }
   }
   return out;
 }
@@ -859,7 +899,13 @@ def read_royalty(urls, texts):
            'min_withdraw': 0, 'stores': [], 'trend': [], 'trend_stores': {}, 'breakdowns': {}}
     found = False
     # Total + rincian per toko (income saja)
-    tot = jload(first('/revenue/royalty/total') or '')
+    def tagged(path, tag):
+        return [(u, t) for suf, items in by.items() if suf.endswith(path)
+                for u, t in items if urllib.parse.urlsplit(u or '').fragment.startswith(tag)]
+    tot_all = tagged('/revenue/royalty/total', 'all')
+    tot = jload(tot_all[0][1] if tot_all else (first('/revenue/royalty/total') or ''))
+    if tot_all and tot:
+        out['range'] = 'all'
     store_income = {}
     if tot:
         found = True
@@ -895,30 +941,66 @@ def read_royalty(urls, texts):
         out['stores'] = sorted(({'id': k, 'name': store_name(k), 'royalty': v, 'streams': 0, 'downloads': 0}
                                 for k, v in store_income.items()), key=lambda x: x['royalty'], reverse=True)
     # Tren bulanan (jumlah seluruh toko per bulan) + rincian per toko per bulan
-    tr = jload(first('/revenue/royalty/trend') or '')
-    if tr and isinstance(tr.get('periodData'), dict):
+    trs = [jload(t) for _, t in (tagged('/revenue/royalty/trend', 'all') or tagged('/revenue/royalty/trend', 'y'))]
+    trs = [t for t in trs if t and isinstance(t.get('periodData'), dict)]
+    if not trs:
+        one = jload(first('/revenue/royalty/trend') or '')
+        trs = [one] if one and isinstance(one.get('periodData'), dict) else []
+    if trs:
         found = True
-        X = tr.get('currencyX') or 1000000
-        months = []
-        tstores = {}
-        for day, stores_map in tr['periodData'].items():
-            if not isinstance(stores_map, dict):
-                continue
-            mon = str(day)[:7]
-            amt = sum(num(v, X) for v in stores_map.values())
-            months.append((mon, amt))
-            per = {}
-            for sid, v in stores_map.items():
-                per[store_name(str(sid))] = per.get(store_name(str(sid)), 0.0) + num(v, X)
-            tstores[mon] = per
-        out['trend'] = sorted(months)
+        months, tstores = {}, {}
+        for tr in trs:
+            X = tr.get('currencyX') or 1000000
+            for day, stores_map in tr['periodData'].items():
+                if not isinstance(stores_map, dict):
+                    continue
+                mon = str(day)[:7]
+                months[mon] = months.get(mon, 0.0) + sum(num(v, X) for v in stores_map.values())
+                per = tstores.setdefault(mon, {})
+                for sid, v in stores_map.items():
+                    nm = store_name(str(sid))
+                    per[nm] = per.get(nm, 0.0) + num(v, X)
+        out['trend'] = sorted(months.items())
         out['trend_stores'] = tstores
     # Rincian per dimensi (Toko/Trek/Album/Artis/Wilayah/…) dari royalty/list groupField=N
     breakdowns = {}
+    # Seluruh riwayat: halaman-halaman #all digabung; cadangan #yYYYY dijumlahkan per nilai.
+    full = {}
+    for scope in ('all', 'y'):
+        for u, t in tagged('/revenue/royalty/list', scope):
+            m = re.search(r'groupfield=(\d+)', (u or '').lower())
+            j = jload(t)
+            if not m or not j:
+                continue
+            gf = int(m.group(1))
+            if scope == 'y' and (gf, 'all') in full:
+                continue
+            agg = full.setdefault((gf, scope), {})
+            for r in j.get('revenueData') or []:
+                X = r.get('currencyX') or 1000000
+                val = r.get('value')
+                name = store_name(str(val)) if gf == 1 else (str(val) if val not in (None, '') else '—')
+                g = agg.setdefault(name, {'value': name, 'royalty': 0.0, 'streams': 0, 'downloads': 0,
+                                          'id': str(val)})
+                g['royalty'] += num(r.get('royalty'), X)
+                g['streams'] += int(r.get('streams') or 0)
+                g['downloads'] += int(r.get('downloads') or 0)
+    for (gf, scope), agg in full.items():
+        if agg:
+            found = True
+            breakdowns[GROUPFIELD_LABELS.get(gf, 'Dimensi %d' % gf)] = sorted(
+                agg.values(), key=lambda x: x['royalty'], reverse=True)
+            if gf == 1:
+                out['stores'] = [{'id': g['id'], 'name': g['value'], 'royalty': g['royalty'],
+                                  'streams': g['streams'], 'downloads': g['downloads']} for g in breakdowns['Toko']]
+            for g in breakdowns[GROUPFIELD_LABELS.get(gf, 'Dimensi %d' % gf)]:
+                g.pop('id', None)
     for suf, items in by.items():
         if not suf.endswith('/revenue/royalty/list'):
             continue
         for u, t in items:
+            if urllib.parse.urlsplit(u or '').fragment:
+                continue
             m = re.search(r'groupfield=(\d+)', (u or '').lower())
             if not m:
                 continue
@@ -937,6 +1019,8 @@ def read_royalty(urls, texts):
                 found = True
                 label = GROUPFIELD_LABELS.get(gf, 'Dimensi %d' % gf)
                 prev = breakdowns.get(label)
+                if any(k[0] == gf for k in full):
+                    continue
                 if prev is None or len(rows) > len(prev):
                     breakdowns[label] = sorted(rows, key=lambda x: x['royalty'], reverse=True)
     if breakdowns:
@@ -1341,8 +1425,8 @@ class Syncer:
                     self._sleep(1.2)
                     # Ambil semua dimensi rincian (Trek/Album/Artis/Wilayah/…) langsung dari API.
                     try:
-                        yr = str(getattr(self, 'end', date.today()).year)
-                        for rec in (page.evaluate(ROYALTY_FETCH_JS, yr) or []):
+                        args = {'today': date.today().isoformat(), 'first': ROYALTY_FIRST_DAY}
+                        for rec in (page.evaluate(ROYALTY_FETCH_JS, args) or []):
                             b = (rec or {}).get('body') or ''
                             if b and len(b) > 2:
                                 cap.append(b)
@@ -1444,8 +1528,24 @@ class Syncer:
         rows = list(got)
         total = TX.total_from_info(info)
         pages = min(TX.MAX_PAGES, -(-total // 10)) if total else TX.MAX_PAGES
+        # Riwayat penuh dibaca sekali (a['tx_full']); sesudahnya berhenti begitu satu halaman
+        # berisi baris yang semuanya sudah tersimpan.
+        known = set()
+        if a.get('tx_full'):
+            for t in a.get('transactions') or []:
+                try:
+                    known.add(TX.tx_key(t))
+                except Exception:
+                    pass
+        complete = pages <= 1
         for n in range(2, pages + 1):
+            if known:
+                fresh = TX.parse_rows(got)
+                if fresh and all(TX.tx_key(t) in known for t in fresh):
+                    complete = True
+                    break
             if not page.evaluate(TX.NEXT_JS, n):
+                complete = not total          # tanpa info jumlah: tidak ada tombol berikutnya = akhir
                 break
             first = got[0][0]
             page.locator('[data-soundon-next]').first.click(timeout=8000)
@@ -1458,8 +1558,13 @@ class Syncer:
             else:
                 break
             rows.extend(got)
+            if n == pages:
+                complete = True
         parsed = TX.parse_rows(rows)
-        self.on_transactions(a, parsed)
+        try:
+            self.on_transactions(a, parsed, complete)
+        except TypeError:
+            self.on_transactions(a, parsed)
         return 'transaksi %d baris' % len(parsed)
 
     def _open_artists_tab(self, page):

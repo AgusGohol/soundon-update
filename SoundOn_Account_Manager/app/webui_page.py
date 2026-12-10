@@ -340,9 +340,138 @@ h1 em{font-family:var(--serif);font-style:italic;font-weight:400;color:var(--acc
 .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px;padding-top:16px;border-top:1px solid var(--line2)}
 @media (max-width:1240px){#upBtn .lbl{display:none}#upBtn{padding:0 11px}}
 @media (max-width:620px){.form .g2,.form .g3{grid-template-columns:1fr}}
+
+/* ---------- 4.41.0: tampilan kaca (liquid glass) + animasi */
+:root{--glass:rgba(255,255,255,.56);--glass2:rgba(255,255,255,.72);--glass-line:rgba(255,255,255,.78);
+  --glass-blur:saturate(185%) blur(24px);--ease:cubic-bezier(.2,.8,.2,1);--spring:cubic-bezier(.3,1.3,.45,1)}
+body{background:#e8ebf7}
+.bgfx{position:fixed;inset:0;z-index:0;overflow:hidden;pointer-events:none}
+.bgfx i{position:absolute;border-radius:50%;filter:blur(80px);opacity:.6}
+.bgfx i:nth-child(1){width:52vw;height:52vw;left:-12vw;top:-18vw;background:#a4afff}
+.bgfx i:nth-child(2){width:40vw;height:40vw;right:-12vw;top:8vh;background:#8fe6da}
+.bgfx i:nth-child(3){width:38vw;height:38vw;left:28vw;bottom:-20vw;background:#ffd0b5}
+.bgfx i:nth-child(4){width:26vw;height:26vw;right:18vw;bottom:-6vw;background:#e7b8ff;opacity:.4}
+.app{position:relative;z-index:1}
+.card,.crumb,.ctl:not(.flat),.btn:not(.primary):not(.danger){background:var(--glass);
+  -webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);border:1px solid var(--glass-line);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.9),inset 0 -1px 0 rgba(255,255,255,.25),0 1px 2px rgba(22,28,66,.04),0 14px 34px -18px rgba(22,28,66,.26)}
+.card{border-radius:24px;transition:transform .25s var(--ease),box-shadow .25s var(--ease)}
+.card::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:-1;
+  background:linear-gradient(160deg,rgba(255,255,255,.55) 0%,rgba(255,255,255,0) 38%)}
+.side{background:linear-gradient(180deg,rgba(38,50,124,.84) 0%,rgba(27,36,92,.88) 60%,rgba(22,30,76,.92) 100%);
+  -webkit-backdrop-filter:saturate(170%) blur(30px);backdrop-filter:saturate(170%) blur(30px);
+  border:1px solid rgba(255,255,255,.16);box-shadow:inset 0 1px 0 rgba(255,255,255,.18),0 24px 48px -26px rgba(20,26,70,.7)}
+.seg,.search,.ctl.flat{background:rgba(255,255,255,.46);border:1px solid rgba(255,255,255,.62)}
+.ctl.flat select,.ctl select{background:rgba(255,255,255,.8)}
+.seg{position:relative}
+.seg button{transition:background .25s var(--ease),color .2s,box-shadow .25s var(--ease),transform .15s}
+.seg button.on{background:rgba(255,255,255,.96)}
+.tr.r:hover{background:rgba(255,255,255,.6)}
+.tr.h{border-bottom-color:rgba(20,26,70,.08)}
+.tr.r{border-bottom-color:rgba(20,26,70,.05)}
+.veil{background:rgba(20,26,51,.22);-webkit-backdrop-filter:blur(12px) saturate(140%);backdrop-filter:blur(12px) saturate(140%)}
+.modal{background:rgba(255,255,255,.8)}
+.toast{background:rgba(20,26,51,.82);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px)}
+.tip{background:rgba(20,26,51,.88);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+.main::-webkit-scrollbar-thumb{background:rgba(120,130,180,.35);border-color:transparent;background-clip:padding-box}
+.btn:active,.seg button:active,.nav button:active,.pagetabs a:active{transform:scale(.96)}
+.acc:hover,.og:hover,.dcard:hover{transform:translateY(-3px)}
+/* animasi */
+@keyframes rise{from{opacity:0;transform:translateY(16px) scale(.985)}to{opacity:1;transform:none}}
+@keyframes pop{from{opacity:0;transform:scale(.93) translateY(12px)}to{opacity:1;transform:none}}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+@keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.page.enter .hero,.page.enter .card{animation:rise .55s var(--ease) both;animation-delay:calc(var(--d,0) * 40ms)}
+.veil.show{animation:fadein .22s ease both}
+.veil.show .modal{animation:pop .36s var(--spring) both}
+.mbar i,.bar i,.hbar i{transform-origin:left;animation:grow .7s var(--ease) both}
+.nav{position:relative}
+.nav .pill{position:absolute;left:0;right:0;top:0;border-radius:999px;background:#fff;
+  box-shadow:0 8px 18px -10px rgba(0,0,0,.55),inset 0 1px 0 rgba(255,255,255,.9);opacity:0;pointer-events:none;
+  transition:transform .45s var(--spring),height .3s var(--ease),opacity .25s}
+.nav button{position:relative;z-index:1}
+.nav button.on{background:transparent;box-shadow:none}
+.nav button .ic{transition:background .3s,color .3s}
+.navlabel{padding-top:16px}
+.side{overflow-y:auto;scrollbar-width:none}
+.side::-webkit-scrollbar{display:none}
+.brand{padding-bottom:14px}
+.navlabel{padding:12px 12px 4px}
+.nav button{padding:4px 10px 4px 6px;font-size:13.5px;gap:11px}
+.nav button .ic{width:30px;height:30px}
+.sidecard{padding:10px 14px}
+.sidecard b{font-size:16px}
+.side-foot{padding-top:12px}
+.og .mets b{font-size:13px}
+.an-grid>.num:last-child{display:flex;flex-wrap:wrap;gap:4px;justify-content:flex-end;white-space:normal}
+/* tab Katalog (Lagu | Rilisan) */
+.pagetabs{display:inline-flex;gap:2px;padding:4px;border-radius:999px;background:rgba(255,255,255,.5);border:1px solid rgba(255,255,255,.7);
+  -webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);margin-bottom:14px}
+.pagetabs a{padding:7px 18px;border-radius:999px;font-weight:650;font-size:13.5px;color:var(--dim);text-decoration:none;transition:all .25s var(--ease)}
+.pagetabs a.on{background:#fff;color:var(--ink);box-shadow:0 4px 12px -6px rgba(22,28,66,.3)}
+/* halaman kelola */
+.hbar{height:8px;border-radius:8px;background:rgba(20,26,70,.07);overflow:hidden;display:flex}
+.hbar i{display:block;height:100%}
+.legend2{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:12px;font-size:12.5px;color:var(--dim)}
+.legend2 span{display:inline-flex;align-items:center;gap:6px}
+.legend2 i{width:9px;height:9px;border-radius:3px;display:inline-block}
+.pct{display:flex;align-items:center;gap:8px;justify-content:flex-end}
+.pct .hbar{width:70px;height:6px}
+.an-grid{grid-template-columns:minmax(200px,2fr) 128px 128px minmax(160px,1.6fr) 120px}
+.an-acc{display:flex;align-items:center;gap:12px;padding:14px 14px 8px;border-top:1px solid rgba(20,26,70,.07)}
+.an-acc:first-of-type{border-top:0}
+.an-acc b{font-size:14.5px}
+.an-acc small{color:var(--muted);font-size:12px}
+.inv-grid{grid-template-columns:minmax(220px,2.2fr) 110px 90px 90px 96px}
+.cat-grid{grid-template-columns:minmax(200px,2fr) 90px 120px 80px minmax(140px,1.4fr) 150px}
+.dist-grid{grid-template-columns:minmax(200px,1.6fr) 90px 80px minmax(200px,2fr) 210px}
+.stepper{display:flex;align-items:center;gap:8px}
+.stepper button{width:34px;height:34px;border-radius:12px;background:rgba(255,255,255,.75);font-size:18px;font-weight:700;box-shadow:0 1px 2px rgba(22,28,66,.08)}
+.stepper input{width:100%;min-width:0;height:38px;border-radius:12px;border:1px solid var(--line);background:rgba(255,255,255,.85);
+  text-align:center;font:inherit;font-size:18px;font-weight:700;color:var(--ink);outline:none}
+.stepper input:focus{border-color:var(--accent)}
+.invbox{padding:14px;border-radius:18px;background:rgba(255,255,255,.45);border:1px solid rgba(255,255,255,.7)}
+.invbox b{display:flex;align-items:center;gap:8px;font-size:14px}
+.invbox small{display:block;color:var(--muted);font-size:12px;margin:2px 0 10px}
+.dot2{width:9px;height:9px;border-radius:50%;display:inline-block;flex:none}
+.owners{grid-template-columns:repeat(auto-fill,minmax(320px,1fr));margin-bottom:28px}
+.og{padding:18px;display:flex;flex-direction:column;gap:12px}
+.og .top{display:flex;align-items:center;gap:12px}
+.og .top .nm{flex:1;min-width:0}
+.og .top .nm b{display:block;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.og .top .nm small{color:var(--muted);font-size:12px}
+.og .mets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.og .mets div{background:rgba(255,255,255,.45);border:1px solid rgba(255,255,255,.65);border-radius:14px;padding:9px 10px;min-width:0}
+.og .mets small{display:block;color:var(--muted);font-size:11px;font-weight:650;letter-spacing:.4px;text-transform:uppercase}
+.og .mets b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.og .list{display:flex;flex-direction:column;gap:2px;max-height:220px;overflow:auto}
+.og .li{display:flex;align-items:center;gap:10px;padding:6px 6px;border-radius:10px;font-size:13px}
+.og .li:hover{background:rgba(255,255,255,.55)}
+.og .li span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.og .li small{color:var(--muted)}
+.iconbtn{width:30px;height:30px;border-radius:10px;display:inline-grid;place-items:center;color:var(--dim);flex:none}
+.iconbtn:hover{background:rgba(255,255,255,.75);color:var(--ink)}
+.iconbtn.del:hover{color:var(--red)}
+.tagx{display:inline-flex;align-items:center;gap:4px;font-size:11.5px;font-weight:650;border-radius:999px;padding:2px 9px;background:var(--accent-soft);color:var(--accent-ink)}
+.tagx.green{background:var(--green-soft);color:var(--green)}
+.tagx.gray{background:var(--soft2);color:var(--dim)}
+.checklist{display:flex;flex-direction:column;gap:2px;max-height:320px;overflow:auto;border:1px solid var(--line);border-radius:14px;padding:6px;background:rgba(255,255,255,.6)}
+.checklist label{display:flex;align-items:center;gap:10px;padding:7px 8px;border-radius:10px;cursor:pointer;font-size:13.5px}
+.checklist label:hover{background:var(--soft)}
+.checklist small{color:var(--muted);margin-left:auto;font-size:12px}
+.incgrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-bottom:14px}
+.inctile{padding:14px 16px;border-radius:18px;background:rgba(255,255,255,.5);border:1px solid rgba(255,255,255,.75)}
+.inctile small{display:block;color:var(--muted);font-size:12px;font-weight:600}
+.inctile b{display:block;font-size:22px;letter-spacing:-.4px;margin-top:4px}
+.inctile span{display:block;color:var(--dim);font-size:12px;margin-top:2px}
+@media (max-width:1180px){.an-grid{grid-template-columns:minmax(170px,2fr) 110px 110px 110px}.c-top{display:none}
+  .cat-grid{grid-template-columns:minmax(170px,2fr) 80px 110px minmax(120px,1.4fr) 140px}.c-hp2{display:none}
+  .dist-grid{grid-template-columns:minmax(170px,1.6fr) 80px minmax(160px,2fr) 200px}.c-hp3{display:none}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
+<div class="bgfx"><i></i><i></i><i></i><i></i></div>
 <div class="app">
   <aside class="side">
     <div class="brand">
@@ -351,6 +480,8 @@ h1 em{font-family:var(--serif);font-style:italic;font-weight:400;color:var(--acc
     </div>
     <div class="navlabel">Menu</div>
     <nav class="nav" id="nav"></nav>
+    <div class="navlabel">Kelola</div>
+    <nav class="nav" id="nav3"></nav>
     <div class="navlabel">Lainnya</div>
     <nav class="nav" id="nav2"></nav>
     <div class="side-foot">
@@ -444,6 +575,7 @@ h1 em{font-family:var(--serif);font-style:italic;font-weight:400;color:var(--acc
         <div class="toolbar">
           <label class="search"><span id="akQi"></span><input id="akQ" placeholder="Cari nama atau ID akun…" autocomplete="off"></label>
           <div class="seg" id="akCats"></div>
+          <label class="ctl flat" id="akOwnerCtl" style="display:none">Pemilik <select id="akOwner"></select></label>
           <div class="spacer"></div>
           <label class="ctl flat">Urutkan <select id="akSort">
             <option value="streams">Streams terbanyak</option><option value="streams_asc">Streams tersedikit</option>
@@ -458,14 +590,18 @@ h1 em{font-family:var(--serif);font-style:italic;font-weight:400;color:var(--acc
     <div class="page" id="pg-royalti" hidden>
       <section class="hero">
         <div><h1>Rincian <em>royalti</em></h1><div class="sub" id="rySub">&nbsp;</div></div>
+        <div class="seg" id="ryCur" style="display:none"></div>
       </section>
       <section class="grid kpis" id="ryKpis"></section>
       <div id="ryBody">
         <section class="grid two">
           <div class="card panel">
             <div class="ph">
-              <div><h3>Royalti per bulan</h3><small>12 bulan terakhir · arahkan kursor untuk rincian</small></div>
-              <div class="seg" id="ryMode"><button data-m="akun">Per akun</button><button data-m="toko">Per toko</button></div>
+              <div><h3>Royalti per bulan</h3><small id="ryChartSub">12 bulan terakhir · arahkan kursor untuk rincian</small></div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">
+                <div class="seg" id="ryRange"><button data-r="12">12 bulan</button><button data-r="all">Semua</button></div>
+                <div class="seg" id="ryMode"><button data-m="akun">Per akun</button><button data-m="toko">Per toko</button></div>
+              </div>
             </div>
             <div class="big" id="ryBig">—</div>
             <svg class="chart" id="ryChart" style="height:250px"></svg>
@@ -476,6 +612,15 @@ h1 em{font-family:var(--serif);font-style:italic;font-weight:400;color:var(--acc
             <div class="rows" id="ryBal" style="max-height:330px;overflow:auto;padding-right:4px"></div>
           </div>
         </section>
+        <div class="card panel" id="ryIncome" style="margin-bottom:28px">
+          <div class="ph">
+            <div><h3>Pendapatan masuk · semua riwayat</h3><small id="ryInSub">dari Riwayat Transaksi SoundOn · IDR dan USD dihitung terpisah</small></div>
+            <div class="seg" id="ryInCur"></div>
+          </div>
+          <div class="incgrid" id="ryInTiles"></div>
+          <svg class="chart" id="ryInChart" style="height:250px"></svg>
+          <div id="ryInAcc" style="margin-top:10px"></div>
+        </div>
         <div class="card tablecard">
           <div class="toolbar">
             <div><h3 style="margin:0 6px 0 4px;font-size:16px">Rincian</h3><small class="muted" id="ryDetailSub" style="margin-left:4px"></small></div>
@@ -494,6 +639,7 @@ h1 em{font-family:var(--serif);font-style:italic;font-weight:400;color:var(--acc
     </div>
 
     <div class="page" id="pg-rilisan" hidden>
+      <nav class="pagetabs"><a href="#lagu">Lagu</a><a href="#rilisan" class="on">Rilisan</a></nav>
       <section class="hero">
         <div><h1>Semua <em>rilisan</em></h1><div class="sub" id="rlSub">&nbsp;</div></div>
       </section>
@@ -528,6 +674,7 @@ h1 em{font-family:var(--serif);font-style:italic;font-weight:400;color:var(--acc
     </div>
 
     <div class="page" id="pg-lagu" hidden>
+      <nav class="pagetabs"><a href="#lagu" class="on">Lagu</a><a href="#rilisan">Rilisan</a></nav>
       <section class="hero">
         <div><h1>Katalog <em>lagu</em></h1><div class="sub" id="lgSub">&nbsp;</div></div>
       </section>
@@ -588,6 +735,90 @@ h1 em{font-family:var(--serif);font-style:italic;font-weight:400;color:var(--acc
       </div>
     </div>
 
+
+    <div class="page" id="pg-analitik" hidden>
+      <section class="hero">
+        <div><h1>Analitik <em>asal streams</em></h1><div class="sub" id="anSub">&nbsp;</div></div>
+      </section>
+      <section class="grid kpis" id="anKpis"></section>
+      <div class="card tablecard">
+        <div class="toolbar">
+          <label class="search"><span id="anQi"></span><input id="anQ" placeholder="Cari akun atau artis…" autocomplete="off"></label>
+          <div class="seg" id="anShow"><button data-s="read" class="on">Sudah dibaca</button><button data-s="warn">Ada peringatan</button><button data-s="unread">Belum dibaca</button><button data-s="all">Semua</button></div>
+          <div class="spacer"></div>
+          <label class="ctl flat">Kategori <select id="anCat"></select></label>
+          <label class="ctl flat" id="anOwnerCtl" style="display:none">Pemilik <select id="anOwner"></select></label>
+          <label class="ctl flat">Urutkan <select id="anSort"><option value="id">Indonesia tertinggi</option><option value="us">AS tertinggi</option><option value="warn">Peringatan dulu</option><option value="name">Nama A–Z</option></select></label>
+        </div>
+        <div id="anTable"></div>
+      </div>
+      <p class="muted" style="font-size:12.5px;margin:-12px 4px 24px" id="anNote"></p>
+    </div>
+
+    <div class="page" id="pg-pemilik" hidden>
+      <section class="hero">
+        <div><h1>Akun per <em>pemilik</em></h1><div class="sub" id="owSub">&nbsp;</div></div>
+        <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" id="owAdd"></button><button class="btn primary" id="owAssign"></button></div>
+      </section>
+      <section class="grid kpis" id="owKpis"></section>
+      <div class="toolbar" style="padding:0 0 14px"><label class="search" style="background:rgba(255,255,255,.55)"><span id="owQi"></span><input id="owQ" placeholder="Cari pemilik, artis, atau akun…" autocomplete="off"></label></div>
+      <section class="grid owners" id="owGrid"></section>
+    </div>
+
+    <div class="page" id="pg-negara" hidden>
+      <section class="hero">
+        <div><h1>Negara <em>&amp; kategori</em></h1><div class="sub" id="ngSub">&nbsp;</div></div>
+        <button class="btn primary" id="ngAdd"></button>
+      </section>
+      <section class="grid kpis" id="ngKpis"></section>
+      <div class="card tablecard">
+        <div class="toolbar"><h3 style="margin:0 4px;font-size:16px">Kategori negara akun</h3><small class="muted">dipakai untuk mengelompokkan akun · klik baris untuk melihat akunnya</small></div>
+        <div id="ngTable"></div>
+      </div>
+      <div class="card panel" style="margin-bottom:28px">
+        <div class="ph"><div><h3>Negara pendengar</h3><small id="ngLsSub">perkiraan dari Asal Streams per artis × Streams akun</small></div></div>
+        <div class="rows" id="ngListen"></div>
+      </div>
+    </div>
+
+    <div class="page" id="pg-inventaris" hidden>
+      <section class="hero">
+        <div><h1>Inventaris <em>HP</em></h1><div class="sub" id="ivSub">&nbsp;</div></div>
+      </section>
+      <section class="grid kpis" id="ivKpis"></section>
+      <section class="grid two">
+        <div class="card panel">
+          <div class="ph"><div><h3>Ubah jumlah HP di luar akun</h3><small>HP yang dipakai akun dihitung otomatis — jangan dimasukkan ke status lain</small></div></div>
+          <div class="grid" id="ivForm" style="grid-template-columns:repeat(2,minmax(0,1fr));gap:12px"></div>
+          <label class="fld" style="margin-top:14px">Catatan<textarea id="ivNote" rows="3" style="width:100%;border-radius:14px;border:1px solid var(--line);padding:10px 12px;font:inherit;background:rgba(255,255,255,.85);resize:vertical"></textarea></label>
+          <div style="display:flex;gap:10px;align-items:center;margin-top:12px"><button class="btn primary" id="ivSave"></button><small class="muted" id="ivMsg"></small></div>
+        </div>
+        <div class="card panel">
+          <div class="ph"><div><h3>Komposisi HP</h3><small>perbandingan jumlah HP per status</small></div></div>
+          <div class="big" id="ivTotal">—</div>
+          <div class="hbar" id="ivBar" style="height:16px;margin-top:14px"></div>
+          <div class="legend2" id="ivLegend"></div>
+        </div>
+      </section>
+      <div class="card tablecard">
+        <div class="toolbar"><h3 style="margin:0 4px;font-size:16px">HP per akun</h3><small class="muted">semua distributor · dikelompokkan per kategori</small><div class="spacer"></div>
+          <label class="search"><span id="ivQi"></span><input id="ivQ" placeholder="Cari akun…" autocomplete="off"></label></div>
+        <div id="ivTable"></div>
+      </div>
+    </div>
+
+    <div class="page" id="pg-distributor" hidden>
+      <section class="hero">
+        <div><h1>Semua <em>distributor</em></h1><div class="sub" id="dsSub">&nbsp;</div></div>
+        <button class="btn primary" id="dsAdd"></button>
+      </section>
+      <section class="grid kpis" id="dsKpis"></section>
+      <div class="card tablecard">
+        <div class="toolbar"><h3 style="margin:0 4px;font-size:16px">Distributor</h3><small class="muted">pilih distributor aktif · semua halaman ikut berganti</small></div>
+        <div id="dsTable"></div>
+      </div>
+      <p class="muted" style="font-size:12.5px;margin:-12px 4px 24px">Sinkron & unggah otomatis saat ini tersedia untuk SoundOn. Distributor lain bisa dipakai untuk mencatat akun, HP, saldo, dan pemilik; sinkron otomatisnya ditambahkan bertahap.</p>
+    </div>
     <div class="page" id="pg-pengaturan" hidden>
       <section class="hero">
         <div><h1>Pengaturan <em>aplikasi</em></h1><div class="sub" id="stSub">&nbsp;</div></div>
@@ -666,6 +897,12 @@ const tglPanjang = s => {
 
 /* ---------- icons (garis 1.8px, 24x24) */
 const P = {
+  phone:'<rect x="6.5" y="2.5" width="11" height="19" rx="2.6"/><path d="M10.5 18.5h3"/>',
+  pie:'<path d="M12 3a9 9 0 1 0 9 9h-9z"/><path d="M15 3.5A8 8 0 0 1 20.5 9H15z"/>',
+  owner:'<circle cx="12" cy="8" r="3.6"/><path d="M4.5 20.5c.9-3.9 3.9-6 7.5-6s6.6 2.1 7.5 6"/><path d="m17.5 3.5 1 2 2 .3-1.5 1.4.4 2-1.9-1-1.9 1 .4-2-1.5-1.4 2-.3z"/>',
+  layers:'<path d="m12 3 9 5-9 5-9-5z"/><path d="m3 13 9 5 9-5"/>',
+  trash:'<path d="M4 7h16"/><path d="M9 7V4.5h6V7"/><path d="M6 7l1 13h10l1-13"/>',
+  alert:'<path d="M12 3.5 2.5 20h19z"/><path d="M12 10v4.5"/><path d="M12 17.5v.01"/>',
   home:'<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/>',
   users:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.6-3.6 3.3-5.5 6.5-5.5s5.9 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.6"/><path d="M17.5 14.6c2.2.4 3.7 2 4 4.4"/>',
   music:'<path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/>',
@@ -700,18 +937,16 @@ const P = {
 const ic = (n, s = 18, w = 1.8) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${P[n] || ''}</svg>`;
 
 const NAV = [
-  ['Ringkasan','home',true],['Akun','users',true],['Harian','calendar',true],['Lagu','music',true],['Royalti','wallet',true],['Rilisan','disc',true],
-  ['Notifikasi','bell',true],['Bandingkan','compare',true]
+  ['Ringkasan','home','ringkasan'],['Akun','users','akun'],['Harian','calendar','harian'],['Katalog','music','lagu'],
+  ['Analitik','pie','analitik'],['Royalti','wallet','royalti'],['Notifikasi','bell','notifikasi'],['Bandingkan','compare','bandingkan']
 ];
-const NAV2 = [['Pengaturan','gear',true]];
+const NAV3 = [['Pemilik','owner','pemilik'],['Negara','globe','negara'],['Inventaris HP','phone','inventaris'],['Distributor','layers','distributor']];
+const NAV2 = [['Pengaturan','gear','pengaturan']];
 function buildNav() {
-  const mk = (items, el) => el.innerHTML = items.map(([n, i, ready]) =>
-    `<button data-page="${n}" data-ready="${ready ? 1 : 0}"><span class="ic">${ic(i, 17)}</span>${n}${ready ? '' : '<span class="soon">segera</span>'}</button>`).join('');
-  mk(NAV, $('#nav')); mk(NAV2, $('#nav2'));
-  document.querySelectorAll('.nav button').forEach(b => b.onclick = () => {
-    if (b.dataset.ready !== '1') toast(`Halaman ${b.dataset.page} segera hadir di tampilan baru — sementara buka lewat aplikasi lama.`);
-    else location.hash = '#' + b.dataset.page.toLowerCase();
-  });
+  const mk = (items, el) => el.innerHTML = '<span class="pill"></span>' + items.map(([n, i, key]) =>
+    `<button data-page="${key}"><span class="ic">${ic(i, 17)}</span>${n}</button>`).join('');
+  mk(NAV, $('#nav')); mk(NAV3, $('#nav3')); mk(NAV2, $('#nav2'));
+  document.querySelectorAll('.nav button').forEach(b => b.onclick = () => { location.hash = '#' + b.dataset.page; });
   $('#logo').innerHTML = `<span style="color:#fff">${ic('music', 20, 2)}</span>`;
   $('#reload').innerHTML = ic('refresh', 16, 2) + '<span class="lbl">Muat ulang</span>';
 }
@@ -1008,7 +1243,7 @@ $('#veil').addEventListener('click', e => { if (e.target.id === 'veil') closeMod
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
 
 /* ---------- halaman Akun */
-let AK = null, AK_CAT = 'Semua';
+let AK = null, AK_CAT = 'Semua', AK_OWNER = '';
 const STATUS_RANK = {GAGAL: 0, LOGIN: 1, LEWATI: 2, null: 3, undefined: 3, OK: 4};
 function akKpis(rows) {
   const has = rows.filter(r => r.streams !== null);
@@ -1030,6 +1265,7 @@ function renderAkun() {
   if (!AK) return;
   const q = $('#akQ').value.trim().toLowerCase(), sort = $('#akSort').value;
   let rows = AK.rows.filter(r => (AK_CAT === 'Semua' || r.category === AK_CAT) &&
+    (!AK_OWNER || (AK_OWNER === '__none' ? !(r.owners || []).length : (r.owners || []).includes(AK_OWNER))) &&
     (!q || r.name.toLowerCase().includes(q) || String(r.id).includes(q)));
   const by = {
     streams: (a, b) => (b.streams ?? -1) - (a.streams ?? -1),
@@ -1085,6 +1321,11 @@ async function loadAkun(quiet) {
   $('#liveText').textContent = 'Angka ' + AK.month_label;
   setSide(AK.rows.length, AK.rows.filter(r => r.streams !== null).length);
   setDist(AK.distributor);
+  const own = AK.owners || [];
+  if (AK_OWNER && AK_OWNER !== '__none' && !own.includes(AK_OWNER)) AK_OWNER = '';
+  $('#akOwnerCtl').style.display = own.length ? '' : 'none';
+  $('#akOwner').innerHTML = `<option value="">Semua</option>` + own.map(o => `<option ${o === AK_OWNER ? 'selected' : ''}>${esc(o)}</option>`).join('') +
+    `<option value="__none" ${AK_OWNER === '__none' ? 'selected' : ''}>Belum ditentukan</option>`;
   renderAkCats(); renderAkun();
 }
 
@@ -1150,16 +1391,23 @@ async function loadLagu(quiet) {
 }
 
 /* ---------- halaman Royalti */
-let RY = null, RY_MODE = 'akun', RY_TAB = null;
+let RY = null, RY_MODE = 'akun', RY_TAB = null, RY_CUR = '', RY_RANGE = '12', RY_INCUR = '';
+function axisMoney(v, c) {
+  if (c === 'USD') return '$' + (v >= 1000 ? (v / 1000).toFixed(1).replace('.0', '') + 'k' : Math.round(v));
+  const a = Math.abs(v), t = x => x.toFixed(1).replace('.', ',').replace(',0', '');
+  return (c === 'IDR' ? 'Rp ' : '') + (a >= 1e9 ? t(v / 1e9) + ' M' : a >= 1e6 ? t(v / 1e6) + ' jt' : a >= 1e3 ? t(v / 1e3) + ' rb' : Math.round(v));
+}
 const BLN = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
 const monLabel = m => BLN[+m.slice(5, 7) - 1] + ' ' + m.slice(2, 4);
 function stackedBars(svg, labels, series, fmt) {
-  const W = svg.clientWidth || 640, H = 250, L = 56, R = 10, T = 12, B = 30;
+  const W = svg.clientWidth || 640, H = 250, R = 10, T = 12, B = 30;
   const n = labels.length;
   if (!n) { svg.innerHTML = ''; return; }
   const totals = labels.map((_, i) => series.reduce((s, x) => s + (x.vals[i] || 0), 0));
   let hi = Math.max(...totals) || 1; const mag = Math.pow(10, Math.floor(Math.log10(hi)));
   hi = Math.ceil(hi / mag * 2) / 2 * mag;
+  const L = Math.max(44, 16 + 6.6 * Math.max(...[0, 1, 2, 3, 4].map(i => String(fmt(hi * i / 4, true)).length)));
+  const every = Math.max(1, Math.ceil(n / 14));
   const slot = (W - L - R) / n, bw = Math.min(34, slot * 0.58);
   const y = v => T + (1 - v / hi) * (H - T - B);
   let g = '';
@@ -1179,7 +1427,7 @@ function stackedBars(svg, labels, series, fmt) {
         : `<rect x="${cx - bw / 2}" y="${base - h}" width="${bw}" height="${h}" fill="${p.s.color}"/>`;
       base -= h;
     });
-    if (n <= 14 || i % 2 === 0) g += `<text x="${cx}" y="${H - 9}" text-anchor="middle" fill="#9298b5" font-size="11">${lab}</text>`;
+    if ((n - 1 - i) % every === 0) g += `<text x="${cx}" y="${H - 9}" text-anchor="middle" fill="#9298b5" font-size="11">${lab}</text>`;
     g += `<rect class="hit" data-i="${i}" x="${cx - slot / 2}" y="${T}" width="${slot}" height="${H - T - B}" fill="transparent"/>`;
   });
   svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
@@ -1198,14 +1446,21 @@ function stackedBars(svg, labels, series, fmt) {
 function renderRoyalti() {
   if (!RY) return;
   const cur = RY.currency, m = v => money(v, cur);
-  const short = (v, axis) => axis && cur === 'USD' ? '$' + (v >= 1000 ? (v / 1000).toFixed(1).replace('.0', '') + 'k' : Math.round(v)) : m(v);
+  const short = (v, axis) => axis ? axisMoney(v, cur) : m(v);
   const lm = RY.last_month;
-  $('#rySub').textContent = RY.accounts ? `${RY.accounts} dari ${RY.account_count} akun punya data royalti · nilai kotor dalam ${cur}${RY.mixed ? ' · beberapa mata uang' : ''}` : `${RY.account_count} akun ${RY.distributor}`;
-  $('#liveText').textContent = 'Royalti tahun ' + RY.year;
+  $('#rySub').textContent = RY.accounts ? `${RY.accounts} dari ${RY.account_count} akun punya royalti dalam ${cur} · nilai kotor${RY.mixed ? ' · mata uang lain dihitung terpisah' : ''}` : `${RY.account_count} akun ${RY.distributor}`;
+  $('#liveText').textContent = RY.full_accounts ? `Royalti sejak awal · ${RY.full_accounts}/${RY.accounts} akun riwayat penuh` : 'Royalti tahun ' + RY.year;
+  const cs = RY.currencies || [];
+  $('#ryCur').style.display = cs.length > 1 ? '' : 'none';
+  $('#ryCur').innerHTML = cs.map(c => `<button class="${c.code === cur ? 'on' : ''}" data-c="${c.code}">${c.code} <span class="muted">${money(c.total, c.code)}</span></button>`).join('');
+  document.querySelectorAll('#ryCur button').forEach(b => b.onclick = () => { RY_CUR = b.dataset.c; loadRoyalti(true).catch(e => toast(e.message)); });
+  document.querySelectorAll('#ryRange button').forEach(b => b.classList.toggle('on', b.dataset.r === RY_RANGE));
   $('#ryKpis').innerHTML = [
     kpiCard({label:'Saldo semua akun', icon:'wallet', color:'#16a368', soft:'#e1f5ec', value: RY.accounts ? m(RY.balance) : null, naText:'Belum ada data', foot: `${RY.accounts} akun`}),
     kpiCard({label:'Royalti ' + RY.year, icon:'music', color:'#4f5fe6', soft:'#e8ebfd', value: RY.accounts ? m(RY.year_total) : null, naText:'Belum ada data', foot: 'tahun berjalan',
              spark: RY.trend.slice(-8)}),
+    kpiCard({label:'Total sepanjang riwayat', icon:'pie', color:'#0ea5a4', soft:'#dcf5f3', value: RY.accounts ? m(RY.total) : null, naText:'Belum ada data',
+             foot: RY.full_accounts >= RY.accounts ? 'sejak akun dibuat' : `${RY.full_accounts}/${RY.accounts} akun sudah riwayat penuh — Sinkron lagi`}),
     kpiCard({label:'Bulan terakhir', icon:'compare', color:'#0ea5a4', soft:'#ddf5f3', value: lm ? m(lm[1]) : null, naText:'—', foot: lm ? monLabel(lm[0]).replace(' ', ' 20') : ''}),
     kpiCard({label:'Bisa tarik dana', icon:'arrowout', color:'#e39a1f', soft:'#fdf1dc', value: RY.accounts ? `${RY.withdraw_ok} / ${RY.accounts}` : null, naText:'—', foot: 'akun memenuhi minimal penarikan'})
   ].join('');
@@ -1214,15 +1469,19 @@ function renderRoyalti() {
     return;
   }
   // grafik per bulan
+  renderIncome();
+  const from = RY_RANGE === '12' ? Math.max(0, RY.months.length - 12) : 0;
+  const R = {months: RY.months.slice(from), trend: RY.trend.slice(from)};
+  $('#ryChartSub').textContent = (RY_RANGE === '12' ? '12 bulan terakhir' : `semua riwayat · ${R.months.length} bulan`) + ' · arahkan kursor untuk rincian';
   const names = RY_MODE === 'toko' ? RY.stores.slice(0, 7) : RY.per_account.slice().sort((a, b) => b.year - a.year).slice(0, 7).map(p => p.name);
   const src = RY_MODE === 'toko' ? RY.trend_stores : RY.trend_accounts;
-  const series = names.map((nm, i) => ({name: nm, color: PALETTE[i % PALETTE.length], vals: RY.months.map(mm => (src[mm] || {})[nm] || 0)}));
-  const other = RY.months.map((mm, i) => Math.max(0, RY.trend[i] - series.reduce((s, x) => s + x.vals[i], 0)));
+  const series = names.map((nm, i) => ({name: nm, color: PALETTE[i % PALETTE.length], vals: R.months.map(mm => (src[mm] || {})[nm] || 0)}));
+  const other = R.months.map((mm, i) => Math.max(0, R.trend[i] - series.reduce((s, x) => s + x.vals[i], 0)));
   if (other.some(v => v > 0.005)) series.push({name: 'Lainnya', color: '#c9cee6', vals: other});
   $('#ryLegend').innerHTML = series.map(s => `<span><i style="background:${s.color}"></i>${esc(s.name)}</span>`).join('');
   $('#ryBig').innerHTML = `${m(RY.year_total)} <span style="font-size:13px;color:var(--muted);font-weight:600">tahun ${RY.year}</span>`;
   document.querySelectorAll('#ryMode button').forEach(b => b.classList.toggle('on', b.dataset.m === RY_MODE));
-  stackedBars($('#ryChart'), RY.months.map(monLabel), series, short);
+  stackedBars($('#ryChart'), R.months.map(monLabel), series, short);
   // saldo per akun
   const bhi = Math.max(1e-9, ...RY.per_account.map(p => p.balance));
   $('#ryBal').innerHTML = RY.per_account.map((p, i) => `<div class="rowi">
@@ -1250,21 +1509,22 @@ const BULAN_FULL = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Ag
 function renderRyDetail() {
   const cur = RY.currency, q = $('#ryQ').value.trim().toLowerCase();
   const all = (RY.breakdowns[RY_TAB] || []);
-  const rows = all.filter(d => !q || String(d.value).toLowerCase().includes(q));
+  const rows = all.filter(d => !q || String(d.value).toLowerCase().includes(q) || (d.accounts || []).some(a => a.toLowerCase().includes(q)));
   const tot = all.reduce((s, d) => s + d.royalty, 0) || 1, hi = Math.max(1e-9, ...rows.map(d => d.royalty));
   $('#ryDetail').innerHTML = rows.length ? `<div class="tr h ry-d"><span>${esc(RY_TAB || '')}</span><span class="num">Royalti</span><span class="num">Porsi</span><span class="num">Streams</span><span class="num c-dl">Unduhan</span></div>` +
     rows.slice(0, 200).map((d, i) => `<div class="tr r ry-d">
-      <div class="who"><span class="rank">${i + 1}</span><div><b title="${esc(d.value)}">${esc(d.value)}</b></div></div>
+      <div class="who"><span class="rank">${i + 1}</span><div><b title="${esc(d.value)}">${esc(d.value)}</b>${d.accounts && d.accounts.length ? `<small title="${esc(d.accounts.join(', '))}">${esc(d.accounts.slice(0, 3).join(', '))}${d.accounts.length > 3 ? ' +' + (d.accounts.length - 3) : ''}</small>` : ''}</div></div>
       <div class="num"><b style="color:${d.royalty ? 'var(--ink)' : 'var(--muted)'}">${money(d.royalty, cur)}</b><div class="mbar"><i style="width:${Math.max(2, d.royalty / hi * 100)}%;background:var(--green)"></i></div></div>
       <span class="num muted">${(d.royalty / tot * 100).toFixed(1).replace('.', ',')}%</span>
       <span class="num">${d.streams ? num(d.streams) : '<span class="muted">—</span>'}</span>
       <span class="num c-dl">${d.downloads ? num(d.downloads) : '<span class="muted">—</span>'}</span></div>`).join('')
     : `<div class="empty"><b>${all.length ? 'Tidak ada yang cocok' : 'Belum ada rincian'}</b>${all.length ? 'Ubah kata pencarian.' : 'Sinkron akun SoundOn untuk mengisi rincian.'}</div>`;
-  $('#ryDetailSub').textContent = `${rows.length} ${RY_TAB ? RY_TAB.toLowerCase() : ''} · 12 bulan terakhir · total ${money(tot, cur)}`;
+  $('#ryDetailSub').textContent = `${rows.length} ${RY_TAB ? RY_TAB.toLowerCase() : ''} · ${RY.full_accounts >= RY.accounts ? 'seluruh riwayat' : 'riwayat penuh ' + RY.full_accounts + '/' + RY.accounts + ' akun'} · total ${money(tot, cur)}`;
 }
 async function loadRoyalti(quiet) {
   if (!quiet) $('#ryKpis').innerHTML = Array(4).fill('<div class="card kpi"><div class="skel" style="height:36px;width:60%"></div><div class="skel" style="height:30px;width:70%;margin-top:18px"></div></div>').join('');
-  RY = await api('/api/royalty');
+  RY = await api('/api/royalty' + (RY_CUR ? '?cur=' + encodeURIComponent(RY_CUR) : ''));
+  RY_CUR = RY.currency;
   setDist(RY.distributor);
   renderRoyalti();
 }
@@ -1941,17 +2201,416 @@ async function openEditModal(id) {
 }
 
 /* ---------- navigasi + muat ulang otomatis */
+
+/* ---------- 4.41.0: animasi (pil menu meluncur, halaman masuk bertahap, angka menghitung naik) */
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)').matches;
+function movePills() {
+  document.querySelectorAll('.nav').forEach(nav => {
+    const pill = nav.querySelector('.pill'), on = nav.querySelector('button.on');
+    if (!pill) return;
+    if (!on) { pill.style.opacity = 0; return; }
+    pill.style.height = on.offsetHeight + 'px';
+    pill.style.transform = `translateY(${on.offsetTop}px)`;
+    pill.style.opacity = 1;
+  });
+}
+function enterPage(el, fresh) {
+  if (!el || REDUCED || !fresh) return;
+  el.classList.remove('enter'); void el.offsetWidth;
+  el.classList.add('enter');
+  clearTimeout(enterPage._t); enterPage._t = setTimeout(() => el.classList.remove('enter'), 1600);
+}
+// Setelah konten halaman diisi: beri urutan muncul (--d) dan hitung naik angka KPI.
+function settle(el) {
+  if (!el || REDUCED) return;
+  if (el.classList.contains('enter')) el.querySelectorAll('.hero, .card').forEach((c, i) => c.style.setProperty('--d', Math.min(i, 12)));
+  el.querySelectorAll('.kpi .val').forEach(countUp);
+}
+function countUp(node) {
+  if (node.dataset.anim === '1' || node.children.length) return;
+  const txt = node.textContent, m = txt.match(/\d[\d.,]*/);
+  if (!m || node.dataset.counted === txt) return;
+  node.dataset.counted = txt; node.dataset.anim = '1';
+  const raw = m[0], en = txt.includes('$');
+  const dec = en ? (raw.split('.')[1] || '').length : (raw.split(',')[1] || '').length;
+  const target = parseFloat(en ? raw.replace(/,/g, '') : raw.replace(/\./g, '').replace(',', '.'));
+  if (!isFinite(target) || target === 0) { node.dataset.anim = ''; return; }
+  const fmt = new Intl.NumberFormat(en ? 'en-US' : 'id-ID', {minimumFractionDigits: dec, maximumFractionDigits: dec});
+  const pre = txt.slice(0, m.index), post = txt.slice(m.index + raw.length), t0 = performance.now(), D = 700;
+  const step = t => {
+    const k = Math.min(1, (t - t0) / D), e = 1 - Math.pow(1 - k, 3);
+    if (node.dataset.counted !== txt) { node.dataset.anim = ''; return; }    // isi diganti render baru
+    node.textContent = k < 1 ? pre + fmt.format(target * e) + post : txt;
+    if (k < 1) requestAnimationFrame(step); else node.dataset.anim = '';
+  };
+  requestAnimationFrame(step);
+}
+new MutationObserver(muts => {
+  const pg = $('#pg-' + CUR);
+  if (pg && muts.some(m => pg.contains(m.target))) { clearTimeout(settle._t); settle._t = setTimeout(() => settle(pg), 30); }
+}).observe(document.body, {childList: true, subtree: true});
+
+/* ---------- Royalti: pendapatan masuk (Riwayat Transaksi, semua bulan, per mata uang) */
+function renderIncome() {
+  const I = RY.income || {currencies: []};
+  if (!I.currencies.length) {
+    $('#ryInTiles').innerHTML = ''; $('#ryInChart').innerHTML = ''; $('#ryInCur').innerHTML = '';
+    $('#ryInAcc').innerHTML = `<div class="empty"><b>Belum ada riwayat transaksi</b>Aktifkan "Baca juga Riwayat Transaksi" di Pengaturan, lalu Sinkron. Sinkron pertama membaca seluruh riwayat.</div>`;
+    return;
+  }
+  if (!I.currencies.includes(RY_INCUR)) RY_INCUR = I.currencies[0];
+  $('#ryInSub').textContent = `sejak ${I.first ? BULAN_FULL[+I.first.slice(5, 7) - 1] + ' ' + I.first.slice(0, 4) : '—'} · ${I.tx_accounts} akun · riwayat penuh ${I.full_accounts}/${I.tx_accounts} · IDR dan USD dihitung terpisah`;
+  $('#ryInTiles').innerHTML = I.currencies.map(c => {
+    const t = I.totals[c];
+    return `<div class="inctile"><small>Pendapatan masuk · ${c}</small><b>${money(t.income, c)}</b><span>penarikan ${money(t.out, c)} · ${t.count} transaksi</span></div>`;
+  }).join('');
+  $('#ryInCur').innerHTML = I.currencies.length > 1 ? I.currencies.map(c => `<button class="${c === RY_INCUR ? 'on' : ''}" data-c="${c}">${c}</button>`).join('') : '';
+  document.querySelectorAll('#ryInCur button').forEach(b => b.onclick = () => { RY_INCUR = b.dataset.c; renderIncome(); });
+  const c = RY_INCUR, short = (v, axis) => axis ? axisMoney(v, c) : money(v, c);
+  stackedBars($('#ryInChart'), I.months.map(monLabel), [{name: 'Pendapatan masuk', color: '#16a368', vals: I.series[c]}, ], short);
+  const accs = I.accounts.filter(a => a.cur[c] && a.cur[c].income).slice(0, 8);
+  const hi = Math.max(1e-9, ...accs.map(a => a.cur[c].income));
+  $('#ryInAcc').innerHTML = accs.length ? `<div class="rows">` + accs.map((a, i) => `<div class="rowi">
+      <span class="rank" style="background:${AVA[i % AVA.length]};color:#fff">${esc(a.name.trim().charAt(0).toUpperCase())}</span>
+      <div class="t"><b>${esc(a.name)}</b><small>${Object.keys(a.cur).sort().map(k => money(a.cur[k].income, k)).join(' · ')}</small>
+        <div class="bar"><i style="width:${Math.max(2, a.cur[c].income / hi * 100)}%;background:var(--green)"></i></div></div>
+      <div class="v">${money(a.cur[c].income, c)}<small>total masuk</small></div></div>`).join('') + `</div>` : '';
+}
+
+/* ---------- halaman Analitik (asal streams per artis) */
+let AN = null, AN_SHOW = 'read';
+const pctCell = (v, warn, color) => v === null || v === undefined ? '<span class="num muted">—</span>' :
+  `<div class="pct"><b style="color:${warn ? 'var(--red)' : 'var(--ink)'}">${String(Math.round(v * 10) / 10).replace('.', ',')}%</b><div class="hbar"><i style="width:${Math.min(100, v)}%;background:${warn ? 'var(--red)' : color}"></i></div></div>`;
+function renderAnalitik() {
+  if (!AN) return;
+  const f1 = v => v === null || v === undefined ? null : String(Math.round(v * 10) / 10).replace('.', ',') + '%';
+  $('#anKpis').innerHTML = [
+    kpiCard({label: 'Akun sudah dibaca', icon: 'users', color: '#4f5fe6', soft: '#e8ebfd', value: `${AN.read} / ${AN.account_count}`, foot: AN.month_label}),
+    kpiCard({label: 'Rata-rata Indonesia', icon: 'flag', color: '#e5484d', soft: '#fde8e9', value: f1(AN.avg_id), naText: 'Belum ada data', foot: `peringatan bila > ${AN.warn_id}%`}),
+    kpiCard({label: 'Rata-rata Amerika Serikat', icon: 'globe', color: '#2f80ed', soft: '#e3eefd', value: f1(AN.avg_us), naText: 'Belum ada data', foot: `peringatan bila > ${AN.warn_us}%`}),
+    kpiCard({label: 'Artis dengan peringatan', icon: 'alert', color: '#e39a1f', soft: '#fdf1dc', value: `${AN.warnings} / ${AN.artists}`, foot: 'artis terbaca'})
+  ].join('');
+  $('#anSub').textContent = `Persentase pendengar per negara untuk tiap artis · ${AN.month_label} · ${AN.distributor}`;
+  $('#liveText').textContent = 'Asal Streams ' + AN.month_label;
+  document.querySelectorAll('#anShow button').forEach(b => b.classList.toggle('on', b.dataset.s === AN_SHOW));
+  const q = $('#anQ').value.trim().toLowerCase(), cat = $('#anCat').value, own = $('#anOwner').value, sort = $('#anSort').value;
+  let rows = AN.rows.filter(r => (AN_SHOW === 'all' || (AN_SHOW === 'read' && r.read) || (AN_SHOW === 'unread' && !r.read) || (AN_SHOW === 'warn' && r.warn)) &&
+    (!cat || r.category === cat) && (!own || (own === '__none' ? !r.owners.length : r.owners.includes(own))) &&
+    (!q || r.name.toLowerCase().includes(q) || r.artists.some(a => a.artist.toLowerCase().includes(q))));
+  const top = (r, k) => Math.max(-1, ...r.artists.map(a => a[k] ?? -1));
+  const by = {id: (a, b) => top(b, 'id_pct') - top(a, 'id_pct'), us: (a, b) => top(b, 'us_pct') - top(a, 'us_pct'),
+    warn: (a, b) => b.warn - a.warn || top(b, 'us_pct') - top(a, 'us_pct'), name: (a, b) => a.name.localeCompare(b.name, 'id')};
+  rows.sort(by[sort] || by.id);
+  $('#anTable').innerHTML = rows.length ? `<div class="tr h an-grid"><span>Artis</span><span class="num">Indonesia</span><span class="num">Amerika Serikat</span><span class="c-top">Negara teratas</span><span class="num">Status</span></div>` +
+    rows.slice(0, 300).map((r, i) => `<div class="an-acc"><span class="avatar" style="width:34px;height:34px;border-radius:11px;font-size:14px;background:${AVA[i % AVA.length]}">${esc(r.name.trim().charAt(0).toUpperCase())}</span>
+        <div style="flex:1;min-width:0"><b>${esc(r.name)}</b> <small>${esc(r.category)}${r.owners.length ? ' · ' + esc(r.owners.join(', ')) : ''}${r.streams !== null && r.streams !== undefined ? ' · ' + num(r.streams) + ' streams' : ''}</small></div>
+        ${r.read ? (r.warn ? `<span class="chip down">${r.warn} peringatan</span>` : '<span class="chip up">Aman</span>') : '<span class="chip neutral">Belum dibaca</span>'}</div>` +
+      (r.artists.length ? r.artists.map(a => `<div class="tr r an-grid">
+        <div class="who" style="padding-left:46px"><div><b>${esc(a.artist)}</b><small>${a.updated ? 'dibaca ' + shortTime(a.updated) : ''}</small></div></div>
+        ${pctCell(a.id_pct, a.warn.some(w => w.startsWith('ID')), '#e5484d')}
+        ${pctCell(a.us_pct, a.warn.some(w => w.startsWith('AS')), '#2f80ed')}
+        <span class="c-top muted" style="font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${a.top.map(t => esc(t.name) + ' ' + String(Math.round(t.pct)) + '%').join(' · ') || '—'}</span>
+        <span class="num">${a.warn.length ? a.warn.map(w => `<span class="chip down">${esc(w)}</span>`).join(' ') : '<span class="chip up">Aman</span>'}</span></div>`).join('')
+        : `<div class="tr r"><span class="muted" style="padding-left:46px;font-size:13px">Asal Streams belum dibaca untuk bulan ini — Sinkron dengan "Baca juga Asal Streams" aktif.</span></div>`)
+    ).join('') : `<div class="empty"><b>Tidak ada akun yang cocok</b>Ubah filter atau kata pencarian.</div>`;
+  $('#anNote').textContent = `Peringatan: Amerika Serikat > ${AN.warn_us}% atau Indonesia > ${AN.warn_id}% dari pendengar artis. Data dari tab Asal Streams SoundOn saat Sinkron.`;
+}
+async function loadAnalitik(quiet) {
+  if (!quiet) $('#anTable').innerHTML = '<div style="padding:14px"><div class="skel" style="height:220px"></div></div>';
+  AN = await api('/api/analytics?month=' + encodeURIComponent($('#month').value || ''));
+  setDist(AN.distributor);
+  const cv = $('#anCat').value, ov = $('#anOwner').value;
+  $('#anCat').innerHTML = `<option value="">Semua</option>` + AN.categories.map(c => `<option ${c === cv ? 'selected' : ''}>${esc(c)}</option>`).join('');
+  $('#anOwnerCtl').style.display = AN.owners.length ? '' : 'none';
+  $('#anOwner').innerHTML = `<option value="">Semua</option>` + AN.owners.map(o => `<option ${o === ov ? 'selected' : ''}>${esc(o)}</option>`).join('') + `<option value="__none" ${ov === '__none' ? 'selected' : ''}>Belum ditentukan</option>`;
+  renderAnalitik();
+}
+
+/* ---------- halaman Pemilik */
+let OW = null;
+function renderPemilik() {
+  if (!OW) return;
+  const q = $('#owQ').value.trim().toLowerCase();
+  const named = OW.groups.filter(g => !g.none), none = OW.groups.find(g => g.none);
+  $('#owSub').textContent = `${named.length} pemilik · ${OW.distributor} · Streams ${OW.month_label}`;
+  $('#liveText').textContent = 'Pemilik · ' + OW.month_label;
+  $('#owKpis').innerHTML = [
+    kpiCard({label: 'Pemilik', icon: 'owner', color: '#4f5fe6', soft: '#e8ebfd', value: String(named.length), foot: 'terdaftar'}),
+    kpiCard({label: 'Artis bertuan', icon: 'music', color: '#16a368', soft: '#e1f5ec', value: String(named.reduce((s, g) => s + g.artists.length, 0)), foot: 'sudah punya pemilik'}),
+    kpiCard({label: 'Belum ditentukan', icon: 'alert', color: '#e39a1f', soft: '#fdf1dc', value: String(OW.available.length), foot: 'artis tanpa pemilik'}),
+    kpiCard({label: 'Streams ' + OW.month_label, icon: 'headphones', color: '#2f80ed', soft: '#e3eefd', value: num(named.reduce((s, g) => s + g.streams, 0)), foot: 'akun milik pemilik'})
+  ].join('');
+  const match = g => !q || g.owner.toLowerCase().includes(q) || g.artists.some(a => a.name.toLowerCase().includes(q) || a.account.toLowerCase().includes(q)) || g.accounts.some(a => a.name.toLowerCase().includes(q));
+  const list = OW.groups.filter(match);
+  $('#owGrid').innerHTML = list.length ? list.map((g, i) => `<div class="card og" data-o="${esc(g.owner)}">
+      <div class="top"><span class="avatar" style="background:${g.none ? '#9298b5' : AVA[i % AVA.length]}">${g.none ? '?' : esc(g.owner.trim().charAt(0).toUpperCase())}</span>
+        <div class="nm"><b>${esc(g.owner)}</b><small>${g.accounts.length} akun · ${g.artists.length} artis</small></div>
+        ${g.none ? '' : `<button class="iconbtn" data-act="ren" title="Ganti nama">${ic('pencil', 15, 2)}</button><button class="iconbtn del" data-act="del" title="Hapus pemilik">${ic('trash', 15, 2)}</button>`}</div>
+      <div class="mets"><div><small>Streams</small><b>${num(g.streams)}</b></div><div><small>Saldo</small><b title="${esc(moneyMap(g.balance) || '')}">${moneyMap(g.balance) || '—'}</b></div>
+        <div><small>Royalti artis</small><b title="${esc(moneyMap(g.royalty) || '')}">${moneyMap(g.royalty) || '—'}</b></div></div>
+      <div class="list">${g.artists.length ? g.artists.map(a => `<div class="li">${ic('music', 14, 2)}<span title="${esc(a.name)}">${esc(a.name)} <small>· ${esc(a.account)}</small></span>
+          ${a.royalty ? `<small>${money(a.royalty, a.royalty_cur)}</small>` : ''}
+          ${g.none ? '' : `<button class="iconbtn del" data-un="${a.account_id}|${a.artist_id}" title="Lepas dari pemilik">${ic('x', 13, 2)}</button>`}</div>`).join('')
+        : g.accounts.map(a => `<div class="li">${ic('users', 14, 2)}<span>${esc(a.name)}</span><small>${a.streams !== null && a.streams !== undefined ? num(a.streams) : '—'}</small></div>`).join('')}</div>
+    </div>`).join('') : `<div class="card empty" style="grid-column:1/-1;padding:40px"><b>${OW.groups.length ? 'Tidak ada yang cocok' : 'Belum ada pemilik'}</b>${OW.groups.length ? 'Ubah kata pencarian.' : 'Klik "Tambah pemilik", lalu "Atur artis".'}</div>`;
+  document.querySelectorAll('#owGrid [data-act]').forEach(b => b.onclick = () => {
+    const o = b.closest('.og').dataset.o;
+    if (b.dataset.act === 'ren') return textModal('Ganti nama pemilik', 'Nama baru', o, v => ({action: 'owner_rename', old: o, name: v}), loadPemilik);
+    confirmModal(`Hapus pemilik "${o}"?`, 'Artis miliknya akan menjadi "Belum ditentukan". Akun dan datanya tidak dihapus.', 'Hapus',
+      () => ({action: 'owner_remove', name: o}), loadPemilik);
+  });
+  document.querySelectorAll('#owGrid [data-un]').forEach(b => b.onclick = e => {
+    const [acc, art] = b.dataset.un.split('|');
+    doAction({action: 'artist_unassign', account_id: +acc, artist_id: +art}, null).then(() => loadPemilik(true)).catch(() => {});
+  });
+}
+function openAssignModal() {
+  if (!OW) return;
+  if (!OW.available.length) return toast('Semua artis sudah punya pemilik.');
+  openModal(`<div class="mh"><span class="badge" style="background:var(--accent-soft);color:var(--accent)">${ic('owner', 18, 2)}</span><div><h3>Atur artis ke pemilik</h3><small>${OW.available.length} artis belum punya pemilik</small></div></div>
+    <div class="form">
+      <label class="fld">Pemilik<select id="asOwner">${OW.owner_names.map(o => `<option>${esc(o)}</option>`).join('')}<option value="__new">+ Pemilik baru…</option></select></label>
+      <label class="fld" id="asNewF" style="display:${OW.owner_names.length ? 'none' : ''}">Nama pemilik baru<input id="asNew" maxlength="60" autocomplete="off"></label>
+      <label class="search" style="flex:none;max-width:none"><span>${searchIcon()}</span><input id="asQ" placeholder="Cari artis atau akun…" autocomplete="off"></label>
+      <div class="checklist" id="asList">${OW.available.map((a, i) => `<label data-k="${esc((a.name + ' ' + a.account).toLowerCase())}"><input type="checkbox" data-i="${i}">${esc(a.name)}<small>${esc(a.account)}${a.from_account ? ' · dari nama akun' : ''}</small></label>`).join('')}</div>
+      <div class="ferr" id="asErr"></div>
+    </div>
+    <div class="mact"><span class="muted" id="asCount" style="margin-right:auto;font-size:13px">0 dipilih</span><button class="btn" id="asCancel">Batal</button><button class="btn primary" id="asOk">${ic('check', 16, 2)}Simpan</button></div>`);
+  if (!OW.owner_names.length) $('#asOwner').value = '__new';
+  $('#asOwner').onchange = () => { $('#asNewF').style.display = $('#asOwner').value === '__new' ? '' : 'none'; };
+  $('#asQ').oninput = () => { const q = $('#asQ').value.trim().toLowerCase(); document.querySelectorAll('#asList label').forEach(l => l.style.display = !q || l.dataset.k.includes(q) ? '' : 'none'); };
+  $('#asList').onchange = () => { $('#asCount').textContent = document.querySelectorAll('#asList input:checked').length + ' dipilih'; };
+  $('#asCancel').onclick = closeModal;
+  $('#asOk').onclick = async e => {
+    const owner = $('#asOwner').value === '__new' ? $('#asNew').value.trim() : $('#asOwner').value;
+    const picks = [...document.querySelectorAll('#asList input:checked')].map(c => OW.available[+c.dataset.i]).map(a => ({account_id: a.account_id, artist_id: a.artist_id}));
+    if (!owner) return $('#asErr').textContent = 'Isi nama pemilik.';
+    if (!picks.length) return $('#asErr').textContent = 'Centang minimal satu artis.';
+    try { await doAction({action: 'owner_assign', owner, artists: picks}, e.currentTarget, 'Menyimpan…'); closeModal(); loadPemilik(true); }
+    catch (err) { $('#asErr').textContent = err.message; }
+  };
+}
+async function loadPemilik(quiet) {
+  if (!quiet) $('#owGrid').innerHTML = Array(3).fill('<div class="card og"><div class="skel" style="height:200px"></div></div>').join('');
+  OW = await api('/api/owners?month=' + encodeURIComponent($('#month').value || ''));
+  setDist(OW.distributor);
+  renderPemilik();
+}
+
+/* ---------- halaman Negara & kategori */
+let NG = null;
+function renderNegara() {
+  if (!NG) return;
+  const used = NG.categories.filter(c => c.accounts);
+  $('#ngSub').textContent = `${used.length} kategori dipakai · ${NG.distributor} · Streams ${NG.month_label}`;
+  $('#liveText').textContent = 'Negara · ' + NG.month_label;
+  const top = NG.listeners[0];
+  $('#ngKpis').innerHTML = [
+    kpiCard({label: 'Kategori dipakai', icon: 'flag', color: '#4f5fe6', soft: '#e8ebfd', value: `${used.length} / ${NG.categories.length}`, foot: 'kategori negara akun'}),
+    kpiCard({label: 'Akun', icon: 'users', color: '#16a368', soft: '#e1f5ec', value: String(NG.categories.reduce((s, c) => s + c.accounts, 0)), foot: 'semua kategori'}),
+    kpiCard({label: 'Negara pendengar', icon: 'globe', color: '#2f80ed', soft: '#e3eefd', value: NG.listeners.length ? String(NG.listeners.length) : null, naText: 'Belum ada data', foot: 'dari Asal Streams'}),
+    kpiCard({label: 'Pendengar terbanyak', icon: 'headphones', color: '#e39a1f', soft: '#fdf1dc', value: top ? top.name : null, naText: '—', foot: top ? '± ' + num(top.streams) + ' streams' : ''})
+  ].join('');
+  const hi = Math.max(1, ...NG.categories.map(c => c.streams));
+  $('#ngTable').innerHTML = `<div class="tr h cat-grid"><span>Kategori</span><span class="num">Akun</span><span class="num">Streams</span><span class="num c-hp2">HP</span><span class="num">Saldo</span><span></span></div>` +
+    NG.categories.map((c, i) => `<div class="tr r click cat-grid" data-c="${esc(c.name)}">
+      <div class="who"><span class="av" style="background:${c.accounts ? AVA[i % AVA.length] : '#c3c7dc'}">${ic('flag', 16, 2)}</span><div><b>${esc(c.name)}</b><small>${c.default ? 'bawaan' : 'buatan Anda'}${c.accounts ? ' · ' + c.synced + ' tersinkron' : ' · belum dipakai'}</small></div></div>
+      <span class="num"><b>${c.accounts}</b></span>
+      <div class="num"><b>${num(c.streams)}</b><div class="mbar"><i style="width:${Math.max(2, c.streams / hi * 100)}%;background:var(--accent)"></i></div></div>
+      <span class="num c-hp2">${num(c.phones)}</span>
+      <span class="num" style="white-space:normal;font-size:12.5px">${moneyMap(c.balance) || '<span class="muted">—</span>'}</span>
+      <span class="num">${c.name === 'Belum dikategorikan' ? '' : `<button class="iconbtn" data-act="ren" title="Ganti nama">${ic('pencil', 15, 2)}</button>`}${c.default || c.accounts ? '' : `<button class="iconbtn del" data-act="del" title="Hapus">${ic('trash', 15, 2)}</button>`}</span></div>`).join('');
+  document.querySelectorAll('#ngTable .tr.r').forEach(row => row.onclick = e => {
+    const c = row.dataset.c, btn = e.target.closest('[data-act]');
+    if (btn && btn.dataset.act === 'ren') return textModal('Ganti nama kategori', 'Nama baru', c, v => ({action: 'category_rename', old: c, name: v}), loadNegara);
+    if (btn && btn.dataset.act === 'del') return confirmModal(`Hapus kategori "${c}"?`, 'Kategori ini tidak dipakai akun mana pun.', 'Hapus', () => ({action: 'category_delete', name: c}), loadNegara);
+    const cat = NG.categories.find(x => x.name === c);
+    openModal(`<div class="mh"><span class="badge" style="background:var(--accent-soft);color:var(--accent)">${ic('flag', 18, 2)}</span><div><h3>${esc(c)}</h3><small>${cat.accounts} akun · ${num(cat.streams)} streams ${NG.month_label}</small></div></div>
+      <div class="rows" style="max-height:60vh;overflow:auto">${cat.members.length ? cat.members.map((a, i) => `<div class="rowi"><span class="rank">${i + 1}</span><div class="t"><b>${esc(a.name)}</b><small>#${esc(a.id)}</small></div><div class="v">${a.streams !== null && a.streams !== undefined ? num(a.streams) : '—'}<small>streams</small></div></div>`).join('') : '<div class="empty">Belum ada akun di kategori ini.</div>'}</div>`);
+  });
+  const lt = NG.listen_total || 1, lhi = Math.max(1, ...NG.listeners.map(r => r.streams));
+  $('#ngListen').innerHTML = NG.listeners.length ? NG.listeners.slice(0, 20).map((r, i) => `<div class="rowi"><span class="rank">${i + 1}</span>
+      <div class="t"><b>${esc(r.name)}</b><small>${(r.streams / lt * 100).toFixed(1).replace('.', ',')}% dari pendengar${r.revenue ? ' · ≈ ' + money(r.revenue, 'IDR') : ''}</small>
+        <div class="bar"><i style="width:${Math.max(2, r.streams / lhi * 100)}%;background:${PALETTE[i % PALETTE.length]}"></i></div></div>
+      <div class="v">${num(r.streams)}<small>streams</small></div></div>`).join('')
+    : `<div class="empty"><b>Belum ada data negara pendengar</b>Sinkron dengan "Baca juga Asal Streams" aktif untuk bulan ini.</div>`;
+}
+async function loadNegara(quiet) {
+  if (!quiet) $('#ngTable').innerHTML = '<div style="padding:14px"><div class="skel" style="height:200px"></div></div>';
+  NG = await api('/api/countries?month=' + encodeURIComponent($('#month').value || ''));
+  setDist(NG.distributor);
+  renderNegara();
+}
+
+/* ---------- halaman Inventaris HP */
+let IV = null;
+const IV_KEYS = [['tersedia', 'Tersedia', 'siap dipakai', '#16a368'], ['service', 'Service', 'sedang diperbaiki', '#2f80ed'],
+                 ['rusak', 'Rusak', 'tidak bisa dipakai', '#e5484d'], ['tidak_terpakai', 'Tidak terpakai', 'disimpan', '#9298b5']];
+function renderInventaris() {
+  if (!IV) return;
+  const v = IV.inventory;
+  $('#ivSub').textContent = `${num(IV.total)} HP · ${IV.used} dipakai di ${IV.with_phone} dari ${IV.account_count} akun (semua distributor)`;
+  $('#liveText').textContent = 'Inventaris HP';
+  $('#ivKpis').innerHTML = [
+    kpiCard({label: 'Total HP', icon: 'phone', color: '#4f5fe6', soft: '#e8ebfd', value: num(IV.total), foot: 'semua status'}),
+    kpiCard({label: 'Dipakai akun', icon: 'users', color: '#7c5ce6', soft: '#efe9fd', value: num(IV.used), foot: `di ${IV.with_phone} akun`}),
+    kpiCard({label: 'Tersedia', icon: 'check', color: '#16a368', soft: '#e1f5ec', value: num(v.tersedia), foot: 'siap dipakai'}),
+    kpiCard({label: 'Service & rusak', icon: 'alert', color: '#e5484d', soft: '#fde8e9', value: num(v.service + v.rusak), foot: `${v.service} service · ${v.rusak} rusak`})
+  ].join('');
+  if (!$('#ivForm').dataset.ready || !document.activeElement || !$('#ivForm').contains(document.activeElement)) {
+    $('#ivForm').innerHTML = IV_KEYS.map(([k, t, h, c]) => `<div class="invbox"><b><span class="dot2" style="background:${c}"></span>${t}</b><small>${h}</small>
+      <div class="stepper"><button data-k="${k}" data-d="-1">−</button><input id="iv_${k}" inputmode="numeric" value="${v[k]}"><button data-k="${k}" data-d="1">+</button></div></div>`).join('');
+    $('#ivForm').dataset.ready = 1;
+    $('#ivNote').value = IV.note;
+    document.querySelectorAll('#ivForm .stepper button').forEach(b => b.onclick = () => {
+      const inp = $('#iv_' + b.dataset.k), n = parseInt(inp.value, 10) || 0; inp.value = Math.max(0, n + +b.dataset.d);
+    });
+  }
+  const parts = [['Dipakai akun', IV.used, '#7c5ce6'], ...IV_KEYS.map(([k, t, h, c]) => [t, v[k], c])];
+  const tot = Math.max(1, parts.reduce((s, p) => s + p[1], 0));
+  $('#ivTotal').innerHTML = `${num(IV.total)} <span style="font-size:13px;color:var(--muted);font-weight:600">HP</span>`;
+  $('#ivBar').innerHTML = parts.filter(p => p[1]).map(p => `<i style="width:${p[1] / tot * 100}%;background:${p[2]}" title="${esc(p[0])}: ${p[1]}"></i>`).join('');
+  $('#ivLegend').innerHTML = parts.map(p => `<span><i style="background:${p[2]}"></i>${esc(p[0])} <b>${num(p[1])}</b> <span class="muted">${Math.round(p[1] / tot * 100)}%</span></span>`).join('');
+  const q = $('#ivQ').value.trim().toLowerCase();
+  $('#ivTable').innerHTML = `<div class="tr h inv-grid"><span>Akun</span><span class="num">Distributor</span><span class="num">HP</span><span class="num">Artis</span><span class="num">Lagu</span></div>` +
+    IV.groups.map(g => {
+      const ms = g.accounts.filter(a => !q || a.name.toLowerCase().includes(q) || String(a.id).includes(q));
+      if (!ms.length) return '';
+      return `<div class="an-acc"><b>${esc(g.category)}</b><small>${g.accounts.length} akun</small><span class="spacer"></span><span class="chip neutral">${num(g.phones)} HP</span></div>` +
+        ms.map((a, i) => `<div class="tr r click inv-grid" data-id="${esc(a.id)}">
+          <div class="who"><span class="av" style="background:${AVA[i % AVA.length]};width:32px;height:32px;font-size:13px">${esc(a.name.trim().charAt(0).toUpperCase())}</span><div><b>${esc(a.name)}</b><small>#${esc(a.id)}${a.note ? ' · ' + esc(a.note) : ''}</small></div></div>
+          <span class="num muted" style="font-size:12.5px">${esc(a.distributor)}</span>
+          <span class="num"><b style="color:${a.phones ? 'var(--ink)' : 'var(--muted)'}">${a.phones}</b></span>
+          <span class="num">${a.artists}</span><span class="num">${a.songs}</span></div>`).join('');
+    }).join('');
+  document.querySelectorAll('#ivTable .tr.r').forEach(r => r.onclick = () => openEditModal(r.dataset.id));
+}
+async function saveInventaris(e) {
+  const body = {action: 'inventory_save', catatan: $('#ivNote').value};
+  for (const [k, t] of IV_KEYS) {
+    const n = Number(($('#iv_' + k).value || '0').trim());
+    if (!Number.isInteger(n) || n < 0 || n > 1000000) { toast(`${t}: isi bilangan bulat 0 sampai 1.000.000.`); return; }
+    body[k] = n;
+  }
+  try { await doAction(body, e.currentTarget, 'Menyimpan…'); $('#ivForm').dataset.ready = ''; loadInventaris(true); } catch (err) {}
+}
+async function loadInventaris(quiet) {
+  if (!quiet) $('#ivTable').innerHTML = '<div style="padding:14px"><div class="skel" style="height:200px"></div></div>';
+  IV = await api('/api/inventory');
+  renderInventaris();
+}
+
+/* ---------- halaman Distributor */
+let DS = null;
+function renderDistributor() {
+  if (!DS) return;
+  setDist(DS.active);
+  $('#dsSub').textContent = `${DS.rows.length} distributor · ${DS.used} dipakai · aktif: ${DS.active}`;
+  $('#liveText').textContent = 'Distributor aktif: ' + DS.active;
+  const act = DS.rows.find(r => r.active) || {};
+  $('#dsKpis').innerHTML = [
+    kpiCard({label: 'Distributor aktif', icon: 'layers', color: '#4f5fe6', soft: '#e8ebfd', value: DS.active, foot: act.auto ? 'sinkron otomatis' : 'pencatatan manual'}),
+    kpiCard({label: 'Dipakai', icon: 'check', color: '#16a368', soft: '#e1f5ec', value: `${DS.used} / ${DS.rows.length}`, foot: 'punya akun'}),
+    kpiCard({label: 'Akun', icon: 'users', color: '#2f80ed', soft: '#e3eefd', value: num(DS.rows.reduce((s, r) => s + r.accounts, 0)), foot: 'semua distributor'}),
+    kpiCard({label: 'HP dipakai', icon: 'phone', color: '#7c5ce6', soft: '#efe9fd', value: num(DS.rows.reduce((s, r) => s + r.phones, 0)), foot: 'semua distributor'})
+  ].join('');
+  $('#dsTable').innerHTML = `<div class="tr h dist-grid"><span>Distributor</span><span class="num">Akun</span><span class="num c-hp3">HP</span><span>Alamat situs</span><span></span></div>` +
+    DS.rows.map((r, i) => `<div class="tr r dist-grid" data-n="${esc(r.name)}">
+      <div class="who"><span class="av" style="background:${r.accounts ? AVA[i % AVA.length] : '#c3c7dc'}">${esc(r.name.charAt(0).toUpperCase())}</span><div><b>${esc(r.name)}</b>
+        <small>${r.active ? '<span class="tagx">Aktif</span> ' : ''}${r.auto ? '<span class="tagx green">Sinkron otomatis</span>' : '<span class="tagx gray">Manual</span>'}${r.custom ? ' · buatan Anda' : ''}</small></div></div>
+      <span class="num"><b style="color:${r.accounts ? 'var(--ink)' : 'var(--muted)'}">${r.accounts}</b></span>
+      <span class="num c-hp3">${r.phones}</span>
+      <span class="muted" style="font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis" title="${esc(r.url)}">${esc(r.url) || '—'}</span>
+      <span class="num"><button class="iconbtn" data-act="url" title="Ubah alamat">${ic('pencil', 15, 2)}</button>
+        ${r.active ? '' : `<button class="btn" data-act="use" style="height:32px;padding:0 12px">Jadikan aktif</button>`}</span></div>`).join('');
+  document.querySelectorAll('#dsTable [data-act]').forEach(b => b.onclick = e => {
+    const n = b.closest('.tr').dataset.n, r = DS.rows.find(x => x.name === n);
+    if (b.dataset.act === 'url') return textModal('Alamat situs ' + n, 'Alamat login (boleh kosong)', r.url, v => ({action: 'distributor_url', name: n, url: v}), loadDistributor, true);
+    doAction({action: 'distributor_switch', name: n}, b, 'Mengganti…').then(() => { STAMP = null; loadDistributor(true); refreshMeta(); }).catch(() => {});
+  });
+}
+async function loadDistributor(quiet) {
+  if (!quiet) $('#dsTable').innerHTML = '<div style="padding:14px"><div class="skel" style="height:200px"></div></div>';
+  DS = await api('/api/distributors');
+  renderDistributor();
+}
+async function refreshMeta() {
+  try { const m = await api('/api/meta'); setSide(m.account_count, m.synced_count); } catch (e) {}
+}
+function openDistAdd() {
+  openModal(`<div class="mh"><span class="badge" style="background:var(--accent-soft);color:var(--accent)">${ic('layers', 18, 2)}</span><div><h3>Tambah distributor</h3><small>untuk proyek berikutnya · bisa dipakai untuk mencatat akun</small></div></div>
+    <div class="form"><label class="fld">Nama distributor<input id="daName" maxlength="60" autocomplete="off"></label>
+      <label class="fld">Alamat login (boleh kosong)<input id="daUrl" maxlength="300" placeholder="https://…" autocomplete="off"></label><div class="ferr" id="daErr"></div></div>
+    <div class="mact"><button class="btn" id="daCancel">Batal</button><button class="btn primary" id="daOk">${ic('plus', 16, 2)}Tambah</button></div>`);
+  $('#daName').focus();
+  $('#daCancel').onclick = closeModal;
+  $('#daOk').onclick = async e => {
+    const name = $('#daName').value.trim();
+    if (!name) return $('#daErr').textContent = 'Isi nama distributor.';
+    try { await doAction({action: 'distributor_add', name, url: $('#daUrl').value.trim()}, e.currentTarget, 'Menambah…'); closeModal(); loadDistributor(true); }
+    catch (err) { $('#daErr').textContent = err.message; }
+  };
+}
+
+/* ---------- modal umum: isi teks & konfirmasi */
+function textModal(title, label, value, mk, reload, allowEmpty) {
+  openModal(`<div class="mh"><span class="badge" style="background:var(--accent-soft);color:var(--accent)">${ic('pencil', 18, 2)}</span><div><h3>${esc(title)}</h3></div></div>
+    <div class="form"><label class="fld">${esc(label)}<input id="tmIn" maxlength="300" value="${esc(value || '')}" autocomplete="off"></label><div class="ferr" id="tmErr"></div></div>
+    <div class="mact"><button class="btn" id="tmCancel">Batal</button><button class="btn primary" id="tmOk">${ic('check', 16, 2)}Simpan</button></div>`);
+  const inp = $('#tmIn'); inp.focus(); inp.select();
+  $('#tmCancel').onclick = closeModal;
+  const ok = async e => {
+    const v = inp.value.trim();
+    if (!v && !allowEmpty) return $('#tmErr').textContent = 'Wajib diisi.';
+    try { await doAction(mk(v), $('#tmOk'), 'Menyimpan…'); closeModal(); reload(true); } catch (err) { $('#tmErr').textContent = err.message; }
+  };
+  $('#tmOk').onclick = ok; inp.onkeydown = e => { if (e.key === 'Enter') ok(); };
+}
+function confirmModal(title, text, okLabel, mk, reload) {
+  openModal(`<div class="mh"><span class="badge" style="background:var(--red-soft);color:var(--red)">${ic('trash', 18, 2)}</span><div><h3>${esc(title)}</h3><small>${esc(text)}</small></div></div>
+    <div class="ferr" id="cmErr"></div>
+    <div class="mact"><button class="btn" id="cmCancel">Batal</button><button class="btn primary danger" id="cmOk" style="background:var(--red)">${esc(okLabel)}</button></div>`);
+  $('#cmCancel').onclick = closeModal;
+  $('#cmOk').onclick = async e => {
+    try { await doAction(mk(), e.currentTarget, 'Memproses…'); closeModal(); reload(true); } catch (err) { $('#cmErr').textContent = err.message; }
+  };
+}
+function initManage() {
+  $('#owAdd').innerHTML = ic('plus', 16, 2) + 'Tambah pemilik';
+  $('#owAssign').innerHTML = ic('owner', 16, 2) + 'Atur artis';
+  $('#owAdd').onclick = () => textModal('Tambah pemilik', 'Nama pemilik', '', v => ({action: 'owner_add', name: v}), loadPemilik);
+  $('#owAssign').onclick = openAssignModal;
+  $('#ngAdd').innerHTML = ic('plus', 16, 2) + 'Tambah kategori';
+  $('#ngAdd').onclick = () => textModal('Tambah kategori negara', 'Nama kategori (mis. Malaysia)', '', v => ({action: 'category_add', name: v}), loadNegara);
+  $('#ivSave').innerHTML = ic('check', 16, 2) + 'Simpan inventaris';
+  $('#ivSave').onclick = saveInventaris;
+  $('#dsAdd').innerHTML = ic('plus', 16, 2) + 'Tambah distributor';
+  $('#dsAdd').onclick = openDistAdd;
+  let t;
+  $('#anQ').oninput = () => { clearTimeout(t); t = setTimeout(renderAnalitik, 120); };
+  ['#anCat', '#anOwner', '#anSort'].forEach(x => $(x).onchange = renderAnalitik);
+  document.querySelectorAll('#anShow button').forEach(b => b.onclick = () => { AN_SHOW = b.dataset.s; renderAnalitik(); });
+  $('#owQ').oninput = () => { clearTimeout(t); t = setTimeout(renderPemilik, 120); };
+  $('#ivQ').oninput = () => { clearTimeout(t); t = setTimeout(renderInventaris, 120); };
+}
+
 const PAGES = {
   ringkasan: {name: 'Ringkasan', month: true, load: q => loadOverview(q)},
   akun: {name: 'Akun', month: true, load: q => loadAkun(q)},
   harian: {name: 'Harian', month: false, load: q => loadHarian(q)},
-  lagu: {name: 'Lagu', month: false, load: q => loadLagu(q)},
+  lagu: {name: 'Katalog', nav: 'lagu', month: false, load: q => loadLagu(q)},
+  rilisan: {name: 'Katalog', nav: 'lagu', month: false, load: q => loadRilisan(q)},
+  analitik: {name: 'Analitik', month: true, load: q => loadAnalitik(q)},
   royalti: {name: 'Royalti', month: false, load: q => loadRoyalti(q)},
-  rilisan: {name: 'Rilisan', month: false, load: q => loadRilisan(q)},
   notifikasi: {name: 'Notifikasi', month: false, load: q => loadNotif(q)},
   bandingkan: {name: 'Bandingkan', month: false, load: q => loadCompare(q)},
+  pemilik: {name: 'Pemilik', month: true, load: q => loadPemilik(q)},
+  negara: {name: 'Negara', month: true, load: q => loadNegara(q)},
+  inventaris: {name: 'Inventaris HP', month: false, load: q => loadInventaris(q)},
+  distributor: {name: 'Distributor', month: false, load: q => loadDistributor(q)},
   pengaturan: {name: 'Pengaturan', month: false, load: q => loadSettings(q)}
 };
+const ALIAS = {katalog: 'lagu', inventaris_hp: 'inventaris'};
 let CUR = 'ringkasan', STAMP = null;
 function setSide(total, synced) { $('#sAcc').textContent = total; $('#sSync').textContent = synced; }
 function setDist(d) { $('#distName').textContent = d; $('#crumbDist').textContent = d; }
@@ -1973,11 +2632,15 @@ async function load(quiet) {
   }
 }
 function route() {
-  const key = (location.hash || '').replace('#', '').toLowerCase();
+  let key = (location.hash || '').replace('#', '').toLowerCase();
+  key = ALIAS[key] || key;
+  const prev = CUR;
   CUR = PAGES[key] ? key : 'ringkasan';
   const pg = PAGES[CUR];
   Object.keys(PAGES).forEach(k => $('#pg-' + k).hidden = k !== CUR);
-  document.querySelectorAll('.nav button').forEach(b => b.classList.toggle('on', b.dataset.page === pg.name));
+  document.querySelectorAll('.nav button').forEach(b => b.classList.toggle('on', b.dataset.page === (pg.nav || CUR)));
+  movePills();
+  enterPage($('#pg-' + CUR), prev !== CUR || !route._done); route._done = true;
   $('#crumbPage').textContent = pg.name;
   $('#monthCtl').style.display = pg.month ? '' : 'none';
   document.title = pg.name + ' · Dashboard Distributor';
@@ -1986,11 +2649,13 @@ function route() {
 }
 async function init() {
   buildNav();
-  ['#akQi', '#lgQi', '#ryQi', '#rlQi', '#ntQi', '#cpQi'].forEach(x => $(x).innerHTML = searchIcon());
+  ['#akQi', '#lgQi', '#ryQi', '#rlQi', '#ntQi', '#cpQi', '#anQi', '#owQi', '#ivQi'].forEach(x => $(x).innerHTML = searchIcon());
+  initManage();
   document.querySelectorAll('#ntShow button').forEach(b => b.onclick = () => { NT_SHOW = b.dataset.s; NT_LIMIT = 60; renderNotif(); });
   document.querySelectorAll('#cpDays button').forEach(b => b.onclick = () => { CP_DAYS = +b.dataset.d; loadCompare(true).catch(e => toast(e.message)); });
   document.querySelectorAll('#stLogF button').forEach(b => b.onclick = () => { ST_LOG = b.dataset.f; ST && renderLog(); });
   document.querySelectorAll('#ryMode button').forEach(b => b.onclick = () => { RY_MODE = b.dataset.m; renderRoyalti(); });
+  document.querySelectorAll('#ryRange button').forEach(b => b.onclick = () => { RY_RANGE = b.dataset.r; renderRoyalti(); });
   document.querySelectorAll('#rlTabs button').forEach(b => b.onclick = () => { RL_TAB = b.dataset.t; RL_LIMIT = 48; renderRilisan(); });
   try {
     const m = await api('/api/meta');
@@ -2014,6 +2679,7 @@ async function init() {
   let qt;
   $('#akQ').oninput = () => { clearTimeout(qt); qt = setTimeout(renderAkun, 120); };
   $('#akSort').onchange = renderAkun;
+  $('#akOwner').onchange = () => { AK_OWNER = $('#akOwner').value; renderAkun(); };
   $('#lgQ').oninput = () => { clearTimeout(qt); qt = setTimeout(() => { LG_LIMIT = 100; renderLagu(); }, 120); };
   $('#lgAcc').onchange = () => { LG_LIMIT = 100; renderLagu(); };
   $('#lgSort').onchange = () => { LG_LIMIT = 100; renderLagu(); };
@@ -2024,7 +2690,7 @@ async function init() {
   $('#ntAcc').onchange = () => { NT_LIMIT = 60; renderNotif(); };
   $('#cpQ').oninput = () => { clearTimeout(qt); qt = setTimeout(() => CP && renderCpTable(), 120); };
   $('#cpSort').onchange = () => CP && renderCpTable();
-  let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (CUR === 'ringkasan' && DATA) renderTrend(); if (CUR === 'royalti' && RY) renderRoyalti(); if (CUR === 'bandingkan' && CP) drawCompare(); }, 120); });
+  let rt; window.addEventListener('resize', () => { clearTimeout(rt); rt = setTimeout(() => { if (CUR === 'ringkasan' && DATA) renderTrend(); if (CUR === 'royalti' && RY) renderRoyalti(); movePills(); if (CUR === 'bandingkan' && CP) drawCompare(); }, 120); });
   window.addEventListener('hashchange', route);
   route();
   setInterval(async () => {

@@ -11,8 +11,8 @@ import re
 from datetime import date
 
 TRANSACTIONS_URL = 'https://www.soundon.global/library/royalty/transaction-history'
-MAX_PAGES = 6            # 10 baris per halaman; ±2,5 tahun riwayat bulanan
-KEEP_MONTHS = 25         # riwayat yang disimpan per akun
+MAX_PAGES = 100          # 10 baris per halaman: seluruh riwayat (dibaca penuh sekali, lalu berhenti di baris yang sudah dikenal)
+KEEP_MONTHS = None       # None = simpan seluruh riwayat pendapatan
 SUCCESS = re.compile(r'berhasil|success', re.I)
 
 # Baris tabel yang terlihat + teks "Menampilkan 1-10 dari 41" / "Showing 1 to 10 of 17".
@@ -105,17 +105,23 @@ def total_from_info(info):
     return int(m.group(1)) if m else None
 
 
+def tx_key(t):
+    return (t.get('date'), t.get('kind'), round(float(t.get('amount', 0)), 6), t.get('currency'))
+
+
 def merge(existing, fresh, today=None):
-    """Gabung tanpa duplikat (tanggal+jenis+jumlah+mata uang), terbaru dulu, simpan KEEP_MONTHS bulan."""
-    keyf = lambda t: (t.get('date'), t.get('kind'), round(float(t.get('amount', 0)), 6), t.get('currency'))
+    """Gabung tanpa duplikat (tanggal+jenis+jumlah+mata uang), terbaru dulu (semua riwayat bila KEEP_MONTHS None)."""
+    keyf = tx_key
     seen = {}
     for t in list(existing or []) + list(fresh or []):
         seen[keyf(t)] = t
-    today = today or date.today()
-    y, m = today.year, today.month - KEEP_MONTHS
-    while m <= 0:
-        y, m = y - 1, m + 12
-    cutoff = '%04d-%02d' % (y, m)
+    cutoff = ''
+    if KEEP_MONTHS:
+        today = today or date.today()
+        y, m = today.year, today.month - KEEP_MONTHS
+        while m <= 0:
+            y, m = y - 1, m + 12
+        cutoff = '%04d-%02d' % (y, m)
     return sorted((t for t in seen.values() if str(t.get('date', ''))[:7] >= cutoff), key=lambda t: t['date'], reverse=True)
 
 

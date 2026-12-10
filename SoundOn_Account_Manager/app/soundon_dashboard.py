@@ -52,7 +52,7 @@ import ui_theme as UI
 from date_picker import PeriodButton, MonthButton
 from ui_theme import (bg_of, BG, SIDE, PANEL, CARD, LINE, LINE_SOFT, HOVER, WHITE, DIM, MUTED, PURPLE, GREEN, RED, BLUE, AMBER,
                       FONT, RoundedPanel, RoundButton, icon_badge, avatar, pill, menu_button, ACCENTS)
-APP_VERSION='4.40.0'
+APP_VERSION='4.41.0'
 CATEGORY_FILE=os.path.join(BASE,'categories.json')
 INVENTORY_FILE=os.path.join(BASE,'phone_inventory.json')
 DEFAULT_CATEGORIES=['Indonesia','Negara Lain','Belum dikategorikan']
@@ -964,9 +964,11 @@ def start_sync(auto=False,periods=None,only_ids=None,plat=None,web=False):
             a['balance']=amount;a['currency']=currency;a['balance_updated']=datetime.now().strftime('%Y-%m-%d %H:%M:%S')
             persist()
             if active_page=='Dashboard':refresh()
-    def apply_transactions(a,rows):
+    def apply_transactions(a,rows,complete=False):
         if a in ALL_ACCOUNTS:
-            a['transactions']=TX.merge(a.get('transactions'),rows);persist()
+            a['transactions']=TX.merge(a.get('transactions'),rows)
+            if complete:a['tx_full']=True
+            persist()
     def apply_royalty(a,data):
         if a in ALL_ACCOUNTS:
             data['updated']=datetime.now().strftime('%Y-%m-%d %H:%M:%S')
@@ -3512,17 +3514,17 @@ def _web_status():
             'categories':list(categories),'distributors':D.names(),'active_distributor':ACTIVE_DIST[0],
             'chrome':bool(chrome_path())}
 
-_WEB_LABELS={'name':'Nama akun','category':'Kategori','phone_count':'Jumlah HP','artist_count':'Jumlah artis','song_count':'Jumlah lagu'}
+_WEB_LABELS={'tersedia':'Tersedia','service':'Service','rusak':'Rusak','tidak_terpakai':'Tidak terpakai','name':'Nama akun','category':'Kategori','phone_count':'Jumlah HP','artist_count':'Jumlah artis','song_count':'Jumlah lagu'}
 def _web_int(body,key,lo=0,hi=1_000_000):
     v=body.get(key)
     if isinstance(v,bool) or not isinstance(v,int) or not lo<=v<=hi:raise ValueError(f'{_WEB_LABELS.get(key,key)} harus angka bulat {lo}–{hi}.')
     return v
 
-def _web_text(body,key,limit):
-    v=body.get(key)
-    if not isinstance(v,str) or not v.strip():raise ValueError(f'{_WEB_LABELS.get(key,key)} wajib diisi.')
+def _web_text(body,key,limit,label=None):
+    v=body.get(key);label=label or _WEB_LABELS.get(key,key)
+    if not isinstance(v,str) or not v.strip():raise ValueError(f'{label} wajib diisi.')
     v=' '.join(v.split())
-    if len(v)>limit:raise ValueError(f'{_WEB_LABELS.get(key,key)} maksimal {limit} karakter.')
+    if len(v)>limit:raise ValueError(f'{label} maksimal {limit} karakter.')
     return v
 
 def _web_account(body):
@@ -3634,6 +3636,162 @@ def _web_action(body):
             if debugger_ready(a):return {'message':f'Chrome akun "{a["name"]}" sudah terbuka.'}
             if not open_account(a):raise ValueError('Chrome akun tidak bisa dibuka.')
             return {'message':f'Chrome akun "{a["name"]}" dibuka. Login bila diminta, lalu Sinkron akun ini.'}
+        return _run_on_tk(go)
+    if act=='inventory_save':
+        vals={k:_web_int(body,k,0,1000000) for k in ('tersedia','service','rusak','tidak_terpakai')}
+        note=str(body.get('catatan','') or '')[:1000]
+        def go():
+            prev=phone_inventory.copy();phone_inventory.update(vals);phone_inventory['catatan']=note.strip()
+            try:save_phone_inventory()
+            except OSError:
+                phone_inventory.clear();phone_inventory.update(prev);raise
+            if active_page=='Inventaris HP':render_active_page()
+            return {'message':'Inventaris HP disimpan.'}
+        return _run_on_tk(go)
+    if act=='category_add':
+        name=_web_text(body,'name',40,'Nama kategori')
+        def go():
+            if name.casefold() in {c.casefold() for c in categories}:raise ValueError('Kategori itu sudah ada.')
+            categories.append(name)
+            try:save_categories()
+            except OSError:
+                categories.remove(name);raise
+            refresh()
+            return {'message':f'Kategori "{name}" ditambahkan.'}
+        return _run_on_tk(go)
+    if act=='category_rename':
+        old=_web_text(body,'old',40,'Kategori');new=_web_text(body,'name',40,'Nama kategori')
+        def go():
+            if old=='Belum dikategorikan':raise ValueError('Kategori bawaan ini tidak bisa diganti namanya.')
+            if new.casefold()!=old.casefold() and new.casefold() in {c.casefold() for c in categories}:raise ValueError('Nama kategori itu sudah dipakai.')
+            prev_cats=list(categories);changed=[a for a in ALL_ACCOUNTS if account_category(a)==old]
+            categories[:]=[new if c==old else c for c in categories]
+            if new not in categories:categories.append(new)
+            for a in changed:a['category']=new
+            try:save_categories();persist()
+            except OSError:
+                categories[:]=prev_cats
+                for a in changed:a['category']=old
+                _rebuild_views();raise
+            refresh()
+            return {'message':f'Kategori "{old}" diganti menjadi "{new}" ({len(changed)} akun).'}
+        return _run_on_tk(go)
+    if act=='category_delete':
+        name=_web_text(body,'name',40,'Nama kategori')
+        def go():
+            if name in DEFAULT_CATEGORIES:raise ValueError('Kategori bawaan tidak bisa dihapus.')
+            used=sum(1 for a in ALL_ACCOUNTS if account_category(a)==name)
+            if used:raise ValueError(f'Kategori masih dipakai {used} akun. Pindahkan akunnya dulu.')
+            if name not in categories:raise ValueError('Kategori tidak ditemukan.')
+            categories.remove(name)
+            try:save_categories()
+            except OSError:
+                categories.append(name);raise
+            refresh()
+            return {'message':f'Kategori "{name}" dihapus.'}
+        return _run_on_tk(go)
+    if act=='distributor_add':
+        name=_web_text(body,'name',60,'Nama distributor');url=str(body.get('url','') or '').strip()[:300]
+        if url and not re.match(r'https?://',url,re.I):url='https://'+url
+        if url and not re.fullmatch(r'https?://[^\s<>"]+',url):raise ValueError('Alamat situs tidak valid.')
+        def go():
+            n=D.add(name,url)
+            return {'message':f'Distributor "{n}" ditambahkan.'}
+        return _run_on_tk(go)
+    if act=='distributor_url':
+        name=_web_text(body,'name',60,'Nama distributor');url=str(body.get('url','') or '').strip()[:300]
+        if url and not re.match(r'https?://',url,re.I):url='https://'+url
+        if url and not re.fullmatch(r'https?://[^\s<>"]+',url):raise ValueError('Alamat situs tidak valid.')
+        def go():
+            if name not in D.names():raise ValueError('Distributor tidak dikenal.')
+            D.set_url(name,url)
+            return {'message':f'Alamat {name} disimpan.'}
+        return _run_on_tk(go)
+    if act=='distributor_switch':
+        name=_web_text(body,'name',60,'Distributor')
+        def go():
+            if name not in D.names():raise ValueError('Distributor tidak dikenal.')
+            if _sync_state['running']:raise ValueError('Tunggu sinkron selesai sebelum berganti distributor.')
+            set_distributor(name,active_page)
+            return {'message':f'Distributor aktif: {name}.'}
+        return _run_on_tk(go)
+    if act=='owner_add':
+        name=_web_text(body,'name',60,'Nama pemilik')
+        if name.casefold()=='belum ditentukan':raise ValueError('Isi nama pemilik yang valid.')
+        def go():
+            if name.casefold() in {n.casefold() for n in owner_names()}:raise ValueError('Pemilik itu sudah ada.')
+            owners.append(name)
+            try:save_owners()
+            except OSError:
+                owners.remove(name);raise
+            return {'message':f'Pemilik "{name}" ditambahkan.'}
+        return _run_on_tk(go)
+    if act=='owner_assign':
+        owner=_web_text(body,'owner',60,'Nama pemilik');picks=body.get('artists')
+        if not isinstance(picks,list) or not picks or len(picks)>500:raise ValueError('Pilih minimal satu artis.')
+        choices=[]
+        for x in picks:
+            if not isinstance(x,dict):raise ValueError('Pilihan artis tidak valid.')
+            try:aid=int(x.get('account_id'));art=x.get('artist_id');art=None if art is None else int(art)
+            except (TypeError,ValueError):raise ValueError('Pilihan artis tidak valid.')
+            choices.append({'account_id':aid,'artist_id':art})
+        def go():
+            pool=[a for a in ALL_ACCOUNTS if D.of(a)==ACTIVE_DIST[0]]
+            snap=json.dumps([a.get('artists') for a in pool])
+            assign_artists(pool,choices,owner)
+            if owner.casefold() not in {n.casefold() for n in owners}:owners.append(owner)
+            try:persist();save_owners()
+            except OSError:
+                for a,arts in zip(pool,json.loads(snap)):
+                    if arts is None:a.pop('artists',None)
+                    else:a['artists']=arts
+                _rebuild_views();raise
+            refresh()
+            return {'message':f'{len(choices)} artis diberikan ke "{owner}".'}
+        return _run_on_tk(go)
+    if act=='owner_rename':
+        old=_web_text(body,'old',60,'Pemilik');new=_web_text(body,'name',60,'Nama pemilik')
+        def go():
+            snap=json.dumps([a.get('artists') for a in ALL_ACCOUNTS]);prev=list(owners)
+            rename_owner(ALL_ACCOUNTS,owners,old,new)
+            try:persist();save_owners()
+            except OSError:
+                owners[:]=prev
+                for a,arts in zip(ALL_ACCOUNTS,json.loads(snap)):
+                    if arts is None:a.pop('artists',None)
+                    else:a['artists']=arts
+                _rebuild_views();raise
+            refresh()
+            return {'message':f'Pemilik "{old}" diganti menjadi "{new}".'}
+        return _run_on_tk(go)
+    if act=='owner_remove':
+        name=_web_text(body,'name',60,'Pemilik')
+        def go():
+            snap=json.dumps([a.get('artists') for a in ALL_ACCOUNTS]);prev=list(owners)
+            remove_owner(ALL_ACCOUNTS,owners,name)
+            try:persist();save_owners()
+            except OSError:
+                owners[:]=prev
+                for a,arts in zip(ALL_ACCOUNTS,json.loads(snap)):
+                    if arts is None:a.pop('artists',None)
+                    else:a['artists']=arts
+                _rebuild_views();raise
+            refresh()
+            return {'message':f'Pemilik "{name}" dihapus. Artisnya kini "Belum ditentukan".'}
+        return _run_on_tk(go)
+    if act=='artist_unassign':
+        def go():
+            a=_web_account({'id':body.get('account_id')})
+            try:art=int(body.get('artist_id'))
+            except (TypeError,ValueError):raise ValueError('Artis tidak valid.')
+            x=next((x for x in a.get('artists',[]) if x.get('id')==art),None)
+            if x is None:raise ValueError('Artis tidak ditemukan.')
+            old=x.get('owner','');x['owner']=''
+            try:persist()
+            except OSError:
+                x['owner']=old;raise
+            refresh()
+            return {'message':f'"{x.get("name","")}" dilepas dari pemilik.'}
         return _run_on_tk(go)
     raise ValueError('Aksi tidak dikenal.')
 

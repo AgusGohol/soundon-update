@@ -336,11 +336,232 @@ def accounts_page(month=None, platform='Semua Platform'):
             'notices': sum(1 for n in (a.get('notices') or {}).get('items', []) if isinstance(n, dict) and not n.get('read'))
             if isinstance(a.get('notices'), dict) else 0,
             'spark': _spark14(a),
+            'owners': account_owners(a),
         })
     cats = sorted({r['category'] for r in rows}, key=str.casefold)
     y, m = int(month[:4]), int(month[5:])
+    owners = sorted({o for r in rows for o in r['owners']}, key=str.casefold)
     return {'distributor': dist, 'auto': dist == DEFAULT_DIST, 'month': month,
-            'month_label': BULAN[m - 1] + ' ' + str(y), 'rows': rows, 'categories': cats}
+            'month_label': BULAN[m - 1] + ' ' + str(y), 'rows': rows, 'categories': cats, 'owners': owners}
+
+
+OWNERS_FILE = os.path.join(BASE, 'owners.json')
+INVENTORY_FILE = os.path.join(BASE, 'phone_inventory.json')
+CATEGORY_FILE = os.path.join(BASE, 'categories.json')
+DEFAULT_CATEGORIES = ['Indonesia', 'Negara Lain', 'Belum dikategorikan']
+NO_OWNER = 'Belum ditentukan'
+WARN_US, WARN_ID = 80, 30            # sama dengan dashboard_charts.WARN_US / WARN_ID
+
+
+def _clean(x):
+    return ' '.join(str(x or '').split())
+
+
+def account_owners(a):
+    return sorted({_clean(x.get('owner')) for x in a.get('artists') or [] if isinstance(x, dict) and _clean(x.get('owner'))},
+                  key=str.casefold)
+
+
+def all_categories(accts=()):
+    saved = _read_json(CATEGORY_FILE, [])
+    cats = list(dict.fromkeys(DEFAULT_CATEGORIES + [x.strip() for x in saved if isinstance(x, str) and x.strip()]))
+    return cats + sorted({category(a) for a in accts} - set(cats), key=str.casefold)
+
+
+def region_warnings(id_pct, us_pct):
+    out = []
+    if us_pct is not None and us_pct > WARN_US:
+        out.append('AS > %d%%' % WARN_US)
+    if id_pct is not None and id_pct > WARN_ID:
+        out.append('ID > %d%%' % WARN_ID)
+    return out
+
+
+def analytics_page(month=None, platform='Semua Platform'):
+    """Asal Streams per artis (persentase Indonesia & Amerika Serikat) untuk bulan yang dipilih,
+    sama dengan halaman Analytics aplikasi lama, plus peringatan ambang AS > 80% / ID > 30%."""
+    dist = active_distributor()
+    accts = load_accounts(dist)
+    month = month if (month and re.fullmatch(r'\d{4}-\d{2}', month)) else date.today().strftime('%Y-%m')
+    rows, all_id, all_us, n_art, n_warn = [], [], [], 0, 0
+    for a in accts:
+        recs = [r for r in a.get('region_records', []) or []
+                if r.get('platform') == platform and str(r.get('start', '')) == month + '-01']
+        end = max((str(r.get('end', '')) for r in recs), default=None)
+        uniq = {}
+        for r in sorted((r for r in recs if str(r.get('end', '')) == end), key=lambda x: x.get('updated', '')):
+            uniq[r.get('artist_id') or r.get('artist_name')] = r
+        arts = []
+        for r in uniq.values():
+            regions = {str(v.get('code', '')).upper(): v.get('percent') for v in r.get('regions', []) or []}
+
+            def pick(codes):
+                for c in codes:
+                    try:
+                        if regions.get(c) is not None:
+                            return float(regions[c])
+                    except (TypeError, ValueError):
+                        pass
+                return None
+            idp, usp = pick(('ID', 'IDN')), pick(('US', 'USA'))
+            top = sorted(((k, float(v)) for k, v in regions.items() if v is not None and str(v).replace('.', '', 1).isdigit()),
+                         key=lambda x: -x[1])[:4]
+            warn = region_warnings(idp, usp)
+            arts.append({'artist': r.get('artist_name') or 'Artis', 'id_pct': idp, 'us_pct': usp, 'warn': warn,
+                         'top': [{'code': k, 'name': COUNTRY_NAMES.get(k, k), 'pct': v} for k, v in top],
+                         'updated': r.get('updated') or ''})
+            n_art += 1
+            n_warn += 1 if warn else 0
+            if idp is not None:
+                all_id.append(idp)
+            if usp is not None:
+                all_us.append(usp)
+        arts.sort(key=lambda x: (not x['warn'], x['artist'].casefold()))
+        rec = month_record(a, month, platform) or {}
+        rows.append({'id': a['id'], 'name': a.get('name', ''), 'category': category(a), 'owners': account_owners(a),
+                     'artists': arts, 'read': bool(arts), 'warn': sum(1 for x in arts if x['warn']),
+                     'streams': rec.get('streams'), 'period_end': end or ''})
+    y, m = int(month[:4]), int(month[5:])
+    avg = lambda v: (sum(v) / len(v)) if v else None
+    return {'distributor': dist, 'auto': dist == DEFAULT_DIST, 'month': month, 'month_label': BULAN[m - 1] + ' ' + str(y),
+            'rows': rows, 'read': sum(1 for r in rows if r['read']), 'account_count': len(rows),
+            'avg_id': avg(all_id), 'avg_us': avg(all_us), 'artists': n_art, 'warnings': n_warn,
+            'warn_us': WARN_US, 'warn_id': WARN_ID,
+            'categories': sorted({r['category'] for r in rows}, key=str.casefold),
+            'owners': sorted({o for r in rows for o in r['owners']}, key=str.casefold)}
+
+
+def inventory_page():
+    """Inventaris HP: jumlah di luar akun (phone_inventory.json) + HP yang dipakai tiap akun (semua distributor)."""
+    raw = _read_json(INVENTORY_FILE, {})
+    raw = raw if isinstance(raw, dict) else {}
+    inv = {}
+    for k in ('tersedia', 'service', 'rusak', 'tidak_terpakai'):
+        try:
+            inv[k] = max(0, int(raw.get(k, 0) or 0))
+        except (TypeError, ValueError):
+            inv[k] = 0
+    data = _read_json(FILE, [])
+    accts = [a for a in data if isinstance(a, dict)] if isinstance(data, list) else []
+    groups = []
+    for cat in all_categories(accts):
+        members = sorted((a for a in accts if category(a) == cat), key=lambda a: -int(a.get('phone_count', 0) or 0))
+        if not members:
+            continue
+        groups.append({'category': cat, 'phones': sum(int(a.get('phone_count', 0) or 0) for a in members),
+                       'accounts': [{'id': a['id'], 'name': a.get('name', ''), 'distributor': a.get('distributor') or DEFAULT_DIST,
+                                     'phones': int(a.get('phone_count', 0) or 0), 'artists': int(a.get('artist_count', 0) or 0),
+                                     'songs': int(a.get('song_count', 0) or 0), 'note': str(a.get('count_note') or '')[:80]}
+                                    for a in members]})
+    used = sum(int(a.get('phone_count', 0) or 0) for a in accts)
+    return {'inventory': inv, 'note': str(raw.get('catatan', '') or ''), 'used': used,
+            'with_phone': sum(1 for a in accts if int(a.get('phone_count', 0) or 0) > 0), 'account_count': len(accts),
+            'total': used + sum(inv.values()), 'groups': groups}
+
+
+def owners_page(month=None):
+    """Akun & artis dikelompokkan per pemilik (artists[].owner), dengan Streams bulan ini, saldo, dan royalti per artis."""
+    dist = active_distributor()
+    accts = load_accounts(dist)
+    month = month if (month and re.fullmatch(r'\d{4}-\d{2}', month)) else date.today().strftime('%Y-%m')
+    saved = [_clean(x) for x in _read_json(OWNERS_FILE, []) if isinstance(x, str) and _clean(x)]
+    groups = {}
+    for nm in saved:
+        groups.setdefault(nm.casefold(), {'owner': nm, 'artists': [], 'accounts': {}})
+    for a in accts:
+        roy = {}
+        r = a.get('royalty') if isinstance(a.get('royalty'), dict) else {}
+        for row in (r.get('breakdowns') or {}).get('Artis', []) or []:
+            roy[_clean(row.get('value')).casefold()] = row.get('royalty', 0) or 0
+        rec = month_record(a, month, 'Semua Platform') or {}
+        arts = [x for x in a.get('artists') or [] if isinstance(x, dict)] or [None]
+        for x in arts:
+            own = _clean(x.get('owner')) if x else ''
+            g = groups.setdefault(own.casefold() if own else None, {'owner': own or NO_OWNER, 'artists': [], 'accounts': {}})
+            if x:
+                g['artists'].append({'account_id': a['id'], 'artist_id': x.get('id'), 'name': x.get('name', ''),
+                                     'account': a.get('name', ''), 'royalty': roy.get(_clean(x.get('name')).casefold()),
+                                     'royalty_cur': str(r.get('currency') or 'USD').upper() if r else None})
+            if str(a['id']) not in g['accounts']:
+                g['accounts'][str(a['id'])] = {'id': a['id'], 'name': a.get('name', ''), 'category': category(a),
+                                                'streams': rec.get('streams'),
+                                                'balance': float(a.get('balance', 0) or 0) if a.get('balance_updated') else None,
+                                                'currency': str(a.get('currency') or 'IDR').upper()}
+    out = []
+    for g in groups.values():
+        accs = list(g['accounts'].values())
+        bal = {}
+        for x in accs:
+            if x['balance'] is not None:
+                bal[x['currency']] = bal.get(x['currency'], 0) + x['balance']
+        roy = {}
+        for x in g['artists']:
+            if x['royalty']:
+                roy[x['royalty_cur']] = roy.get(x['royalty_cur'], 0) + x['royalty']
+        out.append({'owner': g['owner'], 'none': g['owner'] == NO_OWNER, 'accounts': accs, 'artists': g['artists'],
+                    'streams': sum(x['streams'] or 0 for x in accs), 'balance': bal, 'royalty': roy})
+    out.sort(key=lambda g: (g['none'], -g['streams'], g['owner'].casefold()))
+    assigned = {_clean(x.get('name')).casefold() for a in accts for x in a.get('artists') or []
+                if isinstance(x, dict) and _clean(x.get('owner'))}
+    avail, seen = [], set()
+    for a in accts:
+        for x in [x for x in a.get('artists') or [] if isinstance(x, dict)] or [None]:
+            name = x['name'] if x else a.get('name', '')
+            key = _clean(name).casefold()
+            if key in assigned or key in seen or (x and _clean(x.get('owner'))):
+                continue
+            seen.add(key)
+            avail.append({'account_id': a['id'], 'artist_id': x['id'] if x else None, 'name': name,
+                          'account': a.get('name', ''), 'from_account': x is None})
+    y, m = int(month[:4]), int(month[5:])
+    return {'distributor': dist, 'month': month, 'month_label': BULAN[m - 1] + ' ' + str(y), 'groups': out,
+            'available': sorted(avail, key=lambda x: x['name'].casefold()),
+            'owner_names': sorted({g['owner'] for g in out if not g['none']}, key=str.casefold)}
+
+
+def countries_page(month=None, platform='Semua Platform'):
+    """Negara/kategori yang dipakai akun + perkiraan Streams per negara pendengar (Asal Streams)."""
+    dist = active_distributor()
+    accts = load_accounts(dist)
+    month = month if (month and re.fullmatch(r'\d{4}-\d{2}', month)) else date.today().strftime('%Y-%m')
+    recs = {str(a['id']): month_record(a, month, platform) for a in accts}
+    cats = []
+    for cat in all_categories(accts):
+        members = [a for a in accts if category(a) == cat]
+        bal = {}
+        for a in members:
+            if a.get('balance_updated'):
+                c = str(a.get('currency') or 'IDR').upper()
+                bal[c] = bal.get(c, 0) + float(a.get('balance', 0) or 0)
+        streams = [(recs[str(a['id'])] or {}).get('streams') for a in members]
+        cats.append({'name': cat, 'default': cat in DEFAULT_CATEGORIES, 'accounts': len(members),
+                     'streams': sum(v or 0 for v in streams), 'synced': sum(1 for v in streams if v is not None),
+                     'phones': sum(int(a.get('phone_count', 0) or 0) for a in members), 'balance': bal,
+                     'members': [{'id': a['id'], 'name': a.get('name', ''),
+                                  'streams': (recs[str(a['id'])] or {}).get('streams')} for a in members][:200]})
+    lm = month_keys(2)[0]
+    listen = country_rows(accts, recs, platform, lm) if dist == DEFAULT_DIST else []
+    y, m = int(month[:4]), int(month[5:])
+    return {'distributor': dist, 'month': month, 'month_label': BULAN[m - 1] + ' ' + str(y), 'categories': cats,
+            'listeners': listen[:40], 'listen_total': sum(r['streams'] for r in listen)}
+
+
+def distributors_page():
+    st = _read_json(SETTINGS, {})
+    st = st if isinstance(st, dict) else {}
+    data = _read_json(FILE, [])
+    accts = [a for a in data if isinstance(a, dict)] if isinstance(data, list) else []
+    names, url_for, default = _distributor_names(st, accts)
+    active = active_distributor()
+    extra = {n for n in st.get('distributors_extra', []) if isinstance(n, str)}
+    rows = []
+    for nm in names:
+        members = [a for a in accts if (a.get('distributor') or DEFAULT_DIST) == nm]
+        rows.append({'name': nm, 'url': url_for(nm) or '', 'auto': nm == default, 'active': nm == active,
+                     'custom': nm in extra, 'accounts': len(members),
+                     'phones': sum(int(a.get('phone_count', 0) or 0) for a in members)})
+    rows.sort(key=lambda r: (not r['active'], -r['accounts'], r['name'].casefold()))
+    return {'active': active, 'rows': rows, 'used': sum(1 for r in rows if r['accounts'])}
 
 
 def _release_iso(rel):
@@ -386,34 +607,47 @@ def songs_page():
             'account_count': len(accts), 'updated': max(updated) if updated else None}
 
 
-def royalty_page():
-    """Gabungan Rincian Royalti resmi SoundOn (a['royalty']) semua akun — sama dengan halaman
-    Royalti aplikasi lama: KPI, tren per bulan (per akun & per toko), saldo per akun, rincian per
-    dimensi (Toko/Trek/Album/Artis/Wilayah) dan laporan bulanan."""
+def _cur_order(c):
+    return (0 if c == 'IDR' else 1 if c == 'USD' else 2, c)
+
+
+def royalty_page(cur=None):
+    """Rincian Royalti resmi SoundOn (a['royalty']) semua akun, DIPISAH per mata uang (IDR dan USD
+    tidak pernah dijumlahkan). `cur` memilih mata uang yang dirinci; daftar `currencies` berisi
+    ringkasan semua mata uang. Ditambah riwayat pendapatan masuk dari Riwayat Transaksi (semua bulan)."""
     dist = active_distributor()
     accts = load_accounts(dist)
-    stores, trend, tstores, taccts, bd, per_account = {}, {}, {}, {}, {}, []
-    total = balance = 0.0
-    cur, curs, n, withdraw_ok = None, set(), 0, 0
+    by_cur = {}
     for a in accts:
         r = a.get('royalty')
-        if not isinstance(r, dict):
-            continue
+        if isinstance(r, dict):
+            by_cur.setdefault(str(r.get('currency') or 'USD').upper(), []).append(a)
+    currencies = []
+    for c, members in sorted(by_cur.items(), key=lambda x: _cur_order(x[0])):
+        currencies.append({'code': c, 'accounts': len(members),
+                           'total': sum((a['royalty'].get('total') or 0) for a in members),
+                           'balance': sum((a['royalty'].get('balance') or 0) for a in members)})
+    if cur not in by_cur:
+        cur = max(by_cur, key=lambda c: (len(by_cur[c]), -_cur_order(c)[0])) if by_cur else 'USD'
+    stores, trend, tstores, taccts, bd, per_account, art_accts = {}, {}, {}, {}, {}, [], {}
+    total = balance = 0.0
+    n = withdraw_ok = full = 0
+    for a in by_cur.get(cur, []):
+        r = a['royalty']
         n += 1
-        c = r.get('currency') or 'USD'
-        curs.add(c)
-        cur = cur or c
+        if r.get('range') == 'all':
+            full += 1
         total += r.get('total', 0) or 0
         balance += r.get('balance', 0) or 0
         if r.get('withdrawable'):
             withdraw_ok += 1
-        for s in r.get('stores') or []:
-            sid = str(s.get('id'))
-            g = stores.setdefault(sid, {'value': s.get('name') or store_name(sid), 'royalty': 0, 'streams': 0, 'downloads': 0})
-            g['royalty'] += s.get('royalty', 0) or 0
-            g['streams'] += s.get('streams', 0) or 0
-            g['downloads'] += s.get('downloads', 0) or 0
-        acct_year = 0.0
+        for st in r.get('stores') or []:
+            sid = str(st.get('id') or st.get('name'))
+            g = stores.setdefault(sid, {'value': st.get('name') or store_name(sid), 'royalty': 0, 'streams': 0, 'downloads': 0})
+            g['royalty'] += st.get('royalty', 0) or 0
+            g['streams'] += st.get('streams', 0) or 0
+            g['downloads'] += st.get('downloads', 0) or 0
+        acct_year, year_now = 0.0, str(date.today().year)
         for item in r.get('trend') or []:
             try:
                 m, amt = item[0], item[1] or 0
@@ -422,7 +656,8 @@ def royalty_page():
             trend[m] = trend.get(m, 0) + amt
             taccts.setdefault(m, {})
             taccts[m][a.get('name', '')] = taccts[m].get(a.get('name', ''), 0) + amt
-            acct_year += amt
+            if m[:4] == year_now:
+                acct_year += amt
         for m, sm in (r.get('trend_stores') or {}).items():
             d = tstores.setdefault(m, {})
             for sn, amt in (sm or {}).items():
@@ -435,34 +670,86 @@ def royalty_page():
                 g['royalty'] += row.get('royalty', 0) or 0
                 g['streams'] += row.get('streams', 0) or 0
                 g['downloads'] += row.get('downloads', 0) or 0
+                if label == 'Artis' and (row.get('royalty') or row.get('streams')):
+                    lst = art_accts.setdefault(key, [])
+                    if a.get('name', '') not in lst:
+                        lst.append(a.get('name', ''))
         per_account.append({'id': a['id'], 'name': a.get('name', ''), 'balance': r.get('balance', 0) or 0,
-                            'withdrawable': bool(r.get('withdrawable')), 'currency': c,
-                            'year': acct_year or (r.get('total', 0) or 0)})
+                            'withdrawable': bool(r.get('withdrawable')), 'currency': cur,
+                            'year': acct_year, 'total': r.get('total', 0) or 0, 'all': r.get('range') == 'all'})
     trend_sorted = sorted(trend.items())
-    year = trend_sorted[-1][0][:4] if trend_sorted else str(date.today().year)
-    year_total = sum(amt for m, amt in trend_sorted if m[:4] == year) or total
+    year = str(date.today().year)
+    year_total = sum(amt for m, amt in trend_sorted if m[:4] == year)
     try:
         import auto_sync
         order = list(auto_sync.GROUPFIELD_LABELS.values())
     except Exception:
         order = ['Toko', 'Trek', 'Album', 'Artis', 'Wilayah']
+    order = ['Artis'] + [o for o in order if o != 'Artis']
     breakdowns = {lbl: sorted(d.values(), key=lambda x: x['royalty'], reverse=True) for lbl, d in bd.items()}
     if 'Toko' not in breakdowns and stores:
         breakdowns['Toko'] = sorted(stores.values(), key=lambda x: x['royalty'], reverse=True)
+    for row in breakdowns.get('Artis', []):
+        row['accounts'] = art_accts.get(str(row['value']), [])
     tabs = [t for t in order if t in breakdowns] + sorted(t for t in breakdowns if t not in order)
     months = [m for m, _ in trend_sorted]
     return {
-        'distributor': dist, 'auto': dist == DEFAULT_DIST, 'currency': cur or 'USD', 'mixed': len(curs) > 1,
-        'accounts': n, 'account_count': len(accts), 'total': total, 'balance': balance, 'year': year,
-        'year_total': year_total, 'withdraw_ok': withdraw_ok,
+        'distributor': dist, 'auto': dist == DEFAULT_DIST, 'currency': cur, 'currencies': currencies,
+        'mixed': len(currencies) > 1, 'accounts': n, 'account_count': len(accts), 'full_accounts': full,
+        'total': total, 'balance': balance, 'year': year, 'year_total': year_total, 'withdraw_ok': withdraw_ok,
         'last_month': list(trend_sorted[-1]) if trend_sorted else None,
         'months': months, 'trend': [amt for _, amt in trend_sorted],
         'trend_accounts': {m: taccts.get(m, {}) for m in months},
         'trend_stores': {m: tstores.get(m, {}) for m in months},
-        'stores': [s['value'] for s in sorted(stores.values(), key=lambda x: x['royalty'], reverse=True)],
+        'stores': [x['value'] for x in sorted(stores.values(), key=lambda x: x['royalty'], reverse=True)],
         'per_account': sorted(per_account, key=lambda x: x['balance'], reverse=True),
         'tabs': tabs, 'breakdowns': {t: breakdowns[t][:500] for t in tabs},
+        'income': income_history(accts),
     }
+
+
+def income_history(accts):
+    """Pendapatan masuk & penarikan dari Riwayat Transaksi, SEMUA bulan, per mata uang."""
+    months, totals, per_acct = {}, {}, {}
+    first = None
+    for a in accts:
+        for t in a.get('transactions') or []:
+            st = t.get('status')
+            if st and not TX.SUCCESS.search(str(st)):
+                continue
+            m = str(t.get('date', ''))[:7]
+            if not re.fullmatch(r'\d{4}-\d{2}', m):
+                continue
+            c = str(t.get('currency') or '?').upper()
+            try:
+                amt = float(t.get('amount', 0) or 0)
+            except (TypeError, ValueError):
+                continue
+            kind = 'income' if t.get('kind') == 'in' else 'out'
+            months.setdefault(m, {}).setdefault(c, {'income': 0.0, 'out': 0.0})[kind] += amt
+            tc = totals.setdefault(c, {'income': 0.0, 'out': 0.0, 'count': 0})
+            tc[kind] += amt
+            tc['count'] += 1
+            pa = per_acct.setdefault(str(a['id']), {'id': a['id'], 'name': a.get('name', ''), 'cur': {}})
+            pa['cur'].setdefault(c, {'income': 0.0, 'out': 0.0})[kind] += amt
+            first = m if first is None or m < first else first
+    curs = sorted(totals, key=_cur_order)
+    mlist = []
+    if first:
+        y, mo = int(first[:4]), int(first[5:])
+        end = date.today().strftime('%Y-%m')
+        while '%04d-%02d' % (y, mo) <= end:
+            mlist.append('%04d-%02d' % (y, mo))
+            mo += 1
+            if mo > 12:
+                y, mo = y + 1, 1
+    return {'currencies': curs, 'totals': totals, 'months': mlist, 'first': first,
+            'series': {c: [round(months.get(m, {}).get(c, {}).get('income', 0.0), 2) for m in mlist] for c in curs},
+            'out': {c: [round(months.get(m, {}).get(c, {}).get('out', 0.0), 2) for m in mlist] for c in curs},
+            'accounts': sorted(per_acct.values(),
+                               key=lambda x: -sum(v['income'] for v in x['cur'].values())),
+            'full_accounts': sum(1 for a in accts if a.get('tx_full')),
+            'tx_accounts': sum(1 for a in accts if a.get('transactions'))}
 
 
 def notices_page():
@@ -754,7 +1041,19 @@ class _Handler(BaseHTTPRequestHandler):
             if url.path == '/api/songs':
                 return self._send(200, json.dumps(songs_page(), ensure_ascii=False))
             if url.path == '/api/royalty':
-                return self._send(200, json.dumps(royalty_page(), ensure_ascii=False))
+                return self._send(200, json.dumps(royalty_page((q.get('cur') or [None])[0]), ensure_ascii=False))
+            if url.path == '/api/analytics':
+                plat = (q.get('platform') or ['Semua Platform'])[0]
+                return self._send(200, json.dumps(analytics_page((q.get('month') or [None])[0], plat), ensure_ascii=False))
+            if url.path == '/api/inventory':
+                return self._send(200, json.dumps(inventory_page(), ensure_ascii=False))
+            if url.path == '/api/owners':
+                return self._send(200, json.dumps(owners_page((q.get('month') or [None])[0]), ensure_ascii=False))
+            if url.path == '/api/countries':
+                plat = (q.get('platform') or ['Semua Platform'])[0]
+                return self._send(200, json.dumps(countries_page((q.get('month') or [None])[0], plat), ensure_ascii=False))
+            if url.path == '/api/distributors':
+                return self._send(200, json.dumps(distributors_page(), ensure_ascii=False))
             if url.path == '/api/notices':
                 return self._send(200, json.dumps(notices_page(), ensure_ascii=False))
             if url.path == '/api/compare':

@@ -732,3 +732,18 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
 - Menu baru "Harian": tabel streams per hari (7–180 hari). Semua akun = kolom per akun; pilih satu akun =
   kolom per artis + Total. Ekspor CSV ke folder Unduhan. Juga dari tombol "Data per hari" di rincian akun.
 - Dialog pembaruan otomatis tetap muncul walau tampilan klasik tersembunyi.
+
+4.41.0: Halaman kelola baru, royalti seluruh riwayat (IDR & USD terpisah), tampilan kaca + animasi.
+- Royalti: IDR dan USD tidak lagi dicampur (dulu semua akun dijumlahkan dalam mata uang akun pertama).
+  Pilihan mata uang di kanan atas; KPI baru "Total sepanjang riwayat"; grafik 12 bulan / Semua.
+- Sinkron Saldo kini meminta royalti sejak 2019 sampai hari ini (halaman SoundOn hanya memuat 6 bulan):
+  tren, total, dan semua rincian (Toko/Trek/Album/Artis/Wilayah) bertahap halaman; cadangan per tahun bila ditolak.
+- Rincian per Artis jadi tab pertama, lengkap dengan akun asal tiap artis.
+- Pendapatan masuk dari Riwayat Transaksi: seluruh bulan, IDR dan USD terpisah, per akun.
+  Riwayat transaksi tidak lagi dibatasi 6 halaman / 25 bulan: dibaca penuh sekali, lalu berhenti di baris yang sudah dikenal.
+- Menu baru: Analitik (Asal Streams per artis + peringatan AS > 80% / ID > 30%), Pemilik (kelompok akun & artis
+  per pemilik, tambah/ganti nama/hapus, atur artis), Negara (kategori akun + negara pendengar), Inventaris HP,
+  Distributor (tambah, ubah alamat, ganti distributor aktif).
+- Lagu dan Rilisan digabung jadi satu menu "Katalog" dengan tab. Filter Pemilik di halaman Akun dan Analitik.
+- Tampilan kaca (blur transparan) + animasi: pil menu meluncur, halaman masuk bertahap, angka KPI menghitung naik,
+  modal muncul memantul. Mengikuti pengaturan Windows "kurangi animasi".
