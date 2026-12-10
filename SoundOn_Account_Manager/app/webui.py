@@ -14,6 +14,7 @@ import re
 import secrets
 import subprocess
 import threading
+import time
 import webbrowser
 from datetime import date, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -517,6 +518,67 @@ def compare_page(days=28):
             'account_count': len(accts)}
 
 
+HARI_PENDEK = ['Sen', 'Sel', 'Rab', 'Kam', 'Jum', 'Sab', 'Min']
+
+
+def daily_page(aid=None, days=14):
+    """Tabel streams per hari. Tanpa akun: kolom = akun. Dengan akun: kolom = artis (daily_artists),
+    kolom Total dari daily_streams (lebih tepat; jumlah artis bila tanggal itu belum ada)."""
+    days = days if days in (7, 14, 30, 60, 90, 180) else 14
+    accts = load_accounts(active_distributor())
+    today = date.today()
+    dates = [today - timedelta(days=i) for i in range(days)]          # terbaru di atas
+    isos = [d.isoformat() for d in dates]
+    choices = sorted(({'id': str(a.get('id', '')), 'name': a.get('name', '')} for a in accts
+                      if a.get('daily_streams')), key=lambda x: x['name'].casefold())
+    acct = None
+    if aid not in (None, ''):
+        acct = next((a for a in accts if str(a.get('id')) == str(aid)), None)
+        if acct is None:
+            raise ValueError('Akun tidak ditemukan.')
+    if acct is None:
+        cols = []
+        for a in accts:
+            store = a.get('daily_streams') or {}
+            vals = [store.get(k) for k in isos]
+            if any(v is not None for v in vals):
+                cols.append({'key': str(a.get('id', '')), 'label': a.get('name', ''), 'values': vals})
+        totals = [sum((c['values'][i] or 0) for c in cols) if any(c['values'][i] is not None for c in cols) else None
+                  for i in range(days)]
+        has_art = False
+    else:
+        store = acct.get('daily_streams') or {}
+        artists = acct.get('daily_artists') or {}
+        cols = [{'key': k, 'label': k, 'values': [artists[k].get(x) for x in isos]} for k in artists]
+        cols = [c for c in cols if any(v for v in c['values'])]
+        has_art = bool(cols)
+        totals = []
+        for i, x in enumerate(isos):
+            if x in store:
+                totals.append(int(store[x]))
+            elif has_art and any(c['values'][i] is not None for c in cols):
+                totals.append(sum(c['values'][i] or 0 for c in cols))
+            else:
+                totals.append(None)
+    for c in cols:
+        c['values'] = [int(v) if v is not None else None for v in c['values']]
+        c['total'] = sum(v or 0 for v in c['values'])
+    cols.sort(key=lambda c: c['total'], reverse=True)
+    grand = sum(v or 0 for v in totals)
+    active = [v for v in totals if v]
+    best_i = max(range(days), key=lambda i: totals[i] or 0) if active else None
+    return {'distributor': active_distributor(), 'auto': active_distributor() == DEFAULT_DIST, 'days': days,
+            'account': ({'id': str(acct.get('id', '')), 'name': acct.get('name', ''), 'category': category(acct)}
+                        if acct else None),
+            'accounts': choices, 'has_art': has_art,
+            'dates': isos, 'labels': ['%s, %d %s %d' % (HARI_PENDEK[d.weekday()], d.day, BULAN_PENDEK[d.month - 1], d.year)
+                                      for d in dates],
+            'cols': cols, 'totals': totals, 'grand': grand, 'avg': round(grand / len(active)) if active else 0,
+            'active_days': len(active),
+            'best': {'date': isos[best_i], 'label': '%d %s' % (dates[best_i].day, BULAN_PENDEK[dates[best_i].month - 1]),
+                     'value': totals[best_i]} if best_i is not None else None}
+
+
 # Kunci Pengaturan yang boleh diubah dari tampilan baru (nilai sama persis dengan aplikasi lama).
 SYNC_BOOL_KEYS = ('sync_enabled', 'sync_open_closed', 'sync_balance', 'sync_regions', 'sync_transactions',
                   'sync_hidden', 'sync_retry_failed')
@@ -569,6 +631,7 @@ def settings_page(app_version=''):
            for w, s, i, nm, note in sync_results()[-60:]][::-1]
     return {'version': app_version, 'auto_update': bool(cfg.get('auto_update', True)),
             'repo': cfg.get('github_repo') or '', 'theme': st.get('theme', 'light'),
+            'ui_mode': 'classic' if st.get('ui_mode') == 'classic' else 'web',
             'sync': sync, 'last_date': st.get('sync_last_date', ''), 'last_summary': st.get('sync_last_summary', ''),
             'distributors': dists, 'active': active, 'log': log, 'data_dir': BASE}
 
@@ -584,6 +647,8 @@ def save_settings(changes):
         elif k == 'sync_hour' and isinstance(v, int) and not isinstance(v, bool) and 0 <= v <= 23:
             clean[k] = v
         elif k == 'sync_workers' and isinstance(v, int) and not isinstance(v, bool) and 1 <= v <= 3:
+            clean[k] = v
+        elif k == 'ui_mode' and v in ('web', 'classic'):
             clean[k] = v
         else:
             raise ValueError('pengaturan tidak dikenal: %s' % str(k)[:40])
@@ -616,6 +681,15 @@ class AppNotConnected(Exception):
 
 def connect_app(status, action):
     _APP.update(status=status, action=action)
+
+
+def activity():
+    """(waktu permintaan terakhir dari halaman, waktu halaman ditutup) — untuk menutup aplikasi
+    saat jendela tampilan baru ditutup. None bila server belum berjalan / belum ada permintaan."""
+    srv = _server[0]
+    if srv is None:
+        return None, None
+    return srv.last_seen, srv.bye_at
 
 
 def app_status():
@@ -665,6 +739,7 @@ class _Handler(BaseHTTPRequestHandler):
         q = parse_qs(url.query)
         if not self._allowed(q):
             return self._send(403, '{"error":"forbidden"}')
+        self.server.last_seen = time.time()
         try:
             if url.path == '/':
                 import webui_page
@@ -690,6 +765,15 @@ class _Handler(BaseHTTPRequestHandler):
                 return self._send(200, json.dumps(compare_page(days), ensure_ascii=False))
             if url.path == '/api/settings':
                 return self._send(200, json.dumps(settings_page(self.server.app_version), ensure_ascii=False))
+            if url.path == '/api/daily':
+                try:
+                    days = int((q.get('days') or ['14'])[0])
+                except ValueError:
+                    days = 14
+                try:
+                    return self._send(200, json.dumps(daily_page((q.get('id') or [None])[0], days), ensure_ascii=False))
+                except ValueError as exc:
+                    return self._send(404, json.dumps({'error': str(exc)}, ensure_ascii=False))
             if url.path == '/api/meta':
                 accts = load_accounts(active_distributor())
                 cur = date.today().strftime('%Y-%m')
@@ -709,8 +793,16 @@ class _Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         # Hanya token di HEADER (bukan ?t=): halaman lain tidak bisa mengirim header khusus tanpa izin CORS.
         url = urlsplit(self.path)
+        if url.path == '/api/bye':
+            # navigator.sendBeacon saat jendela ditutup: tidak bisa mengirim header, jadi token lewat ?t=.
+            # Hanya mencatat waktu; aplikasi memutuskan sendiri (dan hanya bila tidak ada permintaan baru).
+            if not self._allowed(parse_qs(url.query)):
+                return self._send(403, '{"error":"forbidden"}')
+            self.server.bye_at = time.time()
+            return self._send(204, b'')
         if not self._allowed({}) or self.headers.get('Content-Type', '').split(';')[0] != 'application/json':
             return self._send(403, '{"error":"forbidden"}')
+        self.server.last_seen = time.time()
         try:
             n = int(self.headers.get('Content-Length') or 0)
         except ValueError:
@@ -746,6 +838,8 @@ def start_server(app_version=''):
         srv.daemon_threads = True
         srv.token = secrets.token_urlsafe(24)
         srv.app_version = app_version
+        srv.last_seen = None
+        srv.bye_at = None
         threading.Thread(target=srv.serve_forever, daemon=True).start()
         _server[0] = srv
     srv = _server[0]
@@ -767,8 +861,11 @@ def open_window(app_version=''):
     if chrome:
         prof = os.path.join(BASE, 'WebUI_Profile')
         os.makedirs(prof, exist_ok=True)
+        # Tanpa perlambatan saat diperkecil: halaman tetap memberi kabar ke aplikasi (lihat activity()).
         subprocess.Popen([chrome, '--user-data-dir=' + prof, '--app=' + url, '--window-size=1440,900',
-                          '--no-first-run', '--no-default-browser-check'],
+                          '--no-first-run', '--no-default-browser-check',
+                          '--disable-background-timer-throttling', '--disable-renderer-backgrounding',
+                          '--disable-backgrounding-occluded-windows'],
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     else:
         webbrowser.open(url)

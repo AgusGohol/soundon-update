@@ -52,7 +52,7 @@ import ui_theme as UI
 from date_picker import PeriodButton, MonthButton
 from ui_theme import (bg_of, BG, SIDE, PANEL, CARD, LINE, LINE_SOFT, HOVER, WHITE, DIM, MUTED, PURPLE, GREEN, RED, BLUE, AMBER,
                       FONT, RoundedPanel, RoundButton, icon_badge, avatar, pill, menu_button, ACCENTS)
-APP_VERSION='4.39.0'
+APP_VERSION='4.40.0'
 CATEGORY_FILE=os.path.join(BASE,'categories.json')
 INVENTORY_FILE=os.path.join(BASE,'phone_inventory.json')
 DEFAULT_CATEGORIES=['Indonesia','Negara Lain','Belum dikategorikan']
@@ -1247,7 +1247,10 @@ def _apply_ready_update():
 def _offer_update(seconds=30):
     manifest=_update_state['ready'][0]
     win=tk.Toplevel(root);_update_state['dialog']=win
-    win.title('Pembaruan tersedia');win.configure(bg=PANEL);win.resizable(False,False);win.transient(root)
+    win.title('Pembaruan tersedia');win.configure(bg=PANEL);win.resizable(False,False)
+    # Jendela klasik tersembunyi (tampilan baru dipakai): dialog tampil sendiri di atas, bukan menempel ke jendela tersembunyi.
+    if root.winfo_viewable():win.transient(root)
+    else:win.attributes('-topmost',True)
     body=tk.Frame(win,bg=PANEL,padx=24,pady=20);body.pack(fill='both')
     label(body,'Versi baru tersedia: '+str(manifest['version']),13,bold=True).pack(anchor='w')
     notes=str(manifest.get('notes','')).strip()
@@ -1280,8 +1283,11 @@ def _offer_update(seconds=30):
     win.protocol('WM_DELETE_WINDOW',later)
     win.update_idletasks()
     try:
-        x=root.winfo_rootx()+(root.winfo_width()-win.winfo_reqwidth())//2
-        y=root.winfo_rooty()+max(40,(root.winfo_height()-win.winfo_reqheight())//3)
+        if root.winfo_viewable():
+            x=root.winfo_rootx()+(root.winfo_width()-win.winfo_reqwidth())//2
+            y=root.winfo_rooty()+max(40,(root.winfo_height()-win.winfo_reqheight())//3)
+        else:
+            x=(win.winfo_screenwidth()-win.winfo_reqwidth())//2;y=max(40,(win.winfo_screenheight()-win.winfo_reqheight())//3)
         win.geometry(f'+{x}+{y}')
     except tk.TclError:pass
     tick()
@@ -3615,6 +3621,12 @@ def _web_action(body):
             refresh()
             return {'message':f'Akun "{a["name"]}" disimpan.'}
         return _run_on_tk(go)
+    if act=='show_classic':
+        def go():
+            root.deiconify();root.lift();root.attributes('-topmost',True);root.after(800,lambda:root.attributes('-topmost',False))
+            root.focus_force()
+            return {'message':'Tampilan klasik dibuka di jendela terpisah.'}
+        return _run_on_tk(go)
     if act=='account_open':
         def go():
             a=_web_account(body)
@@ -3625,15 +3637,65 @@ def _web_action(body):
         return _run_on_tk(go)
     raise ValueError('Aksi tidak dikenal.')
 
+# ---- Tampilan baru sebagai tampilan utama (4.40.0). Jendela Tk (klasik) disembunyikan; aplikasi tetap
+# berjalan di belakang untuk sinkron, unggah, dan penyimpanan. Aplikasi keluar bila tidak ada jendela yang
+# terbuka lagi: jendela web ditutup (kabar 'bye' atau tidak ada kabar 90 detik) dan jendela klasik tersembunyi.
+_web_watch_state={'on':False,'opened':None,'tick':None,'note':False}
+def _web_alive(grace=60):
+    import webui
+    seen,bye=webui.activity()
+    now=time.time()
+    if seen is None:return False
+    if bye and bye>=seen and now-bye>5:return False            # jendela ditutup (bukan dimuat ulang)
+    return now-seen<grace
+
+def _upload_window_open():
+    um=globals().get('upload_manager_window')
+    try:return um is not None and bool(um.window.winfo_exists())
+    except Exception:return False
+
+def _web_watch():
+    import webui
+    now=time.time();st=_web_watch_state
+    if st['tick'] and now-st['tick']>30:st['opened']=now          # komputer baru bangun dari tidur: beri waktu lagi
+    st['tick']=now
+    seen,bye=webui.activity()
+    visible=bool(root.winfo_viewable())
+    if not visible:
+        if seen is None and now-(st['opened'] or now)>150:
+            # Jendela web tidak pernah tersambung (Chrome gagal dibuka?): tampilkan jendela klasik.
+            root.deiconify();_set_sync_status('Tampilan baru tidak tersambung; tampilan klasik dibuka.')
+        elif seen is not None and not _web_alive(90 if not (bye and bye>=seen) else 5) and now-(st['opened'] or 0)>20:
+            if _app_busy() or _upload_window_open():
+                if not st['note']:
+                    _sync_log('Jendela tampilan baru ditutup; aplikasi menunggu sinkron/unggah selesai lalu keluar.');st['note']=True
+            else:
+                root.destroy();return
+    root.after(3000,_web_watch)
+
+def _start_web_watch():
+    _web_watch_state['opened']=time.time()
+    if not _web_watch_state['on']:
+        _web_watch_state['on']=True;root.after(3000,_web_watch)
+
+def _on_root_close():
+    # Jendela klasik ditutup: bila tampilan baru masih terbuka, cukup sembunyikan.
+    try:
+        if _web_watch_state['on'] and _web_alive(60):
+            root.withdraw();return
+    except Exception:pass
+    root.destroy()
+
 def open_new_ui():
     try:
         import webui
         webui.connect_app(_web_status,_web_action)
         webui.open_window(APP_VERSION)
+        _start_web_watch()
         _set_sync_status('Tampilan baru dibuka di jendela Chrome terpisah.')
     except Exception as exc:
         messagebox.showerror('Tampilan baru','Tampilan baru tidak bisa dibuka:\n'+str(exc)[:300],parent=root)
-button(topbar,'Tampilan baru (beta)',open_new_ui,icon='external').pack(side='right',padx=(0,8))
+button(topbar,'Tampilan baru',open_new_ui,icon='external').pack(side='right',padx=(0,8))
 # ---- Judul besar gaya "Departments at a glance": kata terakhir miring serif berwarna aksen.
 hero=tk.Frame(dash,bg=BG);hero.pack(fill='x',pady=(4,14))
 left_head=tk.Frame(hero,bg=BG);left_head.pack(side='left',anchor='sw')
@@ -4543,7 +4605,19 @@ root.after(1500,_chrome_status_loop)
 root.after(180000,_sync_scheduler)   # cek jadwal sinkron 3 menit setelah aplikasi dibuka, lalu tiap menit
 root.after(60000,_update_watcher)    # cek pembaruan GitHub tiap 20 menit selama aplikasi terbuka
 root.after(15000,_upload_watch_tick)  # folder pantau Studio unggah
-root.deiconify()
+root.protocol('WM_DELETE_WINDOW',_on_root_close)
+def _start_primary_ui():
+    if UI.load_settings().get('ui_mode')=='classic':
+        root.deiconify();return
+    try:
+        import webui
+        webui.connect_app(_web_status,_web_action)
+        webui.open_window(APP_VERSION)
+        _start_web_watch()
+    except Exception as exc:
+        _sync_log('Tampilan baru gagal dibuka: '+str(exc)[:200])
+        root.deiconify()
+_start_primary_ui()
 root.mainloop()
 if _restart_for_update:
     # 75 = keluar untuk pembaruan; run_app.bat menutup konsol lama tanpa pause.

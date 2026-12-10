@@ -285,6 +285,22 @@ h1 em{font-family:var(--serif);font-style:italic;font-weight:400;color:var(--acc
   .lg2{grid-template-columns:100px 104px minmax(0,1fr)}.lg2 .note{display:none}}
 @media (max-width:720px){.nt{grid-template-columns:12px 40px minmax(0,1fr)}.nt .when{display:none}}
 
+/* ---------- streams harian (4.40.0) */
+.hr-wrap{overflow:auto;max-height:calc(100vh - 330px);min-height:240px;margin:0 6px;border-radius:14px;border:1px solid var(--line2)}
+.hr{border-collapse:separate;border-spacing:0;width:100%;font-size:13px;font-variant-numeric:tabular-nums}
+.hr th,.hr td{padding:9px 14px;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line2)}
+.hr thead th{position:sticky;top:0;z-index:2;background:#f4f5fd;color:var(--dim);font-size:11.5px;font-weight:700;letter-spacing:.3px}
+.hr thead th .sw2{display:inline-block;width:8px;height:8px;border-radius:3px;margin-right:6px;vertical-align:1px}
+.hr th:first-child,.hr td:first-child{position:sticky;left:0;z-index:1;text-align:left;background:var(--panel);box-shadow:1px 0 0 var(--line2)}
+.hr thead th:first-child{z-index:3;background:#f4f5fd}
+.hr td.na{color:#c3c7dc}
+.hr td.tot,.hr th.tot{font-weight:700;background:#fafbff}
+.hr tbody tr:hover td{background:#f7f8ff}
+.hr tbody tr.we td:first-child{color:var(--accent-ink)}
+.hr tfoot td{position:sticky;bottom:0;background:#eef0fb;font-weight:750;border-bottom:0;z-index:1}
+.hr tfoot td:first-child{z-index:2;background:#eef0fb}
+.hr .lbl-art{max-width:180px;overflow:hidden;text-overflow:ellipsis;display:inline-block;vertical-align:bottom}
+
 /* ---------- aksi (4.39.0): sinkron, unggah, tambah/edit akun */
 .btn.ghost{background:var(--soft);box-shadow:none}
 .btn.ghost:hover{background:var(--soft2);box-shadow:none}
@@ -344,7 +360,7 @@ h1 em{font-family:var(--serif);font-style:italic;font-weight:400;color:var(--acc
           <div style="text-align:right"><b class="ok" id="sSync">—</b><small>Tersinkron</small></div>
         </div>
       </div>
-      <div class="ver"><span>Tampilan baru · beta</span><span id="ver"></span></div>
+      <div class="ver"><span>Dashboard Distributor</span><span id="ver"></span></div>
     </div>
   </aside>
 
@@ -492,6 +508,25 @@ h1 em{font-family:var(--serif);font-style:italic;font-weight:400;color:var(--acc
       <div class="more" id="rlFoot"></div>
     </div>
 
+    <div class="page" id="pg-harian" hidden>
+      <section class="hero">
+        <div><h1>Streams <em>harian</em></h1><div class="sub" id="hrSub">&nbsp;</div></div>
+        <button class="btn" id="hrCsv"></button>
+      </section>
+      <section class="grid kpis" id="hrKpis"></section>
+      <div class="card tablecard">
+        <div class="toolbar">
+          <label class="ctl flat">Akun <select id="hrAcc"></select></label>
+          <div class="seg" id="hrDays"><button data-d="7">7 hari</button><button data-d="14">14 hari</button><button data-d="30">30 hari</button>
+            <button data-d="60">60 hari</button><button data-d="90">90 hari</button><button data-d="180">180 hari</button></div>
+          <div class="spacer"></div>
+          <small class="muted" id="hrNote" style="padding-right:6px"></small>
+        </div>
+        <div class="hr-wrap" id="hrTable"></div>
+        <div class="tfoot" id="hrFoot"></div>
+      </div>
+    </div>
+
     <div class="page" id="pg-lagu" hidden>
       <section class="hero">
         <div><h1>Katalog <em>lagu</em></h1><div class="sub" id="lgSub">&nbsp;</div></div>
@@ -568,6 +603,10 @@ h1 em{font-family:var(--serif);font-style:italic;font-weight:400;color:var(--acc
             <div class="kv" id="stApp"></div>
           </div>
           <div class="card panel">
+            <div class="ph"><div><h3>Tampilan</h3><small>Tampilan baru adalah tampilan utama</small></div></div>
+            <div class="sets" id="stUi"></div>
+          </div>
+          <div class="card panel">
             <div class="ph"><div><h3>Distributor</h3><small id="stDistSub">&nbsp;</small></div></div>
             <div id="stDist"></div>
           </div>
@@ -581,7 +620,7 @@ h1 em{font-family:var(--serif);font-style:italic;font-weight:400;color:var(--acc
         </div>
         <div id="stLog"></div>
       </div>
-      <p class="muted" style="font-size:12.5px;margin:-6px 4px 24px">Mengubah distributor, alamat situs, mode tampilan, dan pembaruan masih lewat aplikasi lama › Pengaturan.</p>
+      <p class="muted" style="font-size:12.5px;margin:-6px 4px 24px">Mengubah distributor, alamat situs, kata sandi, ruang disk, transfer data, dan pembaruan masih lewat tampilan klasik › Pengaturan.</p>
     </div>
   </main>
 </div>
@@ -648,6 +687,8 @@ const P = {
   x:'<path d="M6 6l12 12M18 6 6 18"/>',
   chevron:'<path d="m6 9 6 6 6-6"/>',
   flag:'<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>',
+  calendar:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M3 10h18M8 3v4M16 3v4"/><path d="M8 14h2M12 14h2M16 14h0M8 17h2M12 17h2"/>',
+  download:'<path d="M12 4v12"/><path d="m6 10 6 6 6-6"/><path d="M4 20h16"/>',
   pencil:'<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
   external:'<path d="M14 4h6v6"/><path d="M20 4 11 13"/><path d="M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/>',
   plus:'<path d="M12 5v14M5 12h14"/>',
@@ -659,7 +700,7 @@ const P = {
 const ic = (n, s = 18, w = 1.8) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${P[n] || ''}</svg>`;
 
 const NAV = [
-  ['Ringkasan','home',true],['Akun','users',true],['Lagu','music',true],['Royalti','wallet',true],['Rilisan','disc',true],
+  ['Ringkasan','home',true],['Akun','users',true],['Harian','calendar',true],['Lagu','music',true],['Royalti','wallet',true],['Rilisan','disc',true],
   ['Notifikasi','bell',true],['Bandingkan','compare',true]
 ];
 const NAV2 = [['Pengaturan','gear',true]];
@@ -951,11 +992,12 @@ function openAccount(id, obj) {
       <button class="btn primary" id="maEdit">${ic('pencil', 15, 2)}Edit akun</button>
       ${auto ? `<button class="btn" id="maSync">${ic('sync', 15, 2)}Sinkron akun ini</button>` : ''}
       ${auto ? `<button class="btn ghost" id="maOpen">${ic('external', 15, 2)}Buka Chrome / login</button>` : ''}
-    </div>
-    <p style="color:var(--muted);font-size:12.5px;margin:12px 0 0">Rincian per artis &amp; ekspor CSV: aplikasi lama › Dashboard › klik kartu akun.</p>`;
+      <button class="btn ghost" id="maDaily">${ic('calendar', 15, 2)}Data per hari</button>
+    </div>`;
   $('#veil').classList.add('show');
   $('#mx').onclick = closeModal;
   $('#maEdit').onclick = () => openEditModal(a.id);
+  $('#maDaily').onclick = () => openDaily(a.id);
   if (auto) {
     $('#maSync').onclick = () => openSyncModal([a.id], a.name);
     $('#maOpen').onclick = e => doAction({action: 'account_open', id: a.id}, e.currentTarget);
@@ -1530,6 +1572,12 @@ function renderSettings() {
       <div class="tx"><b>${esc(d.name)}</b><small>${d.count} akun${d.url ? ' · ' + esc(d.url.replace(/^https?:\/\//, '').replace(/\/$/, '')) : ''}</small></div>
       ${d.active ? '<span class="chip neutral">Aktif</span>' : ''}<span class="chip ${d.auto ? 'up' : 'warn'}">${d.auto ? 'Otomatis' : 'Manual'}</span></div>`).join('')
     || '<div class="empty">Belum ada akun di distributor mana pun.</div>';
+  $('#stUi').innerHTML = `<div class="set"><div class="tx"><b>Mulai dengan tampilan klasik</b><small>Matikan agar aplikasi langsung membuka tampilan baru ini (disarankan).</small></div>
+      <label class="sw"><input type="checkbox" id="stClassic" ${ST.ui_mode === 'classic' ? 'checked' : ''} aria-label="Mulai dengan tampilan klasik"><i></i></label></div>
+    <div class="set"><div class="tx"><b>Tampilan klasik</b><small>Untuk Inventaris HP, pemilik artis, ruang disk, transfer data, kata sandi, dan distributor.</small></div>
+      <button class="btn ghost" id="stOpenClassic">${ic('external', 15, 2)}Buka</button></div>`;
+  $('#stClassic').onchange = e => saveSetting('ui_mode', e.target.checked ? 'classic' : 'web', e.target, () => { ST.ui_mode = e.target.checked ? 'classic' : 'web'; });
+  $('#stOpenClassic').onclick = e => doAction({action: 'show_classic'}, e.currentTarget, 'Membuka…').catch(() => {});
   renderLog();
 }
 function renderLog() {
@@ -1545,14 +1593,14 @@ function renderLog() {
       <span class="note" title="${esc(l.note)}">${esc(l.note)}</span></div>`).join('')
     : `<div class="empty" style="padding:36px 6px"><b>${ST.log.length ? 'Tidak ada catatan' : 'Belum ada riwayat sinkron'}</b>${ST.log.length ? 'Semua sinkron terakhir berhasil.' : 'Riwayat muncul setelah Sinkron pertama.'}</div>`;
 }
-async function saveSetting(key, value, el) {
+async function saveSetting(key, value, el, after) {
   el.disabled = true;
   try {
     const r = await fetch('/api/settings', {method: 'POST', cache: 'no-store',
       headers: {'X-Token': TOKEN, 'Content-Type': 'application/json'}, body: JSON.stringify({[key]: value})});
     const d = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
-    ST.sync[key] = value;
+    if (after) after(); else ST.sync[key] = value;
     STAMP = null;           // perubahan ini menulis ui_settings.json; jangan dianggap "data baru"
     toast('Pengaturan disimpan');
   } catch (e) {
@@ -1565,6 +1613,84 @@ async function loadSettings(quiet) {
   if (!quiet) $('#stSync').innerHTML = Array(5).fill('<div class="set"><div class="skel" style="height:34px;flex:1"></div></div>').join('');
   ST = await api('/api/settings');
   renderSettings();
+}
+
+/* ---------- streams harian (4.40.0) */
+let HR = null, HR_ID = '', HR_DAYS = 14;
+const HR_COLORS = ['#4f5fe6','#14b8a6','#f59e0b','#ec4899','#3b82f6','#8b5cf6','#10b981','#f97316','#64748b','#e11d48'];
+function openDaily(id) {
+  closeModal(); HR_ID = String(id || '');
+  if (CUR === 'harian') load(); else location.hash = '#harian';
+}
+function renderHarian() {
+  const d = HR, acc = d.account;
+  $('#hrSub').textContent = acc ? `${acc.name} · #${acc.id} · ${acc.category} · ${d.days} hari terakhir`
+    : `Semua akun ${d.distributor} · ${d.days} hari terakhir`;
+  $('#hrAcc').innerHTML = `<option value="">Semua akun (per akun)</option>` +
+    d.accounts.map(a => `<option value="${esc(a.id)}" ${acc && acc.id === a.id ? 'selected' : ''}>${esc(a.name)}</option>`).join('') +
+    (acc && !d.accounts.some(a => a.id === acc.id) ? `<option value="${esc(acc.id)}" selected>${esc(acc.name)}</option>` : '');
+  document.querySelectorAll('#hrDays button').forEach(b => b.classList.toggle('on', +b.dataset.d === d.days));
+  const lastI = d.totals.findIndex(v => v);
+  $('#liveText').textContent = lastI >= 0 ? 'Data harian s.d. ' + tglPanjang(d.dates[lastI]) : 'Belum ada data harian';
+  $('#hrKpis').innerHTML = [
+    kpiCard({label: 'Total streams', icon: 'music', color: '#4f5fe6', soft: '#e8ebfd', value: d.active_days ? num(d.grand) : null,
+             naText: 'Belum ada data', foot: `${d.active_days} dari ${d.days} hari ada data`}),
+    kpiCard({label: 'Rata-rata / hari', icon: 'compare', color: '#0ea5a4', soft: '#ddf5f3', value: d.active_days ? num(d.avg) : null,
+             naText: '—', foot: 'dari hari yang ada datanya'}),
+    kpiCard({label: 'Hari tertinggi', icon: 'calendar', color: '#e39a1f', soft: '#fdf1dc', value: d.best ? d.best.label : null,
+             naText: '—', foot: d.best ? num(d.best.value) + ' streams' : ''}),
+    kpiCard({label: acc ? 'Artis' : 'Akun', icon: acc ? 'headphones' : 'users', color: '#16a368', soft: '#e1f5ec',
+             value: acc ? (d.has_art ? String(d.cols.length) : null) : String(d.cols.length),
+             naText: 'Belum terbaca', foot: acc ? (d.has_art ? 'kolom per artis di tabel' : 'Sinkron ulang untuk rincian per artis') : 'akun dengan data harian'})
+  ].join('');
+  $('#hrNote').textContent = acc ? (d.has_art ? 'Kolom = artis · Total dari SoundOn' : 'Rincian per artis belum terbaca — Sinkron ulang akun ini') : 'Kolom = akun · pilih akun untuk rincian per artis';
+  $('#hrCsv').innerHTML = ic('download', 16, 2) + 'Ekspor CSV';
+  $('#hrCsv').disabled = !d.active_days;
+  if (!d.active_days) {
+    $('#hrTable').innerHTML = `<div class="empty" style="padding:48px 10px"><b>Belum ada data harian</b>${d.auto ? 'Data per hari terisi otomatis setelah Sinkron.' : 'Data per hari baru tersedia untuk SoundOn.'}</div>`;
+    $('#hrFoot').innerHTML = ''; return;
+  }
+  const cols = d.cols, showCols = acc ? d.has_art : true;
+  const max = cols.map(c => Math.max(1, ...c.values.map(v => v || 0)));
+  const tint = (v, m) => v ? `background:rgba(79,95,230,${(0.04 + 0.16 * v / m).toFixed(3)})` : '';
+  const head = `<tr><th>Tanggal</th>${showCols ? cols.map((c, i) => `<th title="${esc(c.label)}"><span class="sw2" style="background:${HR_COLORS[i % HR_COLORS.length]}"></span><span class="lbl-art">${esc(c.label)}</span></th>`).join('') : ''}<th class="tot">${showCols ? 'Total' : 'Streams'}</th></tr>`;
+  const tmax = Math.max(1, ...d.totals.map(v => v || 0));
+  const body = d.dates.map((iso, r) => {
+    const we = /^(Sab|Min)/.test(d.labels[r]);
+    return `<tr class="${we ? 'we' : ''}"><td>${esc(d.labels[r])}</td>${showCols ? cols.map((c, i) => {
+      const v = c.values[r]; return v ? `<td style="${tint(v, max[i])}">${num(v)}</td>` : `<td class="na">·</td>`;
+    }).join('') : ''}${d.totals[r] ? `<td class="tot" style="${showCols ? '' : tint(d.totals[r], tmax)}">${num(d.totals[r])}</td>` : '<td class="tot na">·</td>'}</tr>`;
+  }).join('');
+  const foot = `<tr><td>Total</td>${showCols ? cols.map(c => `<td>${num(c.total)}</td>`).join('') : ''}<td>${num(d.grand)}</td></tr>`;
+  $('#hrTable').innerHTML = `<table class="hr"><thead>${head}</thead><tbody>${body}</tbody><tfoot>${foot}</tfoot></table>`;
+  $('#hrFoot').innerHTML = `<span>Terbaru di atas · hari tanpa data ditandai <b>·</b> (SoundOn biasanya menampilkan angka harian 1–2 hari kemudian)</span>
+    <span>${acc ? `<button class="link" id="hrBack">← Semua akun</button>` : ''}</span>`;
+  const back = $('#hrBack'); if (back) back.onclick = () => { HR_ID = ''; loadHarian(); };
+}
+function exportHarian() {
+  const d = HR; if (!d) return;
+  const showCols = d.account ? d.has_art : true;
+  const q = v => { const t = String(v ?? ''); return /[",\n]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+  const lines = [['Tanggal', ...(showCols ? d.cols.map(c => c.label) : []), showCols ? 'Total' : 'Streams'].map(q).join(',')];
+  d.dates.forEach((iso, r) => lines.push([iso, ...(showCols ? d.cols.map(c => c.values[r] || 0) : []), d.totals[r] || 0].map(q).join(',')));
+  lines.push(['Total', ...(showCols ? d.cols.map(c => c.total) : []), d.grand].map(q).join(','));
+  const name = (d.account ? d.account.name : 'semua_akun').replace(/[^\w.-]+/g, '_').replace(/^_+|_+$/g, '') || 'akun';
+  const blob = new Blob(['﻿' + lines.join('\r\n')], {type: 'text/csv;charset=utf-8'});
+  const url = URL.createObjectURL(blob), link = document.createElement('a');
+  link.href = url; link.download = `data_harian_${name}_${d.days}hari.csv`;
+  document.body.appendChild(link); link.click(); link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+  toast('CSV disimpan ke folder Unduhan');
+}
+async function loadHarian(quiet) {
+  if (!quiet) $('#hrTable').innerHTML = '<div style="padding:14px"><div class="skel" style="height:260px"></div></div>';
+  try {
+    HR = await api(`/api/daily?days=${HR_DAYS}` + (HR_ID ? '&id=' + encodeURIComponent(HR_ID) : ''));
+  } catch (e) {
+    if (HR_ID) { HR_ID = ''; HR = await api(`/api/daily?days=${HR_DAYS}`); toast('Akun tidak ditemukan · menampilkan semua akun'); }
+    else throw e;
+  }
+  renderHarian();
 }
 
 /* ---------- aksi: sinkron, unggah, tambah/edit akun (4.39.0) */
@@ -1818,6 +1944,7 @@ async function openEditModal(id) {
 const PAGES = {
   ringkasan: {name: 'Ringkasan', month: true, load: q => loadOverview(q)},
   akun: {name: 'Akun', month: true, load: q => loadAkun(q)},
+  harian: {name: 'Harian', month: false, load: q => loadHarian(q)},
   lagu: {name: 'Lagu', month: false, load: q => loadLagu(q)},
   royalti: {name: 'Royalti', month: false, load: q => loadRoyalti(q)},
   rilisan: {name: 'Rilisan', month: false, load: q => loadRilisan(q)},
@@ -1881,6 +2008,9 @@ async function init() {
   $('#ovAdd').onclick = openAddModal;
   renderTopActions();
   pollApp();
+  $('#hrAcc').onchange = () => { HR_ID = $('#hrAcc').value; loadHarian(true).catch(e => toast(e.message)); };
+  document.querySelectorAll('#hrDays button').forEach(b => b.onclick = () => { HR_DAYS = +b.dataset.d; loadHarian(true).catch(e => toast(e.message)); });
+  $('#hrCsv').onclick = exportHarian;
   let qt;
   $('#akQ').oninput = () => { clearTimeout(qt); qt = setTimeout(renderAkun, 120); };
   $('#akSort').onchange = renderAkun;
@@ -1898,9 +2028,25 @@ async function init() {
   window.addEventListener('hashchange', route);
   route();
   setInterval(async () => {
-    try { const s = (await api('/api/stamp')).stamp; if (STAMP && s !== STAMP && !document.querySelector('.sw input:disabled')) { STAMP = s; await load(true); toast('Data baru dari sinkron dimuat'); } STAMP = s; } catch (e) {}
+    try { const s = (await api('/api/stamp')).stamp; markAlive(true); if (STAMP && s !== STAMP && !document.querySelector('.sw input:disabled')) { STAMP = s; await load(true); toast('Data baru dari sinkron dimuat'); } STAMP = s; } catch (e) { markAlive(false); }
   }, 15000);
 }
+/* Aplikasi utama ditutup/diperbarui: server lokal hilang. Jendela ini tidak bisa tersambung lagi
+   (alamat berubah); aplikasi membuka jendela baru sendiri saat dijalankan lagi. */
+let LOST = 0;
+function markAlive(ok) {
+  LOST = ok ? 0 : LOST + 1;
+  if (LOST >= 2 && !$('#lost')) {
+    const el = document.createElement('div'); el.id = 'lost'; el.className = 'veil show';
+    el.innerHTML = `<div class="card modal" style="width:min(460px,100%);text-align:center;padding:32px">
+      <div class="badge" style="margin:0 auto 14px;background:var(--amber-soft);color:#a86a06;width:52px;height:52px;border-radius:16px">${ic('bell', 24, 2)}</div>
+      <h3 style="margin:0 0 8px;font-size:19px">Aplikasi sudah ditutup</h3>
+      <p style="color:var(--dim);margin:0 0 18px">Aplikasi Dashboard Distributor ditutup atau sedang diperbarui. Jendela ini boleh ditutup — jendela baru terbuka otomatis saat aplikasi dijalankan lagi.</p>
+      <button class="btn primary" onclick="window.close()">Tutup jendela</button></div>`;
+    document.body.appendChild(el);
+  }
+}
+window.addEventListener('pagehide', () => { try { navigator.sendBeacon('/api/bye?t=' + encodeURIComponent(TOKEN)); } catch (e) {} });
 function searchIcon() { return `<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>`; }
 init();
 </script>

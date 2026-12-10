@@ -722,3 +722,13 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
   dan "Buka Chrome / login".
 - Semua perubahan dijalankan oleh aplikasi desktop dan tersimpan di file yang sama; aplikasi desktop harus
   tetap terbuka. Sinkron yang dimulai dari tampilan baru tidak memunculkan dialog di aplikasi lama.
+
+4.40.0: Tampilan baru jadi tampilan utama + halaman Streams harian.
+- Aplikasi kini langsung membuka tampilan baru. Tampilan klasik tetap berjalan tersembunyi di belakang
+  (untuk sinkron, unggah, dan penyimpanan data). Menutup jendela tampilan baru menutup aplikasi; bila sinkron
+  atau unggah masih berjalan, aplikasi menunggu sampai selesai lalu keluar sendiri.
+- Pengaturan › Tampilan: "Buka" tampilan klasik (Inventaris HP, pemilik artis, ruang disk, transfer data,
+  kata sandi, distributor), dan pilihan "Mulai dengan tampilan klasik" untuk kembali ke cara lama.
+- Menu baru "Harian": tabel streams per hari (7–180 hari). Semua akun = kolom per akun; pilih satu akun =
+  kolom per artis + Total. Ekspor CSV ke folder Unduhan. Juga dari tombol "Data per hari" di rincian akun.
+- Dialog pembaruan otomatis tetap muncul walau tampilan klasik tersembunyi.
