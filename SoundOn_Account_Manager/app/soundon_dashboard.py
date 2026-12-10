@@ -52,7 +52,7 @@ import ui_theme as UI
 from date_picker import PeriodButton, MonthButton
 from ui_theme import (bg_of, BG, SIDE, PANEL, CARD, LINE, LINE_SOFT, HOVER, WHITE, DIM, MUTED, PURPLE, GREEN, RED, BLUE, AMBER,
                       FONT, RoundedPanel, RoundButton, icon_badge, avatar, pill, menu_button, ACCENTS)
-APP_VERSION='4.38.0'
+APP_VERSION='4.38.1'
 CATEGORY_FILE=os.path.join(BASE,'categories.json')
 INVENTORY_FILE=os.path.join(BASE,'phone_inventory.json')
 DEFAULT_CATEGORIES=['Indonesia','Negara Lain','Belum dikategorikan']
@@ -70,16 +70,48 @@ except Exception:
     pass
 
 # Komponen tampilan (RoundedPanel, RoundButton, ikon) ada di ui_theme.py.
+import account_store as AS
+# LOAD_ERROR terisi bila accounts.json ada tetapi tidak bisa dibaca. Selama itu aplikasi TIDAK
+# menyimpan apa pun ke accounts.json (dulu file asli bisa tertimpa daftar kosong).
+LOAD_ERROR=[None]
 def read_accounts():
-    try:
-        with open(FILE,encoding='utf-8') as f: data=json.load(f)
-        return data if isinstance(data,list) else []
-    except (OSError,ValueError): return []
+    data,err=AS.load(FILE)
+    LOAD_ERROR[0]=err
+    return data
+
+def _startup_account_check():
+    """Dipanggil sekali saat dibuka: laporkan file rusak/terkunci, atau tawarkan pemulihan bila kosong."""
+    if LOAD_ERROR[0]:
+        _w=tk.Tk();_w.withdraw()
+        messagebox.showerror('Data akun tidak bisa dibaca',
+            'File data akun tidak bisa dibaca:\n'+FILE+'\n\n'+LOAD_ERROR[0][:300]+
+            '\n\nAgar data tidak tertimpa, aplikasi TIDAK akan menyimpan perubahan akun sampai masalah ini selesai. '
+            'Tutup aplikasi, salin folder SoundOnAccounts sebagai cadangan, lalu buka lagi. '
+            'Bila tetap gagal, kirim pesan ini ke pengembang.',parent=_w)
+        _w.destroy();return
+    if ALL_ACCOUNTS:return
+    found=AS.find_backups(BASE)
+    if not found:return
+    path,mtime,n=found[0]
+    _w=tk.Tk();_w.withdraw()
+    ok=messagebox.askyesno('Pulihkan data akun?',
+        'Daftar akun saat ini kosong, tetapi ditemukan cadangan:\n\n'+path+'\n'
+        +datetime.fromtimestamp(mtime).strftime('%d-%m-%Y %H:%M')+'  ·  '+str(n)+' akun\n\n'
+        'Pulihkan data akun dari cadangan ini? (File saat ini disimpan dulu sebagai .bak, tidak dihapus.)'
+        +('\n\nCadangan lain: '+str(len(found)-1)+' file di folder SoundOnAccounts.' if len(found)>1 else ''),parent=_w)
+    if ok:
+        try:
+            ALL_ACCOUNTS[:]=AS.restore(FILE,path,BASE)
+            messagebox.showinfo('Berhasil dipulihkan',str(len(ALL_ACCOUNTS))+' akun dipulihkan dari cadangan.',parent=_w)
+        except Exception as exc:
+            messagebox.showerror('Gagal memulihkan',str(exc)[:300],parent=_w)
+    _w.destroy()
 
 # Semua akun (semua distributor) disimpan bersama di accounts.json. `accounts` adalah tampilan
 # distributor yang sedang dibuka; `soundon_list` hanya akun SoundOn (sinkron & Studio unggah).
 import distributors as D
 ALL_ACCOUNTS=read_accounts()
+_startup_account_check()
 for _a in ALL_ACCOUNTS:_a.setdefault('distributor',D.DEFAULT)
 ACTIVE_DIST=[D.active()]
 accounts=[];soundon_list=[]
@@ -207,10 +239,10 @@ def account_category(a):
 
 def persist():
     DATA_VERSION[0]+=1
-    tmp=FILE+'.tmp'
     _rebuild_views()
-    with open(tmp,'w',encoding='utf-8') as f: json.dump(ALL_ACCOUNTS,f,indent=2,ensure_ascii=False)
-    os.replace(tmp,FILE)
+    if LOAD_ERROR[0]:
+        raise OSError('Data akun tidak disimpan: accounts.json gagal dibaca saat aplikasi dibuka. Tutup lalu buka lagi aplikasi.')
+    AS.write(FILE,ALL_ACCOUNTS,BASE)
 
 def chrome_path():
     candidates=[os.path.expandvars(p) for p in [r'%ProgramFiles%\Google\Chrome\Application\chrome.exe',r'%ProgramFiles(x86)%\Google\Chrome\Application\chrome.exe',r'%LocalAppData%\Google\Chrome\Application\chrome.exe']]

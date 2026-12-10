@@ -690,3 +690,12 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
   info versi & pembaruan, daftar distributor, dan Riwayat sinkron (filter Berhasil/Perlu perhatian).
 - Semua menu tampilan baru kini aktif (tidak ada lagi tanda "segera").
 - Cara pakai: tutup-buka aplikasi (4.38.0), klik "Tampilan baru (beta)".
+
+4.38.1: Pengaman data akun + pemulihan otomatis dari cadangan.
+- Bila accounts.json gagal dibaca saat aplikasi dibuka (terkunci/rusak), aplikasi kini mencoba ulang,
+  lalu memberi peringatan dan TIDAK menyimpan apa pun ke file itu (dulu bisa tertimpa daftar kosong).
+- Bila daftar akun kosong tetapi ada cadangan (accounts.json.*.bak, folder backups, atau file
+  "Cadangkan data akun" di Desktop/Dokumen/Unduhan), aplikasi menawarkan untuk memulihkannya.
+- Cadangan otomatis harian di SoundOnAccounts\backups (30 hari terakhir).
+- Sebelum file berisi akun ditimpa daftar kosong, salinannya disimpan sebagai .before-empty-*.bak.
+- Simpan data mencoba ulang bila file sedang dibuka proses lain (mis. Tampilan baru sedang membaca).
