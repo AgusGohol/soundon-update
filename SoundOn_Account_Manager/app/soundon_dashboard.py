@@ -52,7 +52,7 @@ import ui_theme as UI
 from date_picker import PeriodButton, MonthButton
 from ui_theme import (bg_of, BG, SIDE, PANEL, CARD, LINE, LINE_SOFT, HOVER, WHITE, DIM, MUTED, PURPLE, GREEN, RED, BLUE, AMBER,
                       FONT, RoundedPanel, RoundButton, icon_badge, avatar, pill, menu_button, ACCENTS)
-APP_VERSION='4.38.2'
+APP_VERSION='4.38.3'
 CATEGORY_FILE=os.path.join(BASE,'categories.json')
 INVENTORY_FILE=os.path.join(BASE,'phone_inventory.json')
 DEFAULT_CATEGORIES=['Indonesia','Negara Lain','Belum dikategorikan']
@@ -80,32 +80,48 @@ def read_accounts():
     return data
 
 def _startup_account_check():
-    """Dipanggil sekali saat dibuka: laporkan file rusak/terkunci, atau tawarkan pemulihan bila kosong."""
-    if LOAD_ERROR[0]:
-        _w=tk.Tk();_w.withdraw()
-        messagebox.showerror('Data akun tidak bisa dibaca',
-            'File data akun tidak bisa dibaca:\n'+FILE+'\n\n'+LOAD_ERROR[0][:300]+
-            '\n\nAgar data tidak tertimpa, aplikasi TIDAK akan menyimpan perubahan akun sampai masalah ini selesai. '
-            'Tutup aplikasi, salin folder SoundOnAccounts sebagai cadangan, lalu buka lagi. '
-            'Bila tetap gagal, kirim pesan ini ke pengembang.',parent=_w)
-        _w.destroy();return
-    if ALL_ACCOUNTS:return
-    found=AS.find_backups(BASE)
-    if not found:return
-    path,mtime,n=found[0]
+    """Dipanggil sekali saat dibuka: bila accounts.json rusak atau kosong, tawarkan pemulihan dari
+    cadangan; bila tidak ada cadangan, tawarkan membangun ulang daftar akun dari profil Chrome
+    (Account_<id>) dan riwayat sinkron. File rusak selalu disimpan dulu sebagai .bak."""
+    if not LOAD_ERROR[0] and ALL_ACCOUNTS:return
+    broken=bool(LOAD_ERROR[0])
+    head=('File data akun rusak dan tidak bisa dibaca:\n'+FILE+'\n('+LOAD_ERROR[0][:160]+')\n\n') if broken \
+        else 'Daftar akun saat ini kosong.\n\n'
     _w=tk.Tk();_w.withdraw()
-    ok=messagebox.askyesno('Pulihkan data akun?',
-        'Daftar akun saat ini kosong, tetapi ditemukan cadangan:\n\n'+path+'\n'
-        +datetime.fromtimestamp(mtime).strftime('%d-%m-%Y %H:%M')+'  ·  '+str(n)+' akun\n\n'
-        'Pulihkan data akun dari cadangan ini? (File saat ini disimpan dulu sebagai .bak, tidak dihapus.)'
-        +('\n\nCadangan lain: '+str(len(found)-1)+' file di folder SoundOnAccounts.' if len(found)>1 else ''),parent=_w)
-    if ok:
-        try:
-            ALL_ACCOUNTS[:]=AS.restore(FILE,path,BASE)
-            messagebox.showinfo('Berhasil dipulihkan',str(len(ALL_ACCOUNTS))+' akun dipulihkan dari cadangan.',parent=_w)
-        except Exception as exc:
-            messagebox.showerror('Gagal memulihkan',str(exc)[:300],parent=_w)
-    _w.destroy()
+    try:
+        found=AS.find_backups(BASE)
+        if found:
+            path,mtime,n=found[0]
+            if messagebox.askyesno('Pulihkan data akun?',head+'Ditemukan cadangan:\n'+path+'\n'
+                    +datetime.fromtimestamp(mtime).strftime('%d-%m-%Y %H:%M')+'  ·  '+str(n)+' akun\n\n'
+                    'Pulihkan data akun dari cadangan ini? (File saat ini disimpan dulu sebagai .bak, tidak dihapus.)'
+                    +('\n\nCadangan lain: '+str(len(found)-1)+' file di folder SoundOnAccounts.' if len(found)>1 else ''),parent=_w):
+                ALL_ACCOUNTS[:]=AS.restore(FILE,path,BASE);LOAD_ERROR[0]=None
+                messagebox.showinfo('Berhasil dipulihkan',str(len(ALL_ACCOUNTS))+' akun dipulihkan dari cadangan.',parent=_w)
+                return
+        rebuilt,named=AS.rebuild_from_traces(BASE)
+        if rebuilt and messagebox.askyesno('Bangun ulang daftar akun?',head+
+                ('Tidak ditemukan cadangan data akun.\n\n' if not found else '')+
+                'Aplikasi bisa membangun ulang daftar akun dari profil Chrome tiap akun dan riwayat sinkron:\n'
+                '•  '+str(len(rebuilt))+' akun ditemukan ('+str(named)+' dengan nama, sisanya bernama "Akun <nomor>")\n'
+                '•  Login SoundOn tiap akun tetap tersimpan, jadi tidak perlu login ulang\n'
+                '•  Streams, saldo, lagu, dan royalti terisi lagi setelah Sinkron\n'
+                '•  Kategori, pemilik artis, jumlah HP, dan akun distributor lain perlu diatur ulang\n\n'
+                'Sebelum memilih Ya, Anda juga bisa mencoba memulihkan file lama lewat Windows: klik kanan '
+                'accounts.json › Properties › Previous Versions.\n\nBangun ulang sekarang? '
+                '(File lama disimpan dulu sebagai .bak, tidak dihapus.)',parent=_w):
+            AS.write(FILE,rebuilt,BASE);ALL_ACCOUNTS[:]=rebuilt;LOAD_ERROR[0]=None
+            messagebox.showinfo('Daftar akun dibangun ulang',str(len(rebuilt))+' akun dipulihkan. Jalankan Sinkron untuk mengisi data terbaru.',parent=_w)
+            return
+        if broken:
+            messagebox.showerror('Data akun tidak bisa dibaca',head+
+                'Agar data tidak tertimpa, aplikasi TIDAK akan menyimpan perubahan akun sampai masalah ini selesai. '
+                'Coba pulihkan lewat Windows: klik kanan accounts.json › Properties › Previous Versions. '
+                'Bila tidak ada, kirim pesan ini ke pengembang.',parent=_w)
+    except Exception as exc:
+        messagebox.showerror('Gagal memulihkan',str(exc)[:300],parent=_w)
+    finally:
+        _w.destroy()
 
 # Semua akun (semua distributor) disimpan bersama di accounts.json. `accounts` adalah tampilan
 # distributor yang sedang dibuka; `soundon_list` hanya akun SoundOn (sinkron & Studio unggah).

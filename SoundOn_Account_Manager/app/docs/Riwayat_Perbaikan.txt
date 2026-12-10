@@ -706,3 +706,9 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
   Data akun, cadangan akun, dan login SoundOn tidak dihapus. Profil yang Chrome-nya masih terbuka dilewati.
 - Perbaikan: setiap sinkron dulu menambah satu file endpoints_*.json per akun di folder diagnostics.
   Kini hanya rekaman terbaru per akun yang disimpan, dan sisa lama dihapus otomatis saat aplikasi dibuka.
+
+4.38.3: Pemulihan data akun bila accounts.json rusak.
+- Bila accounts.json rusak (mis. kosong setelah komputer mati mendadak), aplikasi menawarkan pemulihan dari
+  cadangan terbaru. Bila tidak ada cadangan, aplikasi menawarkan membangun ulang daftar akun dari profil
+  Chrome tiap akun (Account_<nomor>) dan nama di riwayat sinkron. Login SoundOn tetap tersimpan;
+  streams, saldo, lagu, dan royalti terisi lagi setelah Sinkron. File rusak selalu disimpan sebagai .bak.

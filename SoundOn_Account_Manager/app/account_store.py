@@ -14,6 +14,7 @@ Sekarang:
 import glob
 import json
 import os
+import re
 import shutil
 import time
 from datetime import datetime
@@ -125,6 +126,38 @@ def find_backups(base, min_accounts=1):
                     pass
     out.sort(key=lambda x: x[1], reverse=True)
     return out
+
+
+_SYNC_LINE = re.compile(r'^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}\s+\[(?:OK|LOGIN|LEWATI|GAGAL)\] (.*) \(#([^)]+)\): ')
+
+
+def rebuild_from_traces(base):
+    """Bangun ulang daftar akun minimal bila accounts.json rusak dan tidak ada cadangan.
+    ID diambil dari folder profil Chrome Account_<id> (login SoundOn tetap ada di sana),
+    nama dari sync_log.txt ("[OK] nama (#id): ..."). Statistik terisi lagi saat Sinkron."""
+    ids = set()
+    for p in glob.glob(os.path.join(base, 'Account_*')):
+        m = re.match(r'^Account_(\d+)$', os.path.basename(p))
+        if m and os.path.isdir(p):
+            ids.add(int(m.group(1)))
+    names = {}
+    try:
+        with open(os.path.join(base, 'sync_log.txt'), encoding='utf-8', errors='replace') as f:
+            for line in f:
+                m = _SYNC_LINE.match(line)
+                if m:
+                    names[m.group(2).strip()] = m.group(1).strip()      # baris terakhir = nama terbaru
+    except OSError:
+        pass
+    for k in names:
+        if k.isdigit():
+            ids.add(int(k))
+    out = []
+    for i in sorted(ids):
+        out.append({'id': i, 'name': names.get(str(i)) or 'Akun %d' % i, 'category': 'Belum dikategorikan',
+                    'phone_count': 0, 'artist_count': 0, 'song_count': 0, 'records': [], 'balance': 0,
+                    'balance_updated': '', 'currency': 'IDR', 'distributor': 'SoundOn'})
+    return out, sum(1 for i in ids if str(i) in names)
 
 
 def restore(path, backup_path, base):
