@@ -628,6 +628,25 @@ def endpoint_report(urls, texts, limit=60):
     return out
 
 
+def keep_latest_dump(path):
+    """Hapus rekaman lama milik akun yang sama (nama sama persis + stempel waktu); sisakan `path`.
+    Dulu setiap sinkron menambah satu berkas per akun sehingga folder diagnostics terus membesar."""
+    folder, name = os.path.split(path)
+    m = re.match(r'^(.*_)\d{8}-\d{6}\.json$', name)
+    if not m:
+        return
+    pat = re.compile('^' + re.escape(m.group(1)) + r'\d{8}-\d{6}\.json$')
+    try:
+        for other in os.listdir(folder):
+            if other != name and pat.match(other):
+                try:
+                    os.remove(os.path.join(folder, other))
+                except OSError:
+                    pass
+    except OSError:
+        pass
+
+
 def dump_endpoints(urls, texts, path, max_body=40000):
     """Tulis semua endpoint JSON (URL + isi) ke satu berkas, untuk dipetakan ke aplikasi."""
     items = []
@@ -1752,6 +1771,7 @@ class Syncer:
                     safe = re.sub(r'[^\w.-]+', '_', str(a.get('name', a.get('id', 'akun')))).strip('_') or 'akun'
                     fpath = os.path.join(ddir, 'endpoints_%s_%s.json' % (safe, datetime.now().strftime('%Y%m%d-%H%M%S')))
                     n = dump_endpoints(cap_urls, captured, fpath)
+                    keep_latest_dump(fpath)
                     self.log('  [DIAG] %d endpoint ditulis ke berkas: %s' % (n, fpath))
                     self.log('  [DIAG] (kirim berkas itu ke pengembang untuk menyalin SEMUA data)')
                 except Exception as exc:

@@ -699,3 +699,10 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
 - Cadangan otomatis harian di SoundOnAccounts\backups (30 hari terakhir).
 - Sebelum file berisi akun ditimpa daftar kosong, salinannya disimpan sebagai .before-empty-*.bak.
 - Simpan data mencoba ulang bila file sedang dibuka proses lain (mis. Tampilan baru sedang membaca).
+
+4.38.2: Bersihkan ruang disk + folder diagnostics tidak lagi terus membesar.
+- Pengaturan › Ruang Disk › "Periksa & bersihkan": menampilkan ukuran folder SoundOnAccounts dan menghapus
+  cache Chrome tiap profil akun, rekaman diagnostik lama, dan cadangan pembaruan lama (disisakan 3).
+  Data akun, cadangan akun, dan login SoundOn tidak dihapus. Profil yang Chrome-nya masih terbuka dilewati.
+- Perbaikan: setiap sinkron dulu menambah satu file endpoints_*.json per akun di folder diagnostics.
+  Kini hanya rekaman terbaru per akun yang disimpan, dan sisa lama dihapus otomatis saat aplikasi dibuka.

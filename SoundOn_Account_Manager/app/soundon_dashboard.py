@@ -52,7 +52,7 @@ import ui_theme as UI
 from date_picker import PeriodButton, MonthButton
 from ui_theme import (bg_of, BG, SIDE, PANEL, CARD, LINE, LINE_SOFT, HOVER, WHITE, DIM, MUTED, PURPLE, GREEN, RED, BLUE, AMBER,
                       FONT, RoundedPanel, RoundButton, icon_badge, avatar, pill, menu_button, ACCENTS)
-APP_VERSION='4.38.1'
+APP_VERSION='4.38.2'
 CATEGORY_FILE=os.path.join(BASE,'categories.json')
 INVENTORY_FILE=os.path.join(BASE,'phone_inventory.json')
 DEFAULT_CATEGORIES=['Indonesia','Negara Lain','Belum dikategorikan']
@@ -1938,6 +1938,48 @@ def import_transfer_package():
     persist();save_categories();refresh()
     messagebox.showinfo('Impor berhasil',f'{len(incoming)} akun berhasil diimpor.\nProfil Chrome baru akan digunakan di komputer ini; login ulang ke SoundOn bila diperlukan.',parent=root)
 
+def clean_disk_space():
+    import disk_cleanup as DCU
+    _set_sync_status('Menghitung ukuran folder SoundOnAccounts…')
+    def work():
+        try:info=DCU.scan(BASE)
+        except Exception as exc:
+            ui_call(lambda:messagebox.showerror('Ruang disk','Gagal memeriksa folder:\n'+str(exc)[:300],parent=root));return
+        ui_call(lambda:ask(info))
+    def ask(info):
+        _set_sync_status('')
+        can=info['chrome']+info['diagnostics']+info['updates']
+        lines=['Ukuran folder SoundOnAccounts: '+DCU.human(info['total']),'',
+               'Bisa dibersihkan:',
+               '•  Cache Chrome ('+str(info['profiles'])+' profil): '+DCU.human(info['chrome']),
+               '•  Rekaman diagnostik lama: '+DCU.human(info['diagnostics']),
+               '•  Cadangan pembaruan lama: '+DCU.human(info['updates'])]
+        if info['chrome_running']:
+            lines+=['',str(info['chrome_running'])+' profil dilewati karena Chrome-nya masih terbuka.']
+        if can<1024*1024:
+            messagebox.showinfo('Ruang disk','\n'.join(lines+['','Tidak ada yang perlu dibersihkan.']),parent=root);return
+        lines+=['','Total yang dibebaskan: ± '+DCU.human(can),'',
+                'Data akun, cadangan akun, dan login SoundOn TIDAK dihapus. Lanjutkan?']
+        if not messagebox.askyesno('Bersihkan ruang disk','\n'.join(lines),parent=root):return
+        _set_sync_status('Membersihkan…')
+        def run():
+            try:
+                freed,skipped=DCU.clean(BASE)
+                msg='Dibebaskan '+DCU.human(freed)+'.'+(('\n'+str(skipped)+' profil dilewati karena Chrome masih terbuka.') if skipped else '')
+                ui_call(lambda:(_set_sync_status(''),messagebox.showinfo('Selesai',msg,parent=root)))
+            except Exception as exc:
+                ui_call(lambda:(_set_sync_status(''),messagebox.showerror('Ruang disk',str(exc)[:300],parent=root)))
+        threading.Thread(target=run,daemon=True).start()
+    threading.Thread(target=work,daemon=True).start()
+
+def _auto_prune_diagnostics():
+    try:
+        import disk_cleanup as DCU
+        DCU.prune_endpoints(BASE)
+    except Exception:
+        pass
+threading.Thread(target=_auto_prune_diagnostics,daemon=True).start()
+
 def backup_account_data():
     path=filedialog.asksaveasfilename(title='Cadangkan data akun',defaultextension='.json',
         initialfile='soundon_accounts_backup_'+date.today().isoformat()+'.json',
@@ -3155,6 +3197,12 @@ def render_active_page():
             label(texts,title,10,bold=True).pack(anchor='w')
             label(texts,desc,9,DIM).pack(anchor='w')
             button(row,title.split()[0],fn,font_size=9,height=30).pack(side='right')
+        # Ruang disk
+        disk_sec=page_section(page_body,'Ruang Disk','Hapus cache Chrome dan file sementara di folder SoundOnAccounts. '
+                              'Data akun dan login SoundOn tidak dihapus.','database',GREEN)
+        drow=tk.Frame(disk_sec,bg=PANEL);drow.pack(fill='x')
+        label(drow,'Tutup dulu jendela Chrome akun agar cache-nya ikut dibersihkan.',9,DIM).pack(side='left')
+        button(drow,'Periksa & bersihkan',clean_disk_space,True,icon='refresh',font_size=9,height=30).pack(side='right')
         # Kategori
         cat_sec=page_section(page_body,'Kategori Negara','Kategori dipakai untuk mengelompokkan akun dan ringkasan negara.','tag',AMBER)
         chips=tk.Frame(cat_sec,bg=PANEL);chips.pack(fill='x')
