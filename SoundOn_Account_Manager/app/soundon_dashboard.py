@@ -52,7 +52,7 @@ import ui_theme as UI
 from date_picker import PeriodButton, MonthButton
 from ui_theme import (bg_of, BG, SIDE, PANEL, CARD, LINE, LINE_SOFT, HOVER, WHITE, DIM, MUTED, PURPLE, GREEN, RED, BLUE, AMBER,
                       FONT, RoundedPanel, RoundButton, icon_badge, avatar, pill, menu_button, ACCENTS)
-APP_VERSION='4.38.3'
+APP_VERSION='4.39.0'
 CATEGORY_FILE=os.path.join(BASE,'categories.json')
 INVENTORY_FILE=os.path.join(BASE,'phone_inventory.json')
 DEFAULT_CATEGORIES=['Indonesia','Negara Lain','Belum dikategorikan']
@@ -914,9 +914,10 @@ def _finish_discovery(dist,result):
                             'Coba lagi: pastikan Anda login dan membuka halaman statistik/earnings sebelum waktu habis.',parent=root)
     refresh()
 
-def start_sync(auto=False,periods=None,only_ids=None,plat=None):
+def start_sync(auto=False,periods=None,only_ids=None,plat=None,web=False):
     """Baca Streams & Pendengar semua akun dari Analytics SoundOn (di latar belakang).
-    only_ids: hanya akun ini (Ulangi yang belum berhasil), tanpa konfirmasi."""
+    only_ids: hanya akun ini (Ulangi yang belum berhasil), tanpa konfirmasi.
+    web: dimulai dari tampilan baru (konfirmasi sudah di sana; tanpa dialog Tk)."""
     if only_ids is not None and len(only_ids)==1:
         one=next((a for a in ALL_ACCOUNTS if str(a['id'])==str(only_ids[0])),None)
         if one is not None and not is_soundon(one):return edit(one)
@@ -945,7 +946,7 @@ def start_sync(auto=False,periods=None,only_ids=None,plat=None):
         targets=[a for a in soundon_list if str(a['id']) in wanted]
         if not targets:
             messagebox.showinfo('Tidak ada akun','Akun yang perlu diulang sudah tidak ada di daftar.',parent=root);return
-    if not auto and only_ids is None:
+    if not auto and not web and only_ids is None:
         minutes=max(1,round(len(targets)*(35+(25 if cfg['balance'] else 0)+(60 if cfg['regions'] else 0)+(20 if cfg['transactions'] else 0))/60/cfg['workers']))
         extra=(('Chrome akun yang tertutup dibuka '+('tanpa jendela (tersembunyi)' if cfg['hidden'] else '(diperkecil)')+' lalu ditutup lagi.')
                if cfg['open_closed'] else 'Hanya akun yang Chrome-nya sedang terbuka yang dibaca.')
@@ -954,7 +955,8 @@ def start_sync(auto=False,periods=None,only_ids=None,plat=None):
         ptxt=', '.join(f'{p[0]} s.d. {p[1]}' for p in periods)
         if not messagebox.askyesno('Sinkron semua akun',f'Baca {what} untuk {len(targets)} akun SoundOn\nPeriode: {ptxt} · {plat}\n\n{extra}\n'
                                    f'Perkiraan waktu ± {minutes} menit. Aplikasi tetap bisa dipakai.{note}\n\nMulai sekarang?',parent=root):return
-    _sync_state.update(running=True,stop=False,periods=list(periods),plat=plat)
+    _sync_state.update(running=True,stop=False,periods=list(periods),plat=plat,web=web,i=0,n=len(targets),cur='',
+                       started=datetime.now().strftime('%Y-%m-%d %H:%M:%S'))
     _set_sync_status(f'Sinkron dimulai · {len(targets)} akun'+(' (ulang)' if only_ids is not None else ''))
     busy=_upload_busy_accounts()
     def apply_balance(a,amount,currency):
@@ -983,7 +985,7 @@ def start_sync(auto=False,periods=None,only_ids=None,plat=None):
             if active_page=='Dashboard':refresh()
     syncer=auto_sync.Syncer(start=start,end=end,periods=periods,platform=plat,open_closed=cfg['open_closed'],chrome_path=chrome_path,
         profile_dir=profile,port_for=port_for,ready=debugger_ready,read_card=_read_card_any,parse_number=parse_streams_display,
-        on_progress=lambda i,n,a:ui_call(lambda:_set_sync_status(f'Sinkron {i}/{n} · {a.get("name","")}')),
+        on_progress=lambda i,n,a:ui_call(lambda:_sync_progress(i,n,a)),
         on_result=lambda a,r:ui_call(lambda:apply_result(a,r)),should_stop=lambda:_sync_state['stop'],
         busy_account=lambda a:str(a['id']) in busy,log=_sync_log,
         read_balance=visible_available_balance if cfg['balance'] else None,
@@ -1002,8 +1004,13 @@ def start_sync(auto=False,periods=None,only_ids=None,plat=None):
         ui_call(lambda:_finish_sync(summary,error,auto))
     threading.Thread(target=worker,daemon=True).start()
 
+def _sync_progress(i,n,a):
+    _sync_state.update(i=i,n=n,cur=a.get('name',''))
+    _set_sync_status(f'Sinkron {i}/{n} · {a.get("name","")}')
+
 def _finish_sync(summary,error,auto):
     _sync_state['running']=False
+    if _sync_state.get('web'):auto=True     # dimulai dari tampilan baru: hasilnya tampil di sana, bukan dialog Tk
     stamp=datetime.now().strftime('%d/%m %H:%M')
     if error:
         text=f'Sinkron gagal ({stamp}): {error}'
@@ -3456,9 +3463,172 @@ _hero_manual=[button(hero_actions,'＋  Tambah akun',lambda:add_account(),True),
               button(hero_actions,'Semua distributor',lambda:switch_page('Semua Distributor'),icon='grid')]
 for _w in _hero_soundon:_w.pack(side='left',padx=(0,8))
 # Tampilan web baru (4.35.0, beta): HTML/CSS di jendela aplikasi Chrome; data tetap dari aplikasi ini.
+# ---- Jembatan tampilan baru -> aplikasi ini (4.39.0): tombol Sinkron, Unggah, Tambah/Edit akun.
+# Server web berjalan di thread lain; semua perubahan dijalankan di thread Tk lewat ui_call.
+def _run_on_tk(fn,timeout=20):
+    box={};done=threading.Event()
+    def job():
+        if box.get('cancelled'):return            # web sudah menyerah menunggu: jangan dijalankan belakangan
+        try:box['r']=fn()
+        except Exception as exc:box['e']=exc
+        finally:done.set()
+    ui_call(job)
+    if not done.wait(timeout):
+        box['cancelled']=True
+        raise TimeoutError('Aplikasi utama sedang sibuk (mungkin ada jendela dialog terbuka di sana). Tutup dialognya lalu coba lagi.')
+    if 'e' in box:raise box['e']
+    return box['r']
+
+_web_retry_cache={}
+def _web_retry_count():
+    try:st=os.stat(SYNC_LOG);key=(st.st_mtime,st.st_size,len(soundon_list))
+    except OSError:key=(None,None,len(soundon_list))
+    if _web_retry_cache.get('key')!=key:
+        try:pending=_pending_retry()
+        except Exception:pending=None
+        _web_retry_cache.update(key=key,n=len(pending[0]) if pending else 0)
+    return _web_retry_cache['n']
+
+def _web_status():
+    """Dibaca dari thread server (hanya membaca, tidak menyentuh Tk)."""
+    cfg=sync_settings();n=len(soundon_list)
+    um=globals().get('upload_manager_window')
+    per=(35+(25 if cfg['balance'] else 0)+(60 if cfg['regions'] else 0)+(20 if cfg['transactions'] else 0))/60/cfg['workers']
+    running=bool(_sync_state['running'])
+    return {'connected':True,'running':running,'stopping':running and bool(_sync_state['stop']),
+            'text':_sync_state.get('text',''),'i':_sync_state.get('i',0) if running else 0,
+            'n':_sync_state.get('n',0) if running else 0,'current':_sync_state.get('cur','') if running else '',
+            'started':_sync_state.get('started') if running else None,
+            'last_summary':cfg['last_summary'],'last_date':cfg['last_date'],'retry_count':_web_retry_count(),
+            'soundon_count':n,'per_account_minutes':round(per,2),'estimate_minutes':max(1,round(n*per)) if n else 0,
+            'options':{k:cfg[k] for k in ('balance','regions','transactions','workers','hidden','open_closed')},
+            'upload_busy':bool(um is not None and getattr(um,'busy',False)),
+            'categories':list(categories),'distributors':D.names(),'active_distributor':ACTIVE_DIST[0],
+            'chrome':bool(chrome_path())}
+
+_WEB_LABELS={'name':'Nama akun','category':'Kategori','phone_count':'Jumlah HP','artist_count':'Jumlah artis','song_count':'Jumlah lagu'}
+def _web_int(body,key,lo=0,hi=1_000_000):
+    v=body.get(key)
+    if isinstance(v,bool) or not isinstance(v,int) or not lo<=v<=hi:raise ValueError(f'{_WEB_LABELS.get(key,key)} harus angka bulat {lo}–{hi}.')
+    return v
+
+def _web_text(body,key,limit):
+    v=body.get(key)
+    if not isinstance(v,str) or not v.strip():raise ValueError(f'{_WEB_LABELS.get(key,key)} wajib diisi.')
+    v=' '.join(v.split())
+    if len(v)>limit:raise ValueError(f'{_WEB_LABELS.get(key,key)} maksimal {limit} karakter.')
+    return v
+
+def _web_account(body):
+    aid=str(body.get('id',''))
+    a=next((x for x in ALL_ACCOUNTS if str(x['id'])==aid),None)
+    if a is None:raise ValueError('Akun tidak ditemukan. Muat ulang halaman.')
+    return a
+
+def _web_action(body):
+    """Dipanggil dari thread server; validasi di sini, perubahan dijalankan di thread Tk."""
+    act=body.get('action')
+    if act=='sync':
+        month=body.get('month')
+        if month is None:periods=None
+        elif isinstance(month,str) and re.fullmatch(r'\d{4}-\d{2}',month):
+            y,m=int(month[:4]),int(month[5:])
+            if not 1<=m<=12:raise ValueError('Bulan tidak valid.')
+            periods=[month_period(y,m)]
+            if periods[0][0]>date.today():raise ValueError('Bulan itu belum dimulai.')
+        else:raise ValueError('Bulan tidak valid.')
+        ids=body.get('ids')
+        if ids is not None:
+            if not isinstance(ids,list) or not ids or len(ids)>500:raise ValueError('Daftar akun tidak valid.')
+            ids=[str(x) for x in ids]
+        def go():
+            if _sync_state['running']:raise ValueError('Sinkron sedang berjalan: '+_sync_state.get('text',''))
+            if not soundon_list:raise ValueError('Belum ada akun SoundOn untuk disinkron.')
+            if ids is not None:
+                known={str(a['id']) for a in soundon_list}
+                if not set(ids)&known:raise ValueError('Sinkron otomatis hanya untuk akun SoundOn.')
+            start_sync(periods=periods or daily_periods(),only_ids=[i for i in ids if i in {str(a['id']) for a in soundon_list}] if ids else None,
+                       plat='Semua Platform',web=True)
+            if not _sync_state['running']:raise ValueError('Sinkron tidak dimulai.')
+            return {'message':'Sinkron dimulai · '+str(_sync_state.get('n',0))+' akun'}
+        return _run_on_tk(go)
+    if act=='sync_retry':
+        def go():
+            if _sync_state['running']:raise ValueError('Sinkron sedang berjalan.')
+            pending=_pending_retry()
+            if not pending or not pending[0]:raise ValueError('Tidak ada akun yang perlu diulang.')
+            targets,periods,plat=pending
+            start_sync(periods=periods or daily_periods(),only_ids=[a['id'] for a in targets],plat=plat,web=True)
+            return {'message':f'Mengulang {len(targets)} akun yang belum berhasil'}
+        return _run_on_tk(go)
+    if act=='sync_stop':
+        def go():
+            if not _sync_state['running']:raise ValueError('Tidak ada sinkron yang berjalan.')
+            stop_sync();return {'message':'Sinkron berhenti setelah akun yang sedang dibaca selesai.'}
+        return _run_on_tk(go)
+    if act=='upload':
+        def go():
+            launch_upload_manager()
+            w=upload_manager_window.window
+            w.deiconify();w.lift();w.attributes('-topmost',True);w.after(800,lambda:w.attributes('-topmost',False));w.focus_force()
+            return {'message':'Jendela Unggah lagu dibuka di aplikasi desktop.'}
+        return _run_on_tk(go)
+    if act=='account_add':
+        name=_web_text(body,'name',80);cat=_web_text(body,'category',40)
+        dist=body.get('distributor') or ACTIVE_DIST[0]
+        if dist not in D.names():raise ValueError('Distributor tidak dikenal.')
+        def go():
+            if cat not in categories:categories.append(cat);save_categories()
+            nid=max((int(a['id']) for a in ALL_ACCOUNTS if str(a['id']).isdigit()),default=0)+1
+            ALL_ACCOUNTS.append({'id':nid,'name':name,'category':cat,'phone_count':0,'artist_count':0,'song_count':0,'records':[],
+                                 'balance':0,'balance_updated':'','currency':'IDR','distributor':dist})
+            try:persist()
+            except OSError:
+                ALL_ACCOUNTS.pop();_rebuild_views();raise
+            refresh()
+            return {'message':f'Akun "{name}" ditambahkan (#{nid}).','id':nid}
+        return _run_on_tk(go)
+    if act=='account_edit':
+        changes={}
+        if 'name' in body:changes['name']=_web_text(body,'name',80)
+        if 'category' in body:changes['category']=_web_text(body,'category',40)
+        for k in ('phone_count','artist_count','song_count'):
+            if k in body:changes[k]=_web_int(body,k,0,100000)
+        if 'balance' in body:
+            v=body['balance']
+            if isinstance(v,bool) or not isinstance(v,(int,float)) or not 0<=v<=1e12:raise ValueError('Saldo harus angka positif.')
+            cur=body.get('currency','IDR')
+            if cur not in ('IDR','USD'):raise ValueError('Mata uang harus IDR atau USD.')
+            changes['balance']=round(float(v),2);changes['currency']=cur
+        unknown=set(body)-{'action','id','name','category','phone_count','artist_count','song_count','balance','currency'}
+        if unknown:raise ValueError('Kolom tidak dikenal: '+', '.join(sorted(unknown)))
+        if not changes:raise ValueError('Tidak ada perubahan.')
+        def go():
+            a=_web_account(body)
+            old={k:a.get(k) for k in list(changes)+['balance_updated']}
+            if changes.get('category') and changes['category'] not in categories:categories.append(changes['category']);save_categories()
+            a.update(changes)
+            if 'balance' in changes:a['balance_updated']=datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+            try:persist()
+            except OSError:
+                a.update(old);_rebuild_views();raise
+            refresh()
+            return {'message':f'Akun "{a["name"]}" disimpan.'}
+        return _run_on_tk(go)
+    if act=='account_open':
+        def go():
+            a=_web_account(body)
+            if not chrome_path():raise ValueError('Google Chrome tidak ditemukan.')
+            if debugger_ready(a):return {'message':f'Chrome akun "{a["name"]}" sudah terbuka.'}
+            if not open_account(a):raise ValueError('Chrome akun tidak bisa dibuka.')
+            return {'message':f'Chrome akun "{a["name"]}" dibuka. Login bila diminta, lalu Sinkron akun ini.'}
+        return _run_on_tk(go)
+    raise ValueError('Aksi tidak dikenal.')
+
 def open_new_ui():
     try:
         import webui
+        webui.connect_app(_web_status,_web_action)
         webui.open_window(APP_VERSION)
         _set_sync_status('Tampilan baru dibuka di jendela Chrome terpisah.')
     except Exception as exc:

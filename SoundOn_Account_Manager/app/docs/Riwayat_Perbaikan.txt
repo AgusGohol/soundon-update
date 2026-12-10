@@ -712,3 +712,13 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
   cadangan terbaru. Bila tidak ada cadangan, aplikasi menawarkan membangun ulang daftar akun dari profil
   Chrome tiap akun (Account_<nomor>) dan nama di riwayat sinkron. Login SoundOn tetap tersimpan;
   streams, saldo, lagu, dan royalti terisi lagi setelah Sinkron. File rusak selalu disimpan sebagai .bak.
+
+4.39.0: Tombol aksi di Tampilan baru: Sinkron, Unggah lagu, Tambah/Edit akun.
+- Bilah atas: tombol "Sinkron" (pilih periode, lihat perkiraan waktu) dan "Unggah lagu" (membuka jendela
+  Unggah lagu di aplikasi desktop). Selama sinkron, bilah kemajuan menampilkan akun yang sedang dibaca,
+  sisa waktu, dan tombol Hentikan. Setelah selesai tampil ringkasan + tombol "Ulangi akun yang belum berhasil".
+- Halaman Akun: tombol "Tambah akun" (nama, kategori/negara baru, distributor).
+- Klik akun: tombol "Edit akun" (nama, kategori, jumlah HP/artis/lagu, saldo), "Sinkron akun ini",
+  dan "Buka Chrome / login".
+- Semua perubahan dijalankan oleh aplikasi desktop dan tersimpan di file yang sama; aplikasi desktop harus
+  tetap terbuka. Sinkron yang dimulai dari tampilan baru tidak memunculkan dialog di aplikasi lama.

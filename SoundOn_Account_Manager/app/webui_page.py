@@ -284,6 +284,46 @@ h1 em{font-family:var(--serif);font-style:italic;font-weight:400;color:var(--acc
 @media (max-width:1120px){.cp-grid{grid-template-columns:minmax(180px,2fr) minmax(120px,1.4fr) 100px 90px}.c-cprank,.c-cpsh,.c-cpsp{display:none}
   .lg2{grid-template-columns:100px 104px minmax(0,1fr)}.lg2 .note{display:none}}
 @media (max-width:720px){.nt{grid-template-columns:12px 40px minmax(0,1fr)}.nt .when{display:none}}
+
+/* ---------- aksi (4.39.0): sinkron, unggah, tambah/edit akun */
+.btn.ghost{background:var(--soft);box-shadow:none}
+.btn.ghost:hover{background:var(--soft2);box-shadow:none}
+.btn.danger{background:var(--red-soft);color:#b4232a;box-shadow:none}
+.btn:disabled{opacity:.55;pointer-events:none}
+.btn .spin{animation:spin 1s linear infinite;display:inline-flex}
+@keyframes spin{to{transform:rotate(360deg)}}
+.syncbar{display:none;align-items:center;gap:16px;padding:14px 18px;margin:-8px 0 22px;flex-wrap:wrap}
+.syncbar.show{display:flex}
+.syncbar .sbic{width:40px;height:40px;border-radius:13px;display:grid;place-items:center;flex:none;background:var(--accent-soft);color:var(--accent)}
+.syncbar.done .sbic{background:var(--green-soft);color:var(--green)}
+.syncbar.warn .sbic{background:var(--amber-soft);color:#a86a06}
+.syncbar .sbt{flex:1;min-width:220px}
+.syncbar .sbt b{display:block;font-size:14px}
+.syncbar .sbt small{color:var(--muted);font-size:12.5px}
+.pbar{height:6px;border-radius:6px;background:var(--soft2);overflow:hidden;margin-top:8px}
+.pbar i{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,var(--accent2),var(--accent));transition:width .6s}
+.pbar.ind i{width:30%!important;animation:ind 1.4s ease-in-out infinite}
+@keyframes ind{0%{transform:translateX(-100%)}100%{transform:translateX(340%)}}
+.mh{display:flex;align-items:center;gap:12px;margin-bottom:6px;padding-right:40px}
+.mh h3{margin:0;font-size:19px}
+.mh p{margin:2px 0 0;color:var(--muted);font-size:13px}
+.form{display:grid;gap:14px;margin-top:16px}
+.form .g2{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.form .g3{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.fld{display:flex;flex-direction:column;gap:6px;font-size:12.5px;font-weight:620;color:var(--dim);min-width:0}
+.fld input,.fld select{height:42px;border:1px solid var(--line);border-radius:12px;padding:0 12px;font:inherit;font-size:14px;
+  font-weight:500;color:var(--ink);background:var(--panel);outline:none;width:100%;transition:border-color .12s,box-shadow .12s}
+.fld input:focus,.fld select:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
+.fld small{font-weight:500;color:var(--muted);font-size:12px}
+.ferr{color:var(--red);font-size:13px;min-height:18px;margin-top:10px}
+.mact{display:flex;justify-content:flex-end;align-items:center;gap:10px;margin-top:8px;flex-wrap:wrap}
+.mact .spacer{flex:1}
+.facts{display:grid;gap:8px;margin-top:16px;background:var(--soft);border-radius:14px;padding:14px 16px;font-size:13px;color:var(--ink2)}
+.facts div{display:flex;gap:10px;align-items:flex-start}
+.facts span{color:var(--accent);flex:none;margin-top:1px}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px;padding-top:16px;border-top:1px solid var(--line2)}
+@media (max-width:1240px){#upBtn .lbl{display:none}#upBtn{padding:0 11px}}
+@media (max-width:620px){.form .g2,.form .g3{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -315,8 +355,11 @@ h1 em{font-family:var(--serif);font-style:italic;font-weight:400;color:var(--acc
       <div class="spacer"></div>
       <label class="ctl" id="monthCtl">Bulan <select id="month"></select></label>
       <button class="btn" id="reload" title="Muat ulang data"></button>
+      <button class="btn" id="upBtn" title="Buka jendela Unggah lagu di aplikasi desktop"></button>
+      <button class="btn primary" id="syncBtn" title="Sinkron data dari SoundOn"></button>
     </div>
 
+    <div class="card syncbar" id="syncbar"></div>
     <div class="err" id="err"></div>
 
     <div class="page" id="pg-ringkasan">
@@ -332,6 +375,7 @@ h1 em{font-family:var(--serif);font-style:italic;font-weight:400;color:var(--acc
 
     <div class="sechead">
       <div><h2>Akun <em>Anda</em></h2><p id="accSub">&nbsp;</p></div>
+      <button class="link" id="ovAdd">＋ Tambah akun</button>
     </div>
     <section class="grid accs" id="accs"></section>
     <div class="more" id="more"></div>
@@ -377,6 +421,7 @@ h1 em{font-family:var(--serif);font-style:italic;font-weight:400;color:var(--acc
     <div class="page" id="pg-akun" hidden>
       <section class="hero">
         <div><h1>Akun <em>Anda</em></h1><div class="sub" id="akSub">&nbsp;</div></div>
+        <button class="btn primary" id="akAdd"></button>
       </section>
       <section class="grid kpis" id="akKpis"></section>
       <div class="card tablecard">
@@ -603,6 +648,12 @@ const P = {
   x:'<path d="M6 6l12 12M18 6 6 18"/>',
   chevron:'<path d="m6 9 6 6 6-6"/>',
   flag:'<path d="M5 21V4"/><path d="M5 4h11l-2 4 2 4H5"/>',
+  pencil:'<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="m13.5 6.5 4 4"/>',
+  external:'<path d="M14 4h6v6"/><path d="M20 4 11 13"/><path d="M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/>',
+  plus:'<path d="M12 5v14M5 12h14"/>',
+  upload:'<path d="M12 16V4"/><path d="m6 10 6-6 6 6"/><path d="M4 20h16"/>',
+  stop:'<rect x="6" y="6" width="12" height="12" rx="2"/>',
+  check:'<path d="m5 12 4.5 4.5L19 7"/>',
   store:'<path d="M3 9 5 4h14l2 5"/><path d="M4 9v11h16V9"/><path d="M3 9h18"/><path d="M9 20v-6h6v6"/>'
 };
 const ic = (n, s = 18, w = 1.8) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${P[n] || ''}</svg>`;
@@ -726,7 +777,7 @@ function renderAccounts() {
   const list = DATA.accounts;
   $('#accSub').textContent = list.length ? `${list.length} akun · diurutkan dari streams terbanyak · klik kartu untuk rincian` : '';
   if (!list.length) {
-    $('#accs').innerHTML = `<div class="card empty" style="grid-column:1/-1"><b>Belum ada akun</b>Tambahkan akun lewat aplikasi lama (Akun › Tambah akun).</div>`;
+    $('#accs').innerHTML = `<div class="card empty" style="grid-column:1/-1"><b>Belum ada akun</b>Klik "＋ Tambah akun" untuk menambahkan akun pertama.</div>`;
     $('#more').innerHTML = ''; return;
   }
   const show = SHOW_ALL ? list : list.slice(0, 6);
@@ -874,6 +925,7 @@ function renderCountries() {
 
 function openAccount(id, obj) {
   const a = obj || (DATA && DATA.accounts.find(x => String(x.id) === String(id))); if (!a) return;
+  const auto = a.auto !== undefined ? a.auto : !!(DATA ? DATA.auto : true);
   const mlabel = a.month_label || (DATA && DATA.month_label) || '';
   const days = [], today = new Date();
   for (let i = 13; i >= 0; i--) { const d = new Date(today); d.setDate(d.getDate() - i); days.push(d); }
@@ -895,9 +947,19 @@ function openAccount(id, obj) {
     <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:10px">
       <b>Streams 14 hari terakhir</b><small style="color:var(--muted)">total ${num(total14)}</small></div>
     <div style="display:flex;gap:6px">${bars}</div>
-    <p style="color:var(--muted);font-size:12.5px;margin:16px 0 0">Rincian per artis &amp; ekspor CSV: buka aplikasi lama › Dashboard › klik kartu akun.</p>`;
+    <div class="acts">
+      <button class="btn primary" id="maEdit">${ic('pencil', 15, 2)}Edit akun</button>
+      ${auto ? `<button class="btn" id="maSync">${ic('sync', 15, 2)}Sinkron akun ini</button>` : ''}
+      ${auto ? `<button class="btn ghost" id="maOpen">${ic('external', 15, 2)}Buka Chrome / login</button>` : ''}
+    </div>
+    <p style="color:var(--muted);font-size:12.5px;margin:12px 0 0">Rincian per artis &amp; ekspor CSV: aplikasi lama › Dashboard › klik kartu akun.</p>`;
   $('#veil').classList.add('show');
   $('#mx').onclick = closeModal;
+  $('#maEdit').onclick = () => openEditModal(a.id);
+  if (auto) {
+    $('#maSync').onclick = () => openSyncModal([a.id], a.name);
+    $('#maOpen').onclick = e => doAction({action: 'account_open', id: a.id}, e.currentTarget);
+  }
 }
 function closeModal() { $('#veil').classList.remove('show'); }
 $('#veil').addEventListener('click', e => { if (e.target.id === 'veil') closeModal(); });
@@ -962,7 +1024,7 @@ function renderAkun() {
   $('#akFoot').innerHTML = `<span><b>${rows.length}</b> dari ${AK.rows.length} akun ditampilkan · klik baris untuk rincian 14 hari</span><span>Total streams <b>${num(tot)}</b></span>`;
   document.querySelectorAll('#akTable .tr.r').forEach(el => el.onclick = () => {
     const r = AK.rows.find(x => String(x.id) === el.dataset.id);
-    if (r) openAccount(r.id, Object.assign({month_label: AK.month_label, color: colorOf[r.id]}, r));
+    if (r) openAccount(r.id, Object.assign({month_label: AK.month_label, color: colorOf[r.id], auto: AK.auto}, r));
   });
 }
 function renderAkCats() {
@@ -1505,6 +1567,253 @@ async function loadSettings(quiet) {
   renderSettings();
 }
 
+/* ---------- aksi: sinkron, unggah, tambah/edit akun (4.39.0) */
+let APP = null, APP_SEEN_RUN = false, APP_HIDE_DONE = '';
+async function post(path, body) {
+  const r = await fetch(path, {method: 'POST', cache: 'no-store',
+    headers: {'X-Token': TOKEN, 'Content-Type': 'application/json'}, body: JSON.stringify(body)});
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
+  return d;
+}
+function busy(btn, on, label) {
+  if (!btn) return;
+  if (on) { btn.dataset.html = btn.innerHTML; btn.disabled = true; btn.innerHTML = `<span class="spin">${ic('sync', 15, 2)}</span>${label || 'Memproses…'}`; }
+  else { btn.disabled = false; if (btn.dataset.html) btn.innerHTML = btn.dataset.html; }
+}
+async function doAction(body, btn, label) {
+  busy(btn, true, label);
+  try {
+    const d = await post('/api/action', body);
+    if (d.message) toast(d.message);
+    pollApp();
+    return d;
+  } catch (e) { toast(e.message); throw e; }
+  finally { busy(btn, false); }
+}
+function minutesText(m) {
+  if (!m) return 'kurang dari 1 menit';
+  if (m < 60) return '± ' + m + ' menit';
+  const h = Math.floor(m / 60), r = m % 60;
+  return '± ' + h + ' jam' + (r ? ' ' + r + ' menit' : '');
+}
+async function pollApp() {
+  const wasRunning = !!(APP && APP.running);
+  try { APP = await api('/api/app'); } catch (e) { return; }
+  if (wasRunning && !APP.running) { STAMP = null; load(true); }   // sinkron selesai: tampilkan angka terbaru sekarang
+  renderTopActions(); renderSyncBar();
+  clearTimeout(pollApp._t);
+  pollApp._t = setTimeout(pollApp, APP && APP.running ? 2500 : 15000);
+}
+function renderTopActions() {
+  const sb = $('#syncBtn'), ub = $('#upBtn');
+  const connected = APP && APP.connected;
+  ub.innerHTML = ic('upload', 16, 2) + '<span class="lbl">Unggah lagu</span>';
+  ub.style.display = connected ? '' : 'none';
+  if (!connected) { sb.style.display = 'none'; return; }
+  sb.style.display = '';
+  sb.innerHTML = APP.running ? `<span class="spin">${ic('sync', 16, 2)}</span>Sinkron ${APP.n && APP.i ? APP.i + '/' + APP.n : '…'}` : ic('sync', 16, 2) + 'Sinkron';
+}
+function renderSyncBar() {
+  const bar = $('#syncbar');
+  if (!APP || !APP.connected) { bar.className = 'card syncbar'; return; }
+  if (APP.running) {
+    APP_SEEN_RUN = true;
+    const started = APP.n && APP.i > 0;
+    const pct = started ? Math.round((APP.i - 1) / APP.n * 100) : 0;
+    const left = APP.n ? Math.ceil((APP.n - Math.max(0, APP.i - 1)) * APP.per_account_minutes) : 0;
+    bar.className = 'card syncbar show fade';
+    bar.innerHTML = `<span class="sbic"><span class="spin">${ic('sync', 19, 2)}</span></span>
+      <div class="sbt"><b>${APP.stopping ? 'Menghentikan sinkron setelah akun ini…' : started ? `Sinkron berjalan · akun ${APP.i} dari ${APP.n}` : 'Sinkron dimulai · menyiapkan Chrome…'}</b>
+        <small>${started ? esc(APP.current) + ' · ' : ''}${APP.n && !APP.stopping ? 'sisa ' + minutesText(left) + ' · ' : ''}data tampil otomatis begitu terbaca</small>
+        <div class="pbar ${started ? '' : 'ind'}"><i style="width:${pct}%"></i></div></div>
+      ${APP.stopping ? '' : `<button class="btn ghost" id="sbStop">${ic('stop', 14, 2)}Hentikan</button>`}`;
+    const st = $('#sbStop'); if (st) st.onclick = e => doAction({action: 'sync_stop'}, e.currentTarget, 'Menghentikan…');
+    return;
+  }
+  // Setelah sinkron selesai (yang terlihat di jendela ini): ringkasan + tombol ulangi.
+  const key = APP.last_summary || '';
+  if (!APP_SEEN_RUN || !key || APP_HIDE_DONE === key) { bar.className = 'card syncbar'; return; }
+  const warn = APP.retry_count > 0 || /gagal \(/i.test(key);
+  bar.className = 'card syncbar show fade ' + (warn ? 'warn' : 'done');
+  bar.innerHTML = `<span class="sbic">${ic(warn ? 'bell' : 'check', 19, 2)}</span>
+    <div class="sbt"><b>${warn ? 'Sinkron selesai — ada akun yang belum berhasil' : 'Sinkron selesai'}</b><small>${esc(key)}</small></div>
+    ${APP.retry_count ? `<button class="btn primary" id="sbRetry">${ic('sync', 14, 2)}Ulangi ${APP.retry_count} akun</button>` : ''}
+    <button class="btn ghost" id="sbLog">Lihat riwayat</button>
+    <button class="btn ghost" id="sbClose" title="Tutup">${ic('x', 14, 2)}</button>`;
+  const rt = $('#sbRetry'); if (rt) rt.onclick = e => doAction({action: 'sync_retry'}, e.currentTarget, 'Memulai…');
+  $('#sbLog').onclick = () => { location.hash = '#pengaturan'; };
+  $('#sbClose').onclick = () => { APP_HIDE_DONE = key; renderSyncBar(); };
+}
+function openModal(html) {
+  $('#modal').innerHTML = `<button class="x" id="mx">${ic('x', 16, 2)}</button>` + html;
+  $('#veil').classList.add('show');
+  $('#mx').onclick = closeModal;
+}
+function monthOptions(sel) {
+  const opts = [...$('#month').options].map(o => [o.value, o.textContent]);
+  return `<option value="">Otomatis (bulan berjalan)</option>` +
+    opts.map(([v, t]) => `<option value="${esc(v)}" ${v === sel ? 'selected' : ''}>${esc(t)}</option>`).join('');
+}
+function openSyncModal(ids, name) {
+  if (!APP || !APP.connected) { toast('Aplikasi utama tidak terhubung. Buka tampilan ini dari tombol "Tampilan baru".'); return; }
+  if (APP.running) { toast('Sinkron sedang berjalan · ' + (APP.text || '')); return; }
+  const n = ids ? ids.length : APP.soundon_count, o = APP.options;
+  const what = ['Streams & Pendengar', o.balance && 'Saldo & royalti', o.regions && 'Asal Streams', o.transactions && 'Riwayat transaksi'].filter(Boolean).join(', ');
+  openModal(`<div class="mh"><span class="badge" style="background:var(--accent-soft);color:var(--accent)">${ic('sync', 18, 2)}</span>
+      <div><h3>${ids ? 'Sinkron ' + esc(name || 'akun ini') : 'Sinkron semua akun'}</h3><p>${ids ? 'Hanya akun ini yang dibaca dari SoundOn' : n + ' akun SoundOn dibaca satu per satu'}</p></div></div>
+    <div class="form"><label class="fld">Periode<select id="syMonth">${monthOptions('')}</select>
+      <small>Otomatis = bulan ini (tanggal 1–3 juga bulan lalu), sama seperti sinkron terjadwal.</small></label></div>
+    <div class="facts">
+      <div><span>${ic('check', 15, 2)}</span>Dibaca: ${esc(what)}</div>
+      <div><span>${ic('check', 15, 2)}</span>${o.open_closed ? 'Chrome akun yang tertutup dibuka ' + (o.hidden ? 'tanpa jendela (tersembunyi)' : 'diperkecil') + ', lalu ditutup lagi' : 'Hanya akun yang Chrome-nya sedang terbuka'}${o.workers > 1 ? ' · ' + o.workers + ' Chrome bersamaan' : ''}</div>
+      <div><span>${ic('check', 15, 2)}</span>Perkiraan waktu ${minutesText(Math.max(1, Math.round(n * APP.per_account_minutes)))} · aplikasi tetap bisa dipakai</div>
+    </div>
+    <div class="ferr" id="syErr"></div>
+    <div class="mact">${!ids && APP.retry_count ? `<button class="btn ghost" id="syRetry">Ulangi ${APP.retry_count} yang belum berhasil</button><span class="spacer"></span>` : ''}
+      <button class="btn ghost" id="syCancel">Batal</button>
+      <button class="btn primary" id="syGo">${ic('sync', 15, 2)}Mulai sinkron</button></div>
+    <p style="color:var(--muted);font-size:12px;margin:12px 0 0">Ubah apa yang dibaca di Pengaturan › Sinkron otomatis.</p>`);
+  $('#syCancel').onclick = closeModal;
+  const go = async (body, btn) => {
+    $('#syErr').textContent = '';
+    try { await doAction(body, btn, 'Memulai…'); closeModal(); } catch (e) { $('#syErr').textContent = e.message; }
+  };
+  $('#syGo').onclick = e => {
+    const body = {action: 'sync'}; const m = $('#syMonth').value;
+    if (m) body.month = m; if (ids) body.ids = ids;
+    go(body, e.currentTarget);
+  };
+  const rt = $('#syRetry'); if (rt) rt.onclick = e => go({action: 'sync_retry'}, e.currentTarget);
+}
+function catOptions(sel) {
+  const cats = (APP && APP.categories) || (AK && AK.categories) || [];
+  const list = cats.includes(sel) || !sel ? cats : [sel, ...cats];
+  return list.map(c => `<option ${c === sel ? 'selected' : ''}>${esc(c)}</option>`).join('') + `<option value="__new">＋ Kategori baru…</option>`;
+}
+function wireCat(selId, newId) {
+  const s = $(selId), n = $(newId);
+  s.onchange = () => { n.parentElement.style.display = s.value === '__new' ? '' : 'none'; if (s.value === '__new') n.focus(); };
+}
+function catValue(selId, newId) { return $(selId).value === '__new' ? $(newId).value.trim() : $(selId).value; }
+function openAddModal() {
+  if (!APP || !APP.connected) { toast('Aplikasi utama tidak terhubung. Buka tampilan ini dari tombol "Tampilan baru".'); return; }
+  const dists = APP.distributors || [APP.active_distributor];
+  openModal(`<div class="mh"><span class="badge" style="background:var(--accent-soft);color:var(--accent)">${ic('plus', 18, 2)}</span>
+      <div><h3>Tambah akun</h3><p>Akun baru langsung muncul di aplikasi desktop dan di sini</p></div></div>
+    <div class="form">
+      <label class="fld">Nama akun<input id="adName" maxlength="80" placeholder="mis. Nama artis atau label" autocomplete="off"></label>
+      <div class="g2">
+        <label class="fld">Kategori / negara<select id="adCat">${catOptions('Indonesia')}</select></label>
+        <label class="fld">Distributor<select id="adDist">${dists.map(d => `<option ${d === APP.active_distributor ? 'selected' : ''}>${esc(d)}</option>`).join('')}</select></label>
+      </div>
+      <label class="fld" style="display:none">Nama kategori baru<input id="adCatNew" maxlength="40" autocomplete="off"></label>
+    </div>
+    <div class="facts"><div><span>${ic('check', 15, 2)}</span>Akun SoundOn: setelah ditambah, buka Chrome akunnya lalu login sekali. Setelah itu Sinkron membaca datanya otomatis.</div></div>
+    <div class="ferr" id="adErr"></div>
+    <div class="mact"><button class="btn ghost" id="adCancel">Batal</button>
+      <button class="btn primary" id="adGo">${ic('plus', 15, 2)}Tambah akun</button></div>`);
+  wireCat('#adCat', '#adCatNew');
+  $('#adName').focus();
+  $('#adCancel').onclick = closeModal;
+  const submit = async () => {
+    const btn = $('#adGo'), name = $('#adName').value.trim(), cat = catValue('#adCat', '#adCatNew'), dist = $('#adDist').value;
+    if (!name) { $('#adErr').textContent = 'Nama akun wajib diisi.'; $('#adName').focus(); return; }
+    if (!cat) { $('#adErr').textContent = 'Isi nama kategori baru.'; $('#adCatNew').focus(); return; }
+    $('#adErr').textContent = '';
+    try {
+      const d = await doAction({action: 'account_add', name, category: cat, distributor: dist}, btn, 'Menyimpan…');
+      if (dist === 'SoundOn' && d.id !== undefined) {
+        openModal(`<div class="mh"><span class="badge" style="background:var(--green-soft);color:var(--green)">${ic('check', 18, 2)}</span>
+          <div><h3>Akun ditambahkan</h3><p>${esc(name)} · #${esc(d.id)}</p></div></div>
+          <p style="color:var(--ink2);margin:16px 0 0">Langkah berikutnya: buka Chrome akun ini lalu login ke SoundOn sekali. Setelah itu klik <b>Sinkron akun ini</b>.</p>
+          <div class="mact" style="margin-top:20px"><button class="btn ghost" id="okClose">Nanti saja</button>
+            <button class="btn primary" id="okOpen">${ic('external', 15, 2)}Buka Chrome & login</button></div>`);
+        $('#okClose').onclick = closeModal;
+        $('#okOpen').onclick = async e => { try { await doAction({action: 'account_open', id: d.id}, e.currentTarget, 'Membuka…'); closeModal(); } catch (x) {} };
+      } else closeModal();
+      STAMP = null; load(true);
+    } catch (e) { $('#adErr').textContent = e.message; }
+  };
+  $('#adGo').onclick = submit;
+  $('#adName').onkeydown = e => { if (e.key === 'Enter') submit(); };
+}
+function amountText(v, cur) {
+  if (v === null || v === undefined) return '';
+  return cur === 'USD' ? new Intl.NumberFormat('id-ID', {minimumFractionDigits: 2, maximumFractionDigits: 2}).format(v) : nf.format(Math.round(v));
+}
+function parseAmount(raw, cur) {
+  let t = String(raw || '').trim().replace(/\s| /g, '').replace(/^(rp|idr|usd|us\$|\$)/i, '');
+  if (!t) return null;
+  if (!/^[0-9.,]+$/.test(t)) return NaN;
+  const lastDot = t.lastIndexOf('.'), lastCom = t.lastIndexOf(',');
+  if (lastDot >= 0 && lastCom >= 0) {
+    const dec = lastDot > lastCom ? '.' : ',';
+    t = t.split(dec === '.' ? ',' : '.').join('').replace(dec, '.');
+  } else if (lastCom >= 0 || lastDot >= 0) {
+    const sep = lastCom >= 0 ? ',' : '.', parts = t.split(sep);
+    t = (parts.length === 2 && parts[1].length <= 2 && (cur === 'USD' || sep === ',')) ? parts.join('.') : parts.join('');
+  }
+  const v = Number(t);
+  return isFinite(v) ? v : NaN;
+}
+async function openEditModal(id) {
+  if (!APP || !APP.connected) { toast('Aplikasi utama tidak terhubung. Buka tampilan ini dari tombol "Tampilan baru".'); return; }
+  let rows = AK && AK.rows, auto = AK ? AK.auto : true;
+  if (!rows || !rows.some(r => String(r.id) === String(id))) {
+    try { const d = await api('/api/accounts'); rows = d.rows; auto = d.auto; } catch (e) { toast(e.message); return; }
+  }
+  const a = rows.find(r => String(r.id) === String(id));
+  if (!a) { toast('Akun tidak ditemukan. Muat ulang halaman.'); return; }
+  const cur = a.currency || 'IDR';
+  openModal(`<div class="mh"><span class="badge" style="background:var(--accent-soft);color:var(--accent)">${ic('pencil', 18, 2)}</span>
+      <div><h3>Edit akun</h3><p>#${esc(a.id)} · perubahan langsung tersimpan di aplikasi desktop</p></div></div>
+    <div class="form">
+      <label class="fld">Nama akun<input id="edName" maxlength="80" value="${esc(a.name)}" autocomplete="off"></label>
+      <label class="fld">Kategori / negara<select id="edCat">${catOptions(a.category)}</select></label>
+      <label class="fld" style="display:none">Nama kategori baru<input id="edCatNew" maxlength="40" autocomplete="off"></label>
+      <div class="g3">
+        <label class="fld">Jumlah HP<input id="edHp" type="number" min="0" max="100000" value="${a.phones || 0}"></label>
+        <label class="fld">Jumlah artis<input id="edArt" type="number" min="0" max="100000" value="${a.artists || 0}"></label>
+        <label class="fld">Jumlah lagu<input id="edSong" type="number" min="0" max="100000" value="${a.songs || 0}"></label>
+      </div>
+      <div class="g2">
+        <label class="fld">Saldo tersedia<input id="edBal" inputmode="decimal" value="${esc(amountText(a.balance, cur))}" placeholder="belum dibaca">
+          <small>${auto ? 'Untuk SoundOn, saldo diperbarui otomatis setiap Sinkron.' : 'Isi sesuai saldo di situs distributor.'}</small></label>
+        <label class="fld">Mata uang<select id="edCur"><option ${cur === 'IDR' ? 'selected' : ''}>IDR</option><option ${cur === 'USD' ? 'selected' : ''}>USD</option></select></label>
+      </div>
+    </div>
+    <div class="ferr" id="edErr"></div>
+    <div class="mact"><button class="btn ghost" id="edCancel">Batal</button>
+      <button class="btn primary" id="edGo">${ic('check', 15, 2)}Simpan</button></div>`);
+  wireCat('#edCat', '#edCatNew');
+  $('#edCancel').onclick = closeModal;
+  $('#edGo').onclick = async e => {
+    const body = {action: 'account_edit', id: a.id}, err = t => { $('#edErr').textContent = t; };
+    const name = $('#edName').value.trim(), cat = catValue('#edCat', '#edCatNew');
+    if (!name) return err('Nama akun wajib diisi.');
+    if (!cat) return err('Isi nama kategori baru.');
+    if (name !== a.name) body.name = name;
+    if (cat !== a.category) body.category = cat;
+    for (const [k, el, old] of [['phone_count', '#edHp', a.phones || 0], ['artist_count', '#edArt', a.artists || 0], ['song_count', '#edSong', a.songs || 0]]) {
+      const v = Number($(el).value);
+      if (!Number.isInteger(v) || v < 0 || v > 100000) return err('Jumlah HP, artis, dan lagu harus angka bulat 0–100.000.');
+      if (v !== old) body[k] = v;
+    }
+    const newCur = $('#edCur').value, rawBal = $('#edBal').value.trim();
+    if (rawBal !== amountText(a.balance, cur) || newCur !== cur) {
+      const v = parseAmount(rawBal, newCur);
+      if (v === null) { if (a.balance !== null) return err('Saldo tidak boleh dikosongkan. Isi 0 bila memang kosong.'); }
+      else if (isNaN(v) || v < 0) return err('Saldo harus angka. Contoh IDR: 4.160.229 · USD: 12,50');
+      else { body.balance = v; body.currency = newCur; }
+    }
+    if (Object.keys(body).length === 2) { closeModal(); return; }
+    err('');
+    try { await doAction(body, e.currentTarget, 'Menyimpan…'); closeModal(); STAMP = null; load(true); }
+    catch (x) { err(x.message); }
+  };
+}
+
 /* ---------- navigasi + muat ulang otomatis */
 const PAGES = {
   ringkasan: {name: 'Ringkasan', month: true, load: q => loadOverview(q)},
@@ -1565,6 +1874,13 @@ async function init() {
   } catch (e) { $('#err').textContent = 'Tidak bisa terhubung ke aplikasi: ' + e.message; $('#err').style.display = 'block'; }
   $('#month').onchange = () => load();
   $('#reload').onclick = () => { load(); toast('Data dimuat ulang'); };
+  $('#syncBtn').onclick = () => openSyncModal();
+  $('#upBtn').onclick = e => doAction({action: 'upload'}, e.currentTarget, 'Membuka…').catch(() => {});
+  $('#akAdd').innerHTML = ic('plus', 16, 2) + 'Tambah akun';
+  $('#akAdd').onclick = openAddModal;
+  $('#ovAdd').onclick = openAddModal;
+  renderTopActions();
+  pollApp();
   let qt;
   $('#akQ').oninput = () => { clearTimeout(qt); qt = setTimeout(renderAkun, 120); };
   $('#akSort').onchange = renderAkun;

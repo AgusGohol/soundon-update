@@ -604,6 +604,34 @@ def available_months(n=12):
     return [{'key': k, 'label': BULAN[int(k[5:]) - 1] + ' ' + k[:4]} for k in keys]
 
 
+# ---------------------------------------------------------------- jembatan ke aplikasi utama
+# Diisi oleh aplikasi desktop (connect_app). Tanpa itu (mis. server dijalankan sendiri untuk uji),
+# tombol aksi menjelaskan bahwa aplikasi utama tidak terhubung.
+_APP = {'status': None, 'action': None}
+
+
+class AppNotConnected(Exception):
+    pass
+
+
+def connect_app(status, action):
+    _APP.update(status=status, action=action)
+
+
+def app_status():
+    if not _APP['status']:
+        return {'connected': False}
+    return _APP['status']()
+
+
+def app_action(body):
+    if not _APP['action']:
+        raise AppNotConnected('Aplikasi utama tidak terhubung. Buka tampilan ini lewat tombol "Tampilan baru" di aplikasi.')
+    if not isinstance(body, dict) or not isinstance(body.get('action'), str):
+        raise ValueError('Permintaan tidak valid.')
+    return _APP['action'](body)
+
+
 # ---------------------------------------------------------------- server
 class _Handler(BaseHTTPRequestHandler):
     server_version = 'SoundOnWeb'
@@ -672,6 +700,8 @@ class _Handler(BaseHTTPRequestHandler):
                                                   ensure_ascii=False))
             if url.path == '/api/stamp':
                 return self._send(200, json.dumps({'stamp': data_stamp()}))
+            if url.path == '/api/app':
+                return self._send(200, json.dumps(app_status(), ensure_ascii=False))
         except Exception as exc:          # jangan sampai jendela kosong tanpa penjelasan
             return self._send(500, json.dumps({'error': str(exc)[:300]}))
         return self._send(404, '{"error":"not found"}')
@@ -692,8 +722,15 @@ class _Handler(BaseHTTPRequestHandler):
             if url.path == '/api/settings':
                 saved = save_settings(body)
                 return self._send(200, json.dumps({'ok': True, 'saved': saved}))
+            if url.path == '/api/action':
+                result = app_action(body) or {}
+                return self._send(200, json.dumps(dict(result, ok=True), ensure_ascii=False))
+        except AppNotConnected as exc:
+            return self._send(503, json.dumps({'error': str(exc)[:300]}, ensure_ascii=False))
+        except TimeoutError as exc:
+            return self._send(504, json.dumps({'error': str(exc)[:300]}, ensure_ascii=False))
         except ValueError as exc:
-            return self._send(400, json.dumps({'error': str(exc)[:200]}))
+            return self._send(400, json.dumps({'error': str(exc)[:200]}, ensure_ascii=False))
         except Exception as exc:
             return self._send(500, json.dumps({'error': str(exc)[:300]}))
         return self._send(404, '{"error":"not found"}')
