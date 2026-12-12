@@ -807,3 +807,11 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
 - accounts.json disimpan tanpa spasi/indentasi (±2x lebih kecil, lebih cepat disimpan).
 - Cadangan harian dipadatkan (.json.gz, ±10-30x lebih kecil) dan disimpan 7 hari (dulu 30).
 - Salinan pengaman accounts.json.*.bak disimpan 5 terbaru; cadangan pembaruan aplikasi 2 terbaru.
+
+4.47.0: Kategori negara otomatis dari mata uang saldo.
+- Saat Sinkron membaca saldo: saldo Rp (IDR) -> kategori "Indonesia", saldo $ (USD) -> "Amerika Serikat"
+  (kategori "Amerika Serikat" dibuat bila belum ada; nama setara seperti "USA" dipakai bila sudah ada).
+- Berlaku untuk akun "Belum dikategorikan" dan akun yang kategorinya juga diisi otomatis.
+  Kategori yang dipilih sendiri (Edit akun / ganti nama kategori) tidak diubah.
+- Saat aplikasi dibuka, akun lama yang saldonya sudah pernah terbaca ikut dikategorikan.
+- Akun yang saldonya belum pernah terbaca dilewati sampai Sinkron berikutnya.

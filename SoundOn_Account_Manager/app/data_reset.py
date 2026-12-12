@@ -24,7 +24,7 @@ MARKER = '.reset_marker'
 ARCHIVE_GLOB = 'arsip_reset_*'
 DATA_FILES = ('accounts.json', 'owners.json', 'phone_inventory.json', 'categories.json', 'upload_queue.json')
 # Kolom akun yang dipertahankan pada pilihan 'angka' (identitas & isian manual).
-KEEP_FIELDS = ('id', 'name', 'category', 'distributor', 'phone_count', 'upload_artist', 'enabled', 'count_note')
+KEEP_FIELDS = ('id', 'name', 'category', 'category_auto', 'distributor', 'phone_count', 'upload_artist', 'enabled', 'count_note')
 ARTIST_KEEP = ('id', 'name', 'owner')
 
 

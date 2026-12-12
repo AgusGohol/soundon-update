@@ -52,7 +52,7 @@ import ui_theme as UI
 from date_picker import PeriodButton, MonthButton
 from ui_theme import (bg_of, BG, SIDE, PANEL, CARD, LINE, LINE_SOFT, HOVER, WHITE, DIM, MUTED, PURPLE, GREEN, RED, BLUE, AMBER,
                       FONT, RoundedPanel, RoundButton, icon_badge, avatar, pill, menu_button, ACCENTS)
-APP_VERSION='4.46.0'
+APP_VERSION='4.47.0'
 CATEGORY_FILE=os.path.join(BASE,'categories.json')
 INVENTORY_FILE=os.path.join(BASE,'phone_inventory.json')
 DEFAULT_CATEGORIES=['Indonesia','Negara Lain','Belum dikategorikan']
@@ -255,6 +255,32 @@ def save_categories():
 def account_category(a):
     return a.get('category') or 'Belum dikategorikan'
 
+# Kategori negara otomatis dari mata uang saldo (4.47.0): Rp -> Indonesia, $ -> Amerika Serikat.
+CURRENCY_COUNTRY={'IDR':'Indonesia','USD':'Amerika Serikat'}
+_US_CAT_NAMES=('amerika serikat','united states','usa','us')
+def _country_category_name(country):
+    """Pakai nama kategori yang sudah ada (mis. "USA") bila setara; bila belum ada, tambahkan."""
+    if country=='Amerika Serikat':
+        found=next((c for c in categories if c.casefold() in _US_CAT_NAMES),None)
+    else:
+        found=next((c for c in categories if c.casefold()==country.casefold()),None)
+    if found:return found
+    categories.append(country);save_categories()
+    return country
+def auto_category(a):
+    """Isi kategori negara dari mata uang saldo yang terbaca saat Sinkron. Hanya untuk akun yang belum
+    dikategorikan atau yang kategorinya dulu juga diisi otomatis; kategori pilihan sendiri tidak diubah.
+    Mengembalikan True bila kategori berubah."""
+    if not a.get('balance_updated'):return False          # saldo belum pernah terbaca: mata uang belum pasti
+    country=CURRENCY_COUNTRY.get(str(a.get('currency') or '').upper())
+    if not country:return False
+    cur=account_category(a)
+    if cur!='Belum dikategorikan' and not a.get('category_auto'):return False
+    cat=_country_category_name(country)
+    if cur==cat:return False
+    a['category']=cat;a['category_auto']=True
+    return True
+
 
 def persist():
     DATA_VERSION[0]+=1
@@ -263,6 +289,14 @@ def persist():
         raise OSError('Data akun tidak disimpan: accounts.json gagal dibaca saat aplikasi dibuka. Tutup lalu buka lagi aplikasi.')
     AS.write(FILE,ALL_ACCOUNTS,BASE)
     if ALL_ACCOUNTS:DR.clear_marker(BASE)
+
+def _startup_auto_categories():
+    """Sekali saat dibuka: akun lama yang saldonya sudah terbaca ikut dikategorikan otomatis."""
+    if LOAD_ERROR[0]:return
+    if any([auto_category(a) for a in ALL_ACCOUNTS]):      # list: semua akun diproses, bukan berhenti di yang pertama
+        try:persist()
+        except OSError:pass
+_startup_auto_categories()
 
 def chrome_path():
     candidates=[os.path.expandvars(p) for p in [r'%ProgramFiles%\Google\Chrome\Application\chrome.exe',r'%ProgramFiles(x86)%\Google\Chrome\Application\chrome.exe',r'%LocalAppData%\Google\Chrome\Application\chrome.exe']]
@@ -555,7 +589,7 @@ def choose_category(title, initial='Indonesia'):
 
 def change_category(a):
     selected=choose_category('Pindahkan kategori: '+a['name'],account_category(a))
-    if selected is not None:a['category']=selected;persist();refresh()
+    if selected is not None:a['category']=selected;a.pop('category_auto',None);persist();refresh()
 
 def add_category():
     name=simpledialog.askstring('Tambah kategori','Nama negara / kategori baru:',parent=root)
@@ -978,6 +1012,7 @@ def start_sync(auto=False,periods=None,only_ids=None,plat=None,web=False):
     def apply_balance(a,amount,currency):
         if a in ALL_ACCOUNTS:
             a['balance']=amount;a['currency']=currency;a['balance_updated']=datetime.now().strftime('%Y-%m-%d %H:%M:%S')
+            auto_category(a)
             persist()
             if active_page=='Dashboard':refresh()
     def apply_transactions(a,rows,complete=False):
@@ -4001,7 +4036,9 @@ def _web_action(body):
             a=_web_account(body)
             old={k:a.get(k) for k in list(changes)+['balance_updated']}
             if changes.get('category') and changes['category'] not in categories:categories.append(changes['category']);save_categories()
+            manual_cat='category' in changes and changes['category']!=account_category(a)
             a.update(changes)
+            if manual_cat:old['category_auto']=a.pop('category_auto',None)
             if 'balance' in changes:a['balance_updated']=datetime.now().strftime('%Y-%m-%d %H:%M:%S')
             try:persist()
             except OSError:
@@ -4053,7 +4090,7 @@ def _web_action(body):
             prev_cats=list(categories);changed=[a for a in ALL_ACCOUNTS if account_category(a)==old]
             categories[:]=[new if c==old else c for c in categories]
             if new not in categories:categories.append(new)
-            for a in changed:a['category']=new
+            for a in changed:a['category']=new;a.pop('category_auto',None)
             try:save_categories();persist()
             except OSError:
                 categories[:]=prev_cats
