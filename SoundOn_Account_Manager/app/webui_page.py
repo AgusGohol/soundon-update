@@ -333,6 +333,12 @@ h1 em{font-family:var(--serif);font-style:italic;font-weight:400;color:var(--acc
 .fld input:focus,.fld select:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--accent-soft)}
 .fld small{font-weight:500;color:var(--muted);font-size:12px}
 .ferr{color:var(--red);font-size:13px;min-height:18px;margin-top:10px}
+.rsopts{display:grid;gap:10px;margin-top:16px}
+.rsopt{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border:1.5px solid var(--line);border-radius:14px;cursor:pointer;transition:border-color .2s,background .2s}
+.rsopt input{margin-top:3px;accent-color:#d23a3a}.rsopt b{display:block;font-size:14px}
+.rsopt small{display:block;color:var(--dim);font-size:12.5px;line-height:1.45;margin-top:3px}
+.rsopt em{display:inline-block;margin-top:6px;font-style:normal;font-size:12px;font-weight:600;color:#b4232a}
+.rsopt.on{border-color:#e48888;background:var(--red-soft)}
 .mact{display:flex;justify-content:flex-end;align-items:center;gap:10px;margin-top:8px;flex-wrap:wrap}
 .mact .spacer{flex:1}
 .facts{display:grid;gap:8px;margin-top:16px;background:var(--soft);border-radius:14px;padding:14px 16px;font-size:13px;color:var(--ink2)}
@@ -1000,6 +1006,11 @@ svg .ln.glow{filter:drop-shadow(0 4px 6px color-mix(in srgb,var(--c) 45%,transpa
             <div class="ph"><div><h3>Distributor</h3><small id="stDistSub">&nbsp;</small></div></div>
             <div id="stDist"></div>
           </div>
+          <div class="card panel">
+            <div class="ph"><div><h3>Hapus data</h3><small>Kosongkan dashboard menjadi 0</small></div></div>
+            <div class="sets"><div class="set"><div class="tx"><b>Mulai dari nol</b><small>Hapus angka hasil sinkron, atau hapus semua akun sekaligus. Sebelum dihapus, data disalin sekali ke folder arsip.</small></div>
+              <button class="btn danger" id="stReset"></button></div></div>
+          </div>
         </div>
       </div>
       <div class="card tablecard">
@@ -1555,6 +1566,54 @@ function openLoginAllModal() {
   $('#laGo').onclick = async e => {
     try { await doAction({action: 'login_run'}, e.currentTarget, 'Memulai…'); closeModal(); } catch (x) { $('#laErr').textContent = x.message; }
   };
+}
+function fmtSize(n) {
+  n = +n || 0;
+  if (n >= 1073741824) return (n / 1073741824).toFixed(1).replace('.', ',') + ' GB';
+  if (n >= 1048576) return Math.round(n / 1048576) + ' MB';
+  if (n >= 1024) return Math.round(n / 1024) + ' KB';
+  return n + ' B';
+}
+async function openResetModal() {
+  if (!needApp()) return;
+  let info;
+  try { info = await post('/api/action', {action: 'data_reset_info'}); } catch (x) { toast(x.message); return; }
+  if (info.busy) { toast('Tunggu sinkron/login yang sedang berjalan selesai dulu.'); return; }
+  let mode = 'semua';
+  openModal(`<div class="mh"><span class="badge" style="background:var(--red-soft);color:#b4232a">${ic('trash', 18, 2)}</span>
+      <div><h3>Hapus data dashboard</h3><p>${info.accounts} akun · ${info.logins || 0} data login · folder data ${fmtSize(info.total)}</p></div></div>
+    <div class="rsopts">
+      <label class="rsopt"><input type="radio" name="rsMode" value="semua" checked>
+        <div><b>Hapus semua akun</b><small>Semua akun, data login, profil Chrome tiap akun, pemilik, inventaris HP, antrean unggah, riwayat sinkron, dan cadangan lama dihapus. Dashboard kembali kosong; tambahkan akun lagi lewat Akun › Tambah &amp; login.</small>
+        <em>± ${fmtSize(info.free_semua)} dibebaskan</em></div></label>
+      <label class="rsopt"><input type="radio" name="rsMode" value="angka">
+        <div><b>Nolkan angka saja</b><small>Akun, nama, kategori, dan data login tetap. Streams, saldo, royalti, lagu, notifikasi, dan riwayat sinkron dikosongkan; Sinkron mengisinya lagi.</small>
+        <em>± ${fmtSize(info.free_angka)} dibebaskan</em></div></label>
+    </div>
+    ${info.chrome_running ? `<div class="facts"><div><span>${ic('alert', 15, 2)}</span>${info.chrome_running} jendela Chrome akun masih terbuka. Tutup dulu agar profilnya ikut terhapus.</div></div>` : ''}
+    <label class="fld" style="margin-top:14px"><span>Ketik <b style="color:#b4232a">HAPUS</b> untuk mengonfirmasi</span><input id="rsConfirm" autocomplete="off" spellcheck="false" placeholder="HAPUS"></label>
+    <div class="ferr" id="rsErr"></div>
+    <div class="mact"><button class="btn ghost" id="rsCancel">Batal</button><button class="btn danger" id="rsGo" disabled>${ic('trash', 15, 2)}Hapus semua akun</button></div>
+    <p style="color:var(--muted);font-size:12px;margin:12px 0 0">Pengaturan aplikasi dan kata sandi aplikasi tidak dihapus. Salinan data (tanpa kata sandi SoundOn dan profil Chrome) disimpan di folder data › arsip_reset_….</p>`);
+  const sync = () => {
+    mode = (document.querySelector('input[name="rsMode"]:checked') || {}).value || 'semua';
+    document.querySelectorAll('.rsopt').forEach(l => l.classList.toggle('on', l.querySelector('input').checked));
+    $('#rsGo').innerHTML = ic('trash', 15, 2) + (mode === 'semua' ? 'Hapus semua akun' : 'Nolkan angka');
+    $('#rsGo').disabled = $('#rsConfirm').value.trim().toUpperCase() !== 'HAPUS';
+  };
+  document.querySelectorAll('input[name="rsMode"]').forEach(r => r.onchange = sync);
+  $('#rsConfirm').oninput = sync; sync();
+  $('#rsCancel').onclick = closeModal;
+  $('#rsGo').onclick = async e => {
+    $('#rsErr').textContent = '';
+    try {
+      await doAction({action: 'data_reset', mode, confirm: $('#rsConfirm').value}, e.currentTarget, 'Menghapus…');
+      closeModal(); STAMP = null;
+      if (CUR === 'pengaturan') loadSettings(true).catch(() => {});
+      load(true);
+    } catch (x) { $('#rsErr').textContent = x.message; }
+  };
+  setTimeout(() => $('#rsConfirm').focus(), 60);
 }
 function closeModal() { $('#veil').classList.remove('show'); }
 $('#veil').addEventListener('click', e => { if (e.target.id === 'veil') closeModal(); });
@@ -2162,6 +2221,8 @@ function renderSettings() {
       <button class="btn ghost" id="stOpenClassic">${ic('external', 15, 2)}Buka</button></div>`;
   $('#stClassic').onchange = e => saveSetting('ui_mode', e.target.checked ? 'classic' : 'web', e.target, () => { ST.ui_mode = e.target.checked ? 'classic' : 'web'; });
   $('#stOpenClassic').onclick = e => doAction({action: 'show_classic'}, e.currentTarget, 'Membuka…').catch(() => {});
+  $('#stReset').innerHTML = ic('trash', 15, 2) + 'Hapus data…';
+  $('#stReset').onclick = openResetModal;
   renderLog();
 }
 function renderLog() {

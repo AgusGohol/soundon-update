@@ -781,3 +781,13 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
 - Jendela Tambah akun punya kolom Email + Kata sandi SoundOn: akun langsung login setelah ditambah.
 - Ubah data login akun kini "Simpan & login".
 - Kalau sinkron/login sedang berjalan, login akun baru diantre dan dijalankan otomatis sesudahnya.
+
+4.45.0: Hapus data dashboard (mulai dari nol).
+- Pengaturan > Hapus data > "Hapus data…": ketik HAPUS untuk mengonfirmasi.
+  - "Hapus semua akun": semua akun, data login, profil Chrome tiap akun, pemilik, inventaris HP,
+    antrean unggah, riwayat sinkron, diagnostik, dan cadangan lama dihapus (dashboard jadi 0).
+  - "Nolkan angka saja": akun, nama, kategori, dan data login tetap; angka hasil sinkron dikosongkan.
+- Sebelum dihapus, file data kecil disalin sekali ke SoundOnAccounts\arsip_reset_<waktu>
+  (tanpa kata sandi SoundOn dan profil Chrome); arsip reset sebelumnya dihapus.
+- Setelah dihapus, aplikasi tidak lagi menawarkan "Pulihkan data akun" saat dibuka.
+- Akun baru tidak memakai ulang nomor yang masih punya folder profil Chrome lama.

@@ -52,7 +52,7 @@ import ui_theme as UI
 from date_picker import PeriodButton, MonthButton
 from ui_theme import (bg_of, BG, SIDE, PANEL, CARD, LINE, LINE_SOFT, HOVER, WHITE, DIM, MUTED, PURPLE, GREEN, RED, BLUE, AMBER,
                       FONT, RoundedPanel, RoundButton, icon_badge, avatar, pill, menu_button, ACCENTS)
-APP_VERSION='4.44.0'
+APP_VERSION='4.45.0'
 CATEGORY_FILE=os.path.join(BASE,'categories.json')
 INVENTORY_FILE=os.path.join(BASE,'phone_inventory.json')
 DEFAULT_CATEGORIES=['Indonesia','Negara Lain','Belum dikategorikan']
@@ -71,6 +71,7 @@ except Exception:
 
 # Komponen tampilan (RoundedPanel, RoundButton, ikon) ada di ui_theme.py.
 import account_store as AS
+import data_reset as DR
 # LOAD_ERROR terisi bila accounts.json ada tetapi tidak bisa dibaca. Selama itu aplikasi TIDAK
 # menyimpan apa pun ke accounts.json (dulu file asli bisa tertimpa daftar kosong).
 LOAD_ERROR=[None]
@@ -84,6 +85,7 @@ def _startup_account_check():
     cadangan; bila tidak ada cadangan, tawarkan membangun ulang daftar akun dari profil Chrome
     (Account_<id>) dan riwayat sinkron. File rusak selalu disimpan dulu sebagai .bak."""
     if not LOAD_ERROR[0] and ALL_ACCOUNTS:return
+    if not LOAD_ERROR[0] and DR.has_marker(BASE):return      # sengaja dikosongkan lewat "Hapus semua data"
     broken=bool(LOAD_ERROR[0])
     head=('File data akun rusak dan tidak bisa dibaca:\n'+FILE+'\n('+LOAD_ERROR[0][:160]+')\n\n') if broken \
         else 'Daftar akun saat ini kosong.\n\n'
@@ -259,12 +261,23 @@ def persist():
     if LOAD_ERROR[0]:
         raise OSError('Data akun tidak disimpan: accounts.json gagal dibaca saat aplikasi dibuka. Tutup lalu buka lagi aplikasi.')
     AS.write(FILE,ALL_ACCOUNTS,BASE)
+    if ALL_ACCOUNTS:DR.clear_marker(BASE)
 
 def chrome_path():
     candidates=[os.path.expandvars(p) for p in [r'%ProgramFiles%\Google\Chrome\Application\chrome.exe',r'%ProgramFiles(x86)%\Google\Chrome\Application\chrome.exe',r'%LocalAppData%\Google\Chrome\Application\chrome.exe']]
     return next((p for p in candidates if os.path.isfile(p)),None)
 
 def profile(a): return os.path.join(BASE,'Account_'+str(a['id']))
+def _next_account_id():
+    """ID baru yang tidak dipakai akun mana pun DAN belum punya folder profil Chrome, agar akun baru
+    tidak mewarisi sesi login profil lama (mis. sisa setelah akun dihapus)."""
+    ids=[int(a['id']) for a in ALL_ACCOUNTS if str(a.get('id','')).isdigit()]
+    try:
+        for name in os.listdir(BASE):
+            m=re.fullmatch(r'Account_(\d+)',name)
+            if m and os.path.isdir(os.path.join(BASE,name)):ids.append(int(m.group(1)))
+    except OSError:pass
+    return max(ids,default=0)+1
 def money(x, currency='IDR'):
     currency=str(currency or 'IDR').upper()
     value=f'{float(x):,.2f}'
@@ -520,7 +533,7 @@ def soundon_only(a,what):
     return True
 
 def add_account():
-    nid=max((int(a['id']) for a in ALL_ACCOUNTS),default=0)+1
+    nid=_next_account_id()
     name=simpledialog.askstring('Tambah akun','Nama akun:',initialvalue=f'Akun {nid}',parent=root)
     if name is None:return
     category=choose_category('Kategori akun baru')
@@ -3758,7 +3771,7 @@ def _web_login_action(act,body):
             if new:
                 cat='Belum dikategorikan'
                 if cat not in categories:categories.append(cat);save_categories()
-                nid=max((int(a['id']) for a in ALL_ACCOUNTS if str(a['id']).isdigit()),default=0)
+                nid=_next_account_id()-1
                 added=[]
                 for r in new:
                     nid+=1;r['account_id']=str(nid)
@@ -3811,6 +3824,54 @@ def _web_login_action(act,body):
         return _run_on_tk(go)
     raise ValueError('Aksi tidak dikenal.')
 
+def _web_data_reset(act,body):
+    """Hapus data dashboard. Bagian data (akun, pemilik, inventaris, antrean) diubah di thread Tk;
+    penghapusan file besar (profil Chrome, diagnostik, cadangan) di thread server."""
+    if act=='data_reset_info':
+        accs=list(ALL_ACCOUNTS)
+        info=DR.preview(BASE,accs)
+        info['logins']=_web_login_count()
+        info['busy']=bool(_sync_state['running'])
+        return info
+    mode=body.get('mode')
+    if mode not in ('angka','semua'):raise ValueError('Pilihan hapus tidak valid.')
+    if str(body.get('confirm','')).strip().upper()!='HAPUS':raise ValueError('Ketik HAPUS untuk mengonfirmasi.')
+    def prepare():
+        if LOAD_ERROR[0]:raise ValueError('Data akun sedang tidak terbaca; tutup lalu buka lagi aplikasi sebelum menghapus.')
+        if _sync_state['running']:raise ValueError('Sinkron/login sedang berjalan. Hentikan atau tunggu sampai selesai.')
+        um=_upload_manager_alive()
+        if um is not None and getattr(um,'busy',False):raise ValueError('Studio unggah sedang mengunggah. Hentikan dulu.')
+        arch=DR.archive(BASE)
+        n=len(ALL_ACCOUNTS);_login_queue.clear()
+        if mode=='semua':
+            ALL_ACCOUNTS[:]=[]
+            owners[:]=[];save_owners()
+            phone_inventory.clear();phone_inventory.update({'tersedia':0,'rusak':0,'service':0,'tidak_terpakai':0,'catatan':''});save_phone_inventory()
+            categories[:]=list(DEFAULT_CATEGORIES);save_categories()
+            if um is not None:
+                um.jobs=[]
+                try:um.persist()
+                except Exception:pass
+            else:
+                try:
+                    with open(os.path.join(BASE,'upload_queue.json'),'w',encoding='utf-8') as f:f.write('[]')
+                except OSError:pass
+            AS.write(FILE,[],BASE);DR.set_marker(BASE)
+            DATA_VERSION[0]+=1;_rebuild_views()
+        else:
+            ALL_ACCOUNTS[:]=[DR.zero_account(a) for a in ALL_ACCOUNTS]
+            persist()
+        try:UI.save_settings(sync_retry=None,sync_last_date='',sync_last_summary='')
+        except OSError:pass
+        try:refresh()
+        except Exception:pass
+        return n,arch
+    n,arch=_run_on_tk(prepare)
+    freed,skipped=DR.remove_files(BASE,mode)
+    msg=(str(n)+' akun dihapus' if mode=='semua' else 'Angka '+str(n)+' akun dikosongkan')+' · '+DR.DC.human(freed)+' dibebaskan'
+    if skipped:msg+=' · '+str(skipped)+' profil Chrome dilewati karena masih terbuka'
+    return {'message':msg,'archive':os.path.basename(arch),'skipped':skipped}
+
 def _web_action(body):
     """Dipanggil dari thread server; validasi di sini, perubahan dijalankan di thread Tk."""
     act=body.get('action')
@@ -3862,6 +3923,7 @@ def _web_action(body):
         return _run_on_tk(go)
     if act.startswith('upload_'):
         return _web_upload_action(act,body)
+    if act in ('data_reset_info','data_reset'):return _web_data_reset(act,body)
     if act.startswith('login_'):
         return _web_login_action(act,body)
     if act=='account_add':
@@ -3877,7 +3939,7 @@ def _web_action(body):
             email=LS.check_fields(email,pw)
         def go():
             if cat not in categories:categories.append(cat);save_categories()
-            nid=max((int(a['id']) for a in ALL_ACCOUNTS if str(a['id']).isdigit()),default=0)+1
+            nid=_next_account_id()
             ALL_ACCOUNTS.append({'id':nid,'name':name,'category':cat,'phone_count':0,'artist_count':0,'song_count':0,'records':[],
                                  'balance':0,'balance_updated':'','currency':'IDR','distributor':dist})
             try:persist()
