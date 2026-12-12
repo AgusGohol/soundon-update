@@ -791,3 +791,10 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
   (tanpa kata sandi SoundOn dan profil Chrome); arsip reset sebelumnya dihapus.
 - Setelah dihapus, aplikasi tidak lagi menawarkan "Pulihkan data akun" saat dibuka.
 - Akun baru tidak memakai ulang nomor yang masih punya folder profil Chrome lama.
+
+4.45.1: Perbaikan tombol "Hapus data…" yang seperti tidak bereaksi.
+- Penyebab: sebelum jendela konfirmasi muncul, aplikasi menghitung ukuran seluruh folder data
+  (termasuk semua profil Chrome). Dengan banyak akun ini bisa berlangsung lama tanpa tanda apa pun.
+- Sekarang jendela langsung terbuka (tombol menampilkan "Membuka…"), ukuran folder dihitung di
+  belakang dan muncul menyusul. Saat menghapus tampil keterangan bahwa prosesnya bisa beberapa menit.
+- File read-only di profil Chrome ikut terhapus; perhitungan ukuran lebih cepat di Windows.

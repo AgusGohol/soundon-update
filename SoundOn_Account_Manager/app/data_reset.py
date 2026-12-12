@@ -15,6 +15,7 @@ import glob
 import json
 import os
 import shutil
+import stat
 from datetime import datetime
 
 import disk_cleanup as DC
@@ -54,18 +55,67 @@ def _junk(base, mode):
     return [p for p in items if os.path.exists(p)]
 
 
+def size(path):
+    """Ukuran file/folder (os.scandir: jauh lebih cepat dari os.walk + getsize di Windows)."""
+    try:
+        if not os.path.isdir(path) or os.path.islink(path):
+            return os.path.getsize(path)
+    except OSError:
+        return 0
+    total, stack = 0, [path]
+    while stack:
+        try:
+            with os.scandir(stack.pop()) as it:
+                for e in it:
+                    try:
+                        if e.is_dir(follow_symlinks=False):
+                            stack.append(e.path)
+                        else:
+                            total += e.stat(follow_symlinks=False).st_size
+                    except OSError:
+                        pass
+        except OSError:
+            pass
+    return total
+
+
 def preview(base, accounts):
-    """Ringkasan untuk jendela konfirmasi (tanpa menghapus apa pun)."""
+    """Ringkasan cepat untuk jendela konfirmasi (tanpa menghitung ukuran folder)."""
     profiles = _profile_dirs(base)
-    running = sum(1 for p in profiles if DC._chrome_running(p))
-    return {
-        'accounts': len(accounts),
-        'total': DC._size(base) if os.path.isdir(base) else 0,
-        'free_angka': sum(DC._size(p) for p in _junk(base, 'angka')),
-        'free_semua': sum(DC._size(p) for p in _junk(base, 'semua')),
-        'profiles': len(profiles),
-        'chrome_running': running,
-    }
+    return {'accounts': len(accounts), 'profiles': len(profiles),
+            'chrome_running': sum(1 for p in profiles if DC._chrome_running(p))}
+
+
+def sizes(base):
+    """Ukuran folder dan perkiraan ruang yang dibebaskan tiap pilihan (bisa lama untuk banyak profil)."""
+    angka = sum(size(p) for p in _junk(base, 'angka'))
+    semua = angka + sum(size(p) for p in _junk(base, 'semua') if p not in _junk(base, 'angka'))
+    return {'total': size(base) if os.path.isdir(base) else 0, 'free_angka': angka, 'free_semua': semua}
+
+
+def _rm(path):
+    """Hapus file/folder; file read-only (umum di profil Chrome Windows) dibuka dulu lalu dicoba lagi."""
+    def onerror(func, p, _exc):
+        try:
+            os.chmod(p, stat.S_IWRITE)
+            func(p)
+        except OSError:
+            pass
+    if os.path.isdir(path) and not os.path.islink(path):
+        import sys
+        if sys.version_info >= (3, 12):
+            shutil.rmtree(path, onexc=onerror)
+        else:
+            shutil.rmtree(path, onerror=onerror)
+    else:
+        try:
+            os.remove(path)
+        except OSError:
+            try:
+                os.chmod(path, stat.S_IWRITE)
+                os.remove(path)
+            except OSError:
+                pass
 
 
 def archive(base):
@@ -90,7 +140,9 @@ def remove_files(base, mode):
         if os.path.basename(p).startswith('Account_') and DC._chrome_running(p):
             skipped += 1
             continue
-        freed += DC._remove(p)
+        n = size(p)
+        _rm(p)
+        freed += n - (size(p) if os.path.exists(p) else 0)
     return freed, skipped
 
 

@@ -52,7 +52,7 @@ import ui_theme as UI
 from date_picker import PeriodButton, MonthButton
 from ui_theme import (bg_of, BG, SIDE, PANEL, CARD, LINE, LINE_SOFT, HOVER, WHITE, DIM, MUTED, PURPLE, GREEN, RED, BLUE, AMBER,
                       FONT, RoundedPanel, RoundButton, icon_badge, avatar, pill, menu_button, ACCENTS)
-APP_VERSION='4.45.0'
+APP_VERSION='4.45.1'
 CATEGORY_FILE=os.path.join(BASE,'categories.json')
 INVENTORY_FILE=os.path.join(BASE,'phone_inventory.json')
 DEFAULT_CATEGORIES=['Indonesia','Negara Lain','Belum dikategorikan']
@@ -3828,9 +3828,10 @@ def _web_data_reset(act,body):
     """Hapus data dashboard. Bagian data (akun, pemilik, inventaris, antrean) diubah di thread Tk;
     penghapusan file besar (profil Chrome, diagnostik, cadangan) di thread server."""
     if act=='data_reset_info':
-        accs=list(ALL_ACCOUNTS)
-        info=DR.preview(BASE,accs)
-        info['logins']=_web_login_count()
+        if body.get('sizes'):return DR.sizes(BASE)
+        info=DR.preview(BASE,list(ALL_ACCOUNTS))
+        try:info['logins']=_web_login_count()
+        except Exception:info['logins']=0
         info['busy']=bool(_sync_state['running'])
         return info
     mode=body.get('mode')

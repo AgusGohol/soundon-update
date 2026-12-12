@@ -1574,21 +1574,24 @@ function fmtSize(n) {
   if (n >= 1024) return Math.round(n / 1024) + ' KB';
   return n + ' B';
 }
-async function openResetModal() {
+async function openResetModal(e) {
   if (!needApp()) return;
+  const btn = e && e.currentTarget;
   let info;
-  try { info = await post('/api/action', {action: 'data_reset_info'}); } catch (x) { toast(x.message); return; }
+  busy(btn, true, 'Membuka…');
+  try { info = await post('/api/action', {action: 'data_reset_info'}); } catch (x) { toast('Hapus data: ' + x.message); return; }
+  finally { busy(btn, false); }
   if (info.busy) { toast('Tunggu sinkron/login yang sedang berjalan selesai dulu.'); return; }
   let mode = 'semua';
   openModal(`<div class="mh"><span class="badge" style="background:var(--red-soft);color:#b4232a">${ic('trash', 18, 2)}</span>
-      <div><h3>Hapus data dashboard</h3><p>${info.accounts} akun · ${info.logins || 0} data login · folder data ${fmtSize(info.total)}</p></div></div>
+      <div><h3>Hapus data dashboard</h3><p>${info.accounts} akun · ${info.logins || 0} data login · ${info.profiles} profil Chrome · folder data <span id="rsTotal">menghitung…</span></p></div></div>
     <div class="rsopts">
       <label class="rsopt"><input type="radio" name="rsMode" value="semua" checked>
         <div><b>Hapus semua akun</b><small>Semua akun, data login, profil Chrome tiap akun, pemilik, inventaris HP, antrean unggah, riwayat sinkron, dan cadangan lama dihapus. Dashboard kembali kosong; tambahkan akun lagi lewat Akun › Tambah &amp; login.</small>
-        <em>± ${fmtSize(info.free_semua)} dibebaskan</em></div></label>
+        <em id="rsFreeS">menghitung ruang yang dibebaskan…</em></div></label>
       <label class="rsopt"><input type="radio" name="rsMode" value="angka">
         <div><b>Nolkan angka saja</b><small>Akun, nama, kategori, dan data login tetap. Streams, saldo, royalti, lagu, notifikasi, dan riwayat sinkron dikosongkan; Sinkron mengisinya lagi.</small>
-        <em>± ${fmtSize(info.free_angka)} dibebaskan</em></div></label>
+        <em id="rsFreeA">menghitung…</em></div></label>
     </div>
     ${info.chrome_running ? `<div class="facts"><div><span>${ic('alert', 15, 2)}</span>${info.chrome_running} jendela Chrome akun masih terbuka. Tutup dulu agar profilnya ikut terhapus.</div></div>` : ''}
     <label class="fld" style="margin-top:14px"><span>Ketik <b style="color:#b4232a">HAPUS</b> untuk mengonfirmasi</span><input id="rsConfirm" autocomplete="off" spellcheck="false" placeholder="HAPUS"></label>
@@ -1604,14 +1607,23 @@ async function openResetModal() {
   document.querySelectorAll('input[name="rsMode"]').forEach(r => r.onchange = sync);
   $('#rsConfirm').oninput = sync; sync();
   $('#rsCancel').onclick = closeModal;
+  post('/api/action', {action: 'data_reset_info', sizes: true}).then(z => {
+    if (!$('#rsTotal')) return;
+    $('#rsTotal').textContent = fmtSize(z.total);
+    $('#rsFreeS').textContent = '± ' + fmtSize(z.free_semua) + ' dibebaskan';
+    $('#rsFreeA').textContent = '± ' + fmtSize(z.free_angka) + ' dibebaskan';
+  }).catch(() => { if ($('#rsTotal')) { $('#rsTotal').textContent = '—'; $('#rsFreeS').textContent = $('#rsFreeA').textContent = ''; } });
   $('#rsGo').onclick = async e => {
     $('#rsErr').textContent = '';
     try {
+      $('#rsErr').style.color = 'var(--dim)';
+      $('#rsErr').textContent = 'Menghapus… dengan banyak profil Chrome ini bisa beberapa menit. Jangan tutup aplikasi.';
+      $('#rsCancel').disabled = true;
       await doAction({action: 'data_reset', mode, confirm: $('#rsConfirm').value}, e.currentTarget, 'Menghapus…');
       closeModal(); STAMP = null;
       if (CUR === 'pengaturan') loadSettings(true).catch(() => {});
       load(true);
-    } catch (x) { $('#rsErr').textContent = x.message; }
+    } catch (x) { $('#rsErr').style.color = ''; $('#rsErr').textContent = x.message; $('#rsCancel').disabled = false; }
   };
   setTimeout(() => $('#rsConfirm').focus(), 60);
 }
