@@ -52,7 +52,7 @@ import ui_theme as UI
 from date_picker import PeriodButton, MonthButton
 from ui_theme import (bg_of, BG, SIDE, PANEL, CARD, LINE, LINE_SOFT, HOVER, WHITE, DIM, MUTED, PURPLE, GREEN, RED, BLUE, AMBER,
                       FONT, RoundedPanel, RoundButton, icon_badge, avatar, pill, menu_button, ACCENTS)
-APP_VERSION='4.45.1'
+APP_VERSION='4.46.0'
 CATEGORY_FILE=os.path.join(BASE,'categories.json')
 INVENTORY_FILE=os.path.join(BASE,'phone_inventory.json')
 DEFAULT_CATEGORIES=['Indonesia','Negara Lain','Belum dikategorikan']
@@ -72,6 +72,7 @@ except Exception:
 # Komponen tampilan (RoundedPanel, RoundButton, ikon) ada di ui_theme.py.
 import account_store as AS
 import data_reset as DR
+from disk_cleanup import LEAN_CHROME_FLAGS as DCU_LEAN
 # LOAD_ERROR terisi bila accounts.json ada tetapi tidak bisa dibaca. Selama itu aplikasi TIDAK
 # menyimpan apa pun ke accounts.json (dulu file asli bisa tertimpa daftar kosong).
 LOAD_ERROR=[None]
@@ -470,7 +471,7 @@ def open_account(a, target_url=None):
                           # tetap berjalan normal saat Chrome diminimalkan atau tertutup jendela lain.
                           '--disable-background-timer-throttling',
                           '--disable-renderer-backgrounding',
-                          '--disable-backgrounding-occluded-windows',
+                          '--disable-backgrounding-occluded-windows',*DCU_LEAN,
                           '--new-window',target_url],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
         for delay in (3000,8000,15000):root.after(delay,poll_chrome_status)
         return True
@@ -1029,6 +1030,7 @@ def _sync_progress(i,n,a):
 
 def _finish_sync(summary,error,auto):
     _sync_state['running']=False
+    _schedule_auto_clean()
     if _sync_state.get('web'):auto=True     # dimulai dari tampilan baru: hasilnya tampil di sana, bukan dialog Tk
     stamp=datetime.now().strftime('%d/%m %H:%M')
     if error:
@@ -1191,6 +1193,7 @@ def start_login(only_ids=None):
     return len(targets)
 
 def _finish_login(summary,error):
+    _schedule_auto_clean()
     _sync_state['running']=False
     stamp=datetime.now().strftime('%d/%m %H:%M')
     if error:text=f'Login otomatis gagal ({stamp}): {error}'
@@ -2067,7 +2070,7 @@ def clean_disk_space():
         lines=['Ukuran folder SoundOnAccounts: '+DCU.human(info['total']),'',
                'Bisa dibersihkan:',
                '•  Cache Chrome ('+str(info['profiles'])+' profil): '+DCU.human(info['chrome']),
-               '•  Rekaman diagnostik lama: '+DCU.human(info['diagnostics']),
+               '•  Rekaman diagnostik & salinan data lama: '+DCU.human(info['diagnostics']),
                '•  Cadangan pembaruan lama: '+DCU.human(info['updates'])]
         if info['chrome_running']:
             lines+=['',str(info['chrome_running'])+' profil dilewati karena Chrome-nya masih terbuka.']
@@ -2087,12 +2090,38 @@ def clean_disk_space():
         threading.Thread(target=run,daemon=True).start()
     threading.Thread(target=work,daemon=True).start()
 
+_clean_lock=threading.Lock()
+def _auto_clean_profiles(force=True):
+    """Hemat ruang: hapus cache & data komponen Chrome di profil akun yang Chrome-nya tertutup.
+    Login SoundOn (cookie/Local Storage) tidak disentuh. Saat aplikasi dibuka: sekali sehari."""
+    if _sync_state.get('running') or not _clean_lock.acquire(blocking=False):return
+    try:
+        today=date.today().isoformat()
+        if not force and UI.load_settings().get('auto_clean_date')==today:return
+        import disk_cleanup as DCU
+        freed,_skipped=DCU.clean(BASE,chrome=True,diagnostics=True,updates=True)
+        try:UI.save_settings(auto_clean_date=today)
+        except OSError:pass
+        if freed>=10*1024*1024:
+            try:_sync_log('Hemat ruang: '+DCU.human(freed)+' cache Chrome dibersihkan otomatis')
+            except Exception:pass
+    except Exception:
+        pass
+    finally:
+        _clean_lock.release()
+
+def _schedule_auto_clean():
+    # beri waktu Chrome akun tertutup sepenuhnya; jalankan di belakang agar tampilan tidak tersendat
+    threading.Timer(25,_auto_clean_profiles).start()
+
 def _auto_prune_diagnostics():
     try:
         import disk_cleanup as DCU
         DCU.prune_endpoints(BASE)
+        AS.prune_backups(BASE)
     except Exception:
         pass
+    _auto_clean_profiles(force=False)
 threading.Thread(target=_auto_prune_diagnostics,daemon=True).start()
 
 def backup_account_data():

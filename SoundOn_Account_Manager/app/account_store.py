@@ -12,6 +12,7 @@ Sekarang:
 - find_backups() mencari cadangan yang bisa dipulihkan bila daftar akun kosong.
 """
 import glob
+import gzip
 import json
 import os
 import re
@@ -19,11 +20,13 @@ import shutil
 import time
 from datetime import datetime
 
-KEEP_DAILY = 30
+KEEP_DAILY = 7          # cadangan harian (dipadatkan .json.gz, ±10x lebih kecil)
+KEEP_BAK = 5            # salinan pengaman accounts.json.*.bak
 
 
 def _parse(path):
-    with open(path, encoding='utf-8') as f:
+    opener = gzip.open if path.endswith('.gz') else open
+    with opener(path, 'rt', encoding='utf-8') as f:
         data = json.load(f)
     if isinstance(data, dict) and isinstance(data.get('accounts'), list):   # file "Cadangkan data akun"
         data = data['accounts']
@@ -40,7 +43,7 @@ def load(path, tries=12, wait=0.4):
     for i in range(tries):
         try:
             return _parse(path), None
-        except (OSError, ValueError) as exc:
+        except (OSError, ValueError, EOFError) as exc:
             last = exc
             time.sleep(wait)
     return [], '%s: %s' % (type(last).__name__, last)
@@ -49,7 +52,7 @@ def load(path, tries=12, wait=0.4):
 def count_in(path):
     try:
         return len(_parse(path))
-    except (OSError, ValueError):
+    except (OSError, ValueError, EOFError):
         return 0
 
 
@@ -57,22 +60,38 @@ def _daily_backup(path, base):
     if not os.path.isfile(path) or os.path.getsize(path) < 3:
         return
     folder = os.path.join(base, 'backups')
-    target = os.path.join(folder, 'accounts_%s.json' % datetime.now().strftime('%Y%m%d'))
-    if os.path.exists(target):
+    day = datetime.now().strftime('%Y%m%d')
+    target = os.path.join(folder, 'accounts_%s.json.gz' % day)
+    if os.path.exists(target) or os.path.exists(target[:-3]):
         return
     try:
         os.makedirs(folder, exist_ok=True)
         if count_in(path) == 0:
             return                      # jangan simpan cadangan kosong
-        shutil.copy2(path, target)
-        old = sorted(glob.glob(os.path.join(folder, 'accounts_*.json')))
-        for p in old[:-KEEP_DAILY]:
-            try:
-                os.remove(p)
-            except OSError:
-                pass
+        with open(path, 'rb') as src, gzip.open(target + '.tmp', 'wb', compresslevel=6) as dst:
+            shutil.copyfileobj(src, dst)
+        os.replace(target + '.tmp', target)
+        prune_backups(base)
     except OSError:
         pass
+
+
+def prune_backups(base):
+    """Sisakan KEEP_DAILY cadangan harian terbaru (format lama .json dan baru .json.gz)
+    dan KEEP_BAK salinan accounts.json.*.bak terbaru."""
+    folder = os.path.join(base, 'backups')
+    daily = glob.glob(os.path.join(folder, 'accounts_*.json')) + glob.glob(os.path.join(folder, 'accounts_*.json.gz'))
+    daily.sort(key=lambda p: os.path.basename(p).split('.')[0])
+    baks = glob.glob(os.path.join(base, 'accounts.json.*.bak'))
+    try:
+        baks.sort(key=os.path.getmtime)
+    except OSError:
+        baks = []
+    for p in daily[:-KEEP_DAILY] + baks[:-KEEP_BAK]:
+        try:
+            os.remove(p)
+        except OSError:
+            pass
 
 
 def write(path, accounts, base):
@@ -92,7 +111,8 @@ def write(path, accounts, base):
             pass
     tmp = path + '.tmp'
     with open(tmp, 'w', encoding='utf-8') as f:
-        json.dump(accounts, f, indent=2, ensure_ascii=False)
+        # Tanpa indentasi/spasi: file ±30-40% lebih kecil dan lebih cepat disimpan untuk banyak akun.
+        json.dump(accounts, f, ensure_ascii=False, separators=(',', ':'))
     for i in range(25):                 # Windows: tujuan sedang dibaca proses lain -> coba lagi
         try:
             os.replace(tmp, path)
@@ -106,7 +126,7 @@ def write(path, accounts, base):
 def find_backups(base, min_accounts=1):
     """[(path, waktu_ubah, jumlah_akun)] terbaru dulu, hanya yang berisi akun."""
     pats = [os.path.join(base, 'accounts.json.tmp'), os.path.join(base, 'accounts.json.*.bak'),
-            os.path.join(base, 'backups', 'accounts_*.json')]
+            os.path.join(base, 'backups', 'accounts_*.json'), os.path.join(base, 'backups', 'accounts_*.json.gz')]
     home = os.path.expanduser('~')
     for sub in ('Desktop', 'Documents', 'Downloads', os.path.join('OneDrive', 'Desktop'),
                 os.path.join('OneDrive', 'Documents')):

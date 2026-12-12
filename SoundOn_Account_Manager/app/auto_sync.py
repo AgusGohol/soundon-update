@@ -670,6 +670,15 @@ def keep_latest_dump(path):
         pass
 
 
+def _lean_flags():
+    """Opsi Chrome hemat ruang (profil akun tetap kecil). Kosong bila modul tidak tersedia."""
+    try:
+        from disk_cleanup import LEAN_CHROME_FLAGS
+        return list(LEAN_CHROME_FLAGS)
+    except Exception:
+        return []
+
+
 def dump_endpoints(urls, texts, path, max_body=40000):
     """Tulis semua endpoint JSON (URL + isi) ke satu berkas, untuk dipetakan ke aplikasi."""
     items = []
@@ -1572,7 +1581,7 @@ class Syncer:
                           '--remote-debugging-port=' + str(self.port_for(a))] + view + [
                           # Jendela diperkecil tetap diproses normal (tanpa perlambatan latar).
                           '--disable-background-timer-throttling', '--disable-renderer-backgrounding',
-                          '--disable-backgrounding-occluded-windows',
+                          '--disable-backgrounding-occluded-windows'] + _lean_flags() + [
                           '--no-first-run', '--no-default-browser-check', 'about:blank'],
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)   # log Chrome tidak ke konsol
         for _ in range(80):
@@ -1716,7 +1725,7 @@ class Syncer:
             safe = re.sub(r'[^\w.-]+', '_', str(a.get('name', a.get('id', 'akun')))).strip('_') or 'akun'
             fpath = os.path.join(ddir, 'notices_%s.json' % safe)
             with open(fpath, 'w', encoding='utf-8') as f:
-                json.dump(fetched, f, ensure_ascii=False, indent=2)
+                json.dump(fetched, f, ensure_ascii=False)
             self.log('  %s: isi notifikasi direkam ke %s' % (a.get('name', ''), fpath))
         except Exception:
             pass

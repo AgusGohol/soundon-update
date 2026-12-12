@@ -21,6 +21,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
 import transactions as TX
+from disk_cleanup import LEAN_CHROME_FLAGS
 
 BASE = os.path.join(os.path.expanduser('~'), 'SoundOnAccounts')
 FILE = os.path.join(BASE, 'accounts.json')
@@ -1184,7 +1185,7 @@ def open_window(app_version=''):
         subprocess.Popen([chrome, '--user-data-dir=' + prof, '--app=' + url, '--window-size=1440,900',
                           '--no-first-run', '--no-default-browser-check',
                           '--disable-background-timer-throttling', '--disable-renderer-backgrounding',
-                          '--disable-backgrounding-occluded-windows'],
+                          '--disable-backgrounding-occluded-windows'] + list(LEAN_CHROME_FLAGS),
                          stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     else:
         webbrowser.open(url)

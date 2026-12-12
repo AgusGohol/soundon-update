@@ -14,8 +14,31 @@ import shutil
 
 PROFILE_CACHE_DIRS = ('Cache', 'Code Cache', 'GPUCache', 'DawnCache', 'DawnGraphiteCache', 'DawnWebGPUCache',
                       os.path.join('Service Worker', 'CacheStorage'), os.path.join('Service Worker', 'ScriptCache'))
-ROOT_CACHE_DIRS = ('GrShaderCache', 'ShaderCache', 'GraphiteDawnCache', 'component_crx_cache')
-KEEP_UPDATE_BACKUPS = 3
+ROOT_CACHE_DIRS = ('GrShaderCache', 'ShaderCache', 'GraphiteDawnCache', 'component_crx_cache',
+                   # Data komponen Chrome (model, daftar keamanan, kamus, dll.). Tidak berisi login;
+                   # dengan LEAN_CHROME_FLAGS Chrome tidak mengunduhnya lagi.
+                   'optimization_guide_model_store', 'OptimizationHints', 'OnDeviceHeadSuggestModel',
+                   'Safe Browsing', 'Crowd Deny', 'MEIPreload', 'hyphen-data', 'ZxcvbnData', 'SSLErrorAssistant',
+                   'FileTypePolicies', 'OriginTrials', 'Subresource Filter', 'TrustTokenKeyCommitments',
+                   'WidevineCdm', 'segmentation_platform', 'screen_ai', 'BrowserMetrics', 'Crashpad',
+                   'ClientSidePhishing', 'CertificateRevocation', 'PKIMetadata', 'FirstPartySetsPreloaded',
+                   'AutofillStates', 'CookieReadinessList', 'extensions_crx_cache', 'RecoveryImproved',
+                   'TpcdMetadata', 'PrivacySandboxAttestationsPreloaded', 'ProbabilisticRevealTokenRegistry',
+                   'commerce_heuristics', 'AmountExtractionHeuristicRegexes', 'Webstore Downloads')
+# Isi profil yang aman dihapus (bukan cookie / Local Storage / IndexedDB tempat login disimpan).
+PROFILE_EXTRA_DIRS = ('optimization_guide_hint_cache_store', 'optimization_guide_model_metadata_store',
+                      'Download Service', 'Feature Engagement Tracker', 'shared_proto_db', 'Safe Browsing Network',
+                      'BudgetDatabase', 'Site Characteristics Database', 'heavy_ad_intervention_opt_out.db')
+PROFILE_EXTRA_FILES = ('History', 'History-journal', 'Favicons', 'Favicons-journal', 'Top Sites',
+                       'Top Sites-journal', 'Visited Links', 'Shortcuts', 'Shortcuts-journal',
+                       'Network Action Predictor', 'Network Action Predictor-journal')
+# Opsi Chrome agar profil akun tetap kecil: cache dibatasi, tanpa unduhan komponen/model latar.
+LEAN_CHROME_FLAGS = ['--disk-cache-size=20971520', '--media-cache-size=10485760', '--disable-component-update',
+                     '--disable-background-networking', '--disable-sync', '--no-pings', '--disable-breakpad',
+                     '--disable-features=OptimizationGuideModelDownloading,OptimizationHintsFetching,'
+                     'OptimizationTargetPrediction,OptimizationHints,Translate,MediaRouter']
+KEEP_BAK = 5
+KEEP_UPDATE_BACKUPS = 2
 ENDPOINT_RE = re.compile(r'^endpoints_(.+)_(\d{8}-\d{6})\.json$')
 
 
@@ -60,8 +83,9 @@ def _cache_targets(user_data_dir):
     for sub in os.listdir(user_data_dir) if os.path.isdir(user_data_dir) else []:
         sp = os.path.join(user_data_dir, sub)
         if os.path.isdir(sp) and (sub == 'Default' or sub.startswith('Profile ')):
-            targets += [os.path.join(sp, d) for d in PROFILE_CACHE_DIRS]
-    return [t for t in targets if os.path.isdir(t)]
+            targets += [os.path.join(sp, d) for d in PROFILE_CACHE_DIRS + PROFILE_EXTRA_DIRS]
+            targets += [os.path.join(sp, f) for f in PROFILE_EXTRA_FILES]
+    return [t for t in targets if os.path.exists(t)]
 
 
 def _old_endpoints(base):
@@ -76,6 +100,12 @@ def _old_endpoints(base):
         items.sort()
         old += [p for _, p in items[:-1]]
     return old
+
+
+def _old_baks(base):
+    """Salinan pengaman accounts.json.*.bak: simpan KEEP_BAK terbaru."""
+    baks = sorted(glob.glob(os.path.join(base, 'accounts.json.*.bak')), key=lambda p: os.path.getmtime(p))
+    return baks[:-KEEP_BAK]
 
 
 def _old_update_backups(base):
@@ -95,7 +125,7 @@ def scan(base):
             res['chrome_running'] += 1
         else:
             res['chrome'] += n
-    res['diagnostics'] = sum(_size(p) for p in _old_endpoints(base))
+    res['diagnostics'] = sum(_size(p) for p in _old_endpoints(base)) + sum(_size(p) for p in _old_baks(base))
     res['updates'] = sum(_size(p) for p in _old_update_backups(base))
     return res
 
@@ -123,7 +153,7 @@ def clean(base, chrome=True, diagnostics=True, updates=True):
             for t in _cache_targets(prof):
                 freed += _remove(t)
     if diagnostics:
-        for p in _old_endpoints(base):
+        for p in _old_endpoints(base) + _old_baks(base):
             freed += _remove(p)
     if updates:
         for p in _old_update_backups(base):

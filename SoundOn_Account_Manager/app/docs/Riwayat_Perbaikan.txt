@@ -798,3 +798,12 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
 - Sekarang jendela langsung terbuka (tombol menampilkan "Membuka…"), ukuran folder dihitung di
   belakang dan muncul menyusul. Saat menghapus tampil keterangan bahwa prosesnya bisa beberapa menit.
 - File read-only di profil Chrome ikut terhapus; perhitungan ukuran lebih cepat di Windows.
+
+4.46.0: Hemat ruang untuk banyak akun.
+- Chrome akun dibuka dengan cache dibatasi (20 MB) dan tanpa unduhan komponen/model latar Chrome.
+- Setelah Sinkron / login otomatis (dan sekali sehari saat aplikasi dibuka), cache Chrome, riwayat
+  jelajah, dan data komponen di profil akun yang Chrome-nya tertutup dibersihkan otomatis.
+  Login SoundOn (cookie, Local Storage) tidak disentuh.
+- accounts.json disimpan tanpa spasi/indentasi (±2x lebih kecil, lebih cepat disimpan).
+- Cadangan harian dipadatkan (.json.gz, ±10-30x lebih kecil) dan disimpan 7 hari (dulu 30).
+- Salinan pengaman accounts.json.*.bak disimpan 5 terbaru; cadangan pembaruan aplikasi 2 terbaru.
