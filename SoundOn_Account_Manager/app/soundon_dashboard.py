@@ -52,7 +52,7 @@ import ui_theme as UI
 from date_picker import PeriodButton, MonthButton
 from ui_theme import (bg_of, BG, SIDE, PANEL, CARD, LINE, LINE_SOFT, HOVER, WHITE, DIM, MUTED, PURPLE, GREEN, RED, BLUE, AMBER,
                       FONT, RoundedPanel, RoundButton, icon_badge, avatar, pill, menu_button, ACCENTS)
-APP_VERSION='4.43.0'
+APP_VERSION='4.44.0'
 CATEGORY_FILE=os.path.join(BASE,'categories.json')
 INVENTORY_FILE=os.path.join(BASE,'phone_inventory.json')
 DEFAULT_CATEGORIES=['Indonesia','Negara Lain','Belum dikategorikan']
@@ -1026,6 +1026,7 @@ def _finish_sync(summary,error,auto):
     _set_sync_status(text)
     try:UI.save_settings(sync_last_date=date.today().isoformat(),sync_last_summary=text)
     except OSError:pass
+    if _login_queue:root.after(1500,_run_login_queue)
     if summary:
         # Akun yang belum berhasil disimpan agar bisa diulang (juga setelah aplikasi dibuka ulang).
         pending=[str(a['id']) for key in ('login','gagal','lewati') for a,_ in summary[key]]
@@ -1123,6 +1124,28 @@ def _sync_done_dialog(text,login_items):
         button(acts,'Buka akun yang perlu login',lambda:open_login_accounts(login_items)).pack(side='right',padx=6)
     button(acts,'Tutup',w.destroy,variant='ghost').pack(side='right',padx=(0,6))
 
+_login_queue=[]      # akun yang menunggu login otomatis (mis. ditambah saat sinkron berjalan)
+
+def queue_login(ids):
+    """Login otomatis akun-akun ini sekarang, atau setelah sinkron/login yang sedang berjalan selesai.
+    Mengembalikan teks singkat untuk pesan ke pengguna."""
+    ids=[str(i) for i in ids]
+    if not ids:return ''
+    if not chrome_path():return 'Chrome tidak ditemukan; login otomatis berjalan setelah Google Chrome terpasang.'
+    if _sync_state['running']:
+        for i in ids:
+            if i not in _login_queue:_login_queue.append(i)
+        return 'login otomatis dijalankan setelah proses yang sedang berjalan selesai'
+    try:start_login(ids)
+    except ValueError as exc:return str(exc)
+    return 'login otomatis dimulai'
+
+def _run_login_queue():
+    if _sync_state['running'] or not _login_queue:return
+    ids=list(_login_queue);_login_queue.clear()
+    try:start_login(ids)
+    except ValueError as exc:_set_sync_status('Login otomatis tidak dimulai: '+str(exc))
+
 def start_login(only_ids=None):
     """Login otomatis (email + kata sandi tersimpan) untuk akun SoundOn, satu per satu, di latar belakang.
     Akun yang sesinya masih aktif tidak diisi ulang. Dipanggil dari tampilan baru (thread Tk)."""
@@ -1165,6 +1188,7 @@ def _finish_login(summary,error):
     try:UI.save_settings(login_last_summary=text)
     except OSError:pass
     refresh()
+    if _login_queue:root.after(1500,_run_login_queue)
 
 def stop_sync():
     if _sync_state['running']:
@@ -3714,9 +3738,6 @@ def _web_upload_action(act,body):
         return _run_on_tk(go)
     raise ValueError('Aksi tidak dikenal.')
 
-def _web_login_rows(rows):
-    return [{k:r[k] for k in ('line','key','email','account_id','account_name','note','problem')} for r in rows]
-
 def _web_login_action(act,body):
     """Data login SoundOn: impor daftar, ubah per akun, hapus, dan jalankan login otomatis.
     Kata sandi hanya masuk ke sini (dari jendela tampilan baru di PC ini) dan tidak pernah dikirim balik."""
@@ -3724,29 +3745,38 @@ def _web_login_action(act,body):
         return [{'id':str(a['id']),'name':a.get('name','')} for a in soundon_list]
     if act in ('login_preview','login_import'):
         text=body.get('text')
-        if not isinstance(text,str) or not text.strip():raise ValueError('Tempel daftar data login lebih dulu.')
+        if not isinstance(text,str) or not text.strip():raise ValueError('Tempel daftar nama akun, email, dan kata sandi lebih dulu.')
         if len(text)>300_000:raise ValueError('Daftar terlalu besar (maksimal 300 KB).')
         def go():
-            accts=accounts()
-            rows=LS.parse_import(text,accts)
+            rows=LS.plan_import(text,accounts())
             if act=='login_preview':
-                return {'rows':_web_login_rows(rows),'accounts':accts}
-            pick=body.get('pick') or {}
-            if not isinstance(pick,dict):raise ValueError('Pilihan akun tidak valid.')
-            ids={a['id'] for a in accts};names={a['id']:a['name'] for a in accts}
-            for r in rows:
-                chosen=pick.get(str(r['line']))
-                if isinstance(chosen,str) and chosen in ids and r['email'] and r['password'] and len(r['password'])<=LS.MAX_FIELD:
-                    # Pilihan akun dari pengguna menggantikan hasil pencocokan nama (dan catatan baris ganda).
-                    r['account_id']=chosen;r['account_name']=names[chosen];r['problem']=''
-            final={}
-            for r in rows:
-                if r['account_id'] and not r['problem'] and r['password']:final[r['account_id']]=r
-            if not final:raise ValueError('Belum ada baris yang siap disimpan. Periksa baris bertanda merah.')
-            try:n=LS.set_many([(aid,r['email'],r['password']) for aid,r in final.items()])
-            except OSError as exc:raise ValueError('Data login tidak bisa disimpan: '+str(exc))
-            skipped=sum(1 for r in rows if r['problem'] or not r['account_id'])
-            return {'message':f'Data login {n} akun disimpan'+(f' · {skipped} baris dilewati' if skipped else ''),'saved':n}
+                return {'rows':[{k:r[k] for k in ('line','name','email','account_id','problem')} for r in rows]}
+            good=[r for r in rows if not r['problem']]
+            if not good:raise ValueError('Belum ada baris yang lengkap (nama akun, email, kata sandi).')
+            for r in good:LS.check_fields(r['email'],r['password'])
+            new=[r for r in good if not r['account_id']]
+            if new:
+                cat='Belum dikategorikan'
+                if cat not in categories:categories.append(cat);save_categories()
+                nid=max((int(a['id']) for a in ALL_ACCOUNTS if str(a['id']).isdigit()),default=0)
+                added=[]
+                for r in new:
+                    nid+=1;r['account_id']=str(nid)
+                    added.append({'id':nid,'name':r['name'],'category':cat,'phone_count':0,'artist_count':0,'song_count':0,
+                                  'records':[],'balance':0,'balance_updated':'','currency':'IDR','distributor':D.DEFAULT})
+                ALL_ACCOUNTS.extend(added)
+                try:persist()
+                except OSError:
+                    for a in added:ALL_ACCOUNTS.remove(a)
+                    _rebuild_views();raise
+                refresh()
+            try:LS.set_many([(r['account_id'],r['email'],r['password']) for r in good])
+            except OSError as exc:raise ValueError('Akun ditambahkan, tetapi data login tidak bisa disimpan: '+str(exc))
+            parts=[f'{len(new)} akun baru' if new else '',f'{len(good)-len(new)} akun diperbarui' if len(good)>len(new) else '']
+            note=queue_login([r['account_id'] for r in good])
+            skipped=len(rows)-len(good)
+            return {'message':' · '.join(p for p in parts if p)+(f' · {skipped} baris dilewati' if skipped else '')+(' · '+note if note else ''),
+                    'saved':len(good),'added':len(new)}
         return _run_on_tk(go)
     if act=='login_set':
         email=body.get('email');pw=body.get('password')
@@ -3756,7 +3786,8 @@ def _web_login_action(act,body):
             if not is_soundon(a):raise ValueError('Login otomatis hanya untuk akun SoundOn.')
             try:LS.set_login(a['id'],email,pw)
             except OSError as exc:raise ValueError('Data login tidak bisa disimpan: '+str(exc))
-            return {'message':f'Data login "{a["name"]}" disimpan.'}
+            note=queue_login([a['id']]) if body.get('login') else ''
+            return {'message':f'Data login "{a["name"]}" disimpan'+(' · '+note if note else '.')}
         return _run_on_tk(go)
     if act=='login_get_email':
         def go():
@@ -3837,6 +3868,13 @@ def _web_action(body):
         name=_web_text(body,'name',80);cat=_web_text(body,'category',40)
         dist=body.get('distributor') or ACTIVE_DIST[0]
         if dist not in D.names():raise ValueError('Distributor tidak dikenal.')
+        email=body.get('email') or '';pw=body.get('password') or ''
+        if not isinstance(email,str) or not isinstance(pw,str):raise ValueError('Email/kata sandi tidak valid.')
+        email=email.strip()
+        with_login=bool(email or pw)
+        if with_login:
+            if not D.is_auto(dist):raise ValueError('Login otomatis hanya untuk akun SoundOn.')
+            email=LS.check_fields(email,pw)
         def go():
             if cat not in categories:categories.append(cat);save_categories()
             nid=max((int(a['id']) for a in ALL_ACCOUNTS if str(a['id']).isdigit()),default=0)+1
@@ -3846,6 +3884,10 @@ def _web_action(body):
             except OSError:
                 ALL_ACCOUNTS.pop();_rebuild_views();raise
             refresh()
+            if with_login:
+                try:LS.set_login(nid,email,pw)
+                except OSError as exc:return {'message':f'Akun "{name}" ditambahkan (#{nid}), tetapi data login tidak tersimpan: {exc}','id':nid}
+                return {'message':f'Akun "{name}" ditambahkan (#{nid}) · '+queue_login([nid]),'id':nid,'login':True}
             return {'message':f'Akun "{name}" ditambahkan (#{nid}).','id':nid}
         return _run_on_tk(go)
     if act=='account_edit':

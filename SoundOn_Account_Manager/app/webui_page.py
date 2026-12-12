@@ -578,11 +578,13 @@ svg .ln.glow{filter:drop-shadow(0 4px 6px color-mix(in srgb,var(--c) 45%,transpa
 .lbox .tx{flex:1;min-width:0}.lbox .tx b{display:block;font-size:13.5px}
 .lbox .tx small{display:block;color:var(--muted);font-size:12px;overflow:hidden;text-overflow:ellipsis}
 .pwrow{display:flex;gap:8px}.pwrow input{flex:1}
-.lp-grid{display:grid;grid-template-columns:46px minmax(0,1.1fr) minmax(0,1.3fr) minmax(0,1.4fr) minmax(0,1fr);gap:10px;align-items:center}
-#liPrev .tr{padding:9px 12px}#liPrev select{width:100%;height:34px;border:1px solid var(--line);border-radius:10px;padding:0 8px;font:inherit;font-size:13px;background:#fff}
-#liPrev{max-height:320px;overflow:auto;margin-top:14px;border:1px solid var(--line);border-radius:14px}
+.lp-grid{display:grid;grid-template-columns:46px minmax(0,1.2fr) minmax(0,1.3fr);gap:12px;align-items:center}
+.lp-grid .nm{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.lp-grid .nm small{display:block;color:var(--muted);font-size:11.5px;font-weight:500}
+.lp-grid .err{color:var(--red);font-size:12.5px;font-weight:600}.lp-grid.bad b{color:var(--muted)}
+#liPrev .tr{padding:9px 12px}
+#liPrev{max-height:min(240px,30vh);overflow:auto;margin-top:14px;border:1px solid var(--line);border-radius:14px}
 .lirow{display:flex;gap:10px;align-items:center;margin-top:10px;flex-wrap:wrap}
-@media (max-width:700px){.lp-grid{grid-template-columns:34px minmax(0,1fr) minmax(0,1fr)}.lp-grid .c-key,.lp-grid .c-mail{display:none}}
+@media (max-width:700px){.lp-grid{grid-template-columns:30px minmax(0,1fr) minmax(0,1fr)}}
 .ed-tabs{margin:14px 0 4px}
 .ed-pane{display:none}
 .ed-pane.on{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px 16px;margin-top:14px;animation:fadein .25s ease both}
@@ -1452,7 +1454,7 @@ function openLoginEdit(a) {
     <div class="facts"><div><span>${ic('check', 15, 2)}</span>Disimpan terenkripsi di PC ini (pengaman Windows) dan hanya diketik ke formulir login SoundOn di Chrome akun ini.</div></div>
     <div class="ferr" id="leErr"></div>
     <div class="mact">${has ? `<button class="btn ghost" id="leDel" style="color:var(--red)">${ic('trash', 15, 2)}Hapus data login</button><span class="spacer"></span>` : ''}
-      <button class="btn ghost" id="leCancel">Batal</button><button class="btn primary" id="leSave">${ic('check', 15, 2)}Simpan</button></div>`);
+      <button class="btn ghost" id="leCancel">Batal</button><button class="btn primary" id="leSave">${ic('key', 15, 2)}Simpan & login</button></div>`);
   $('#leCancel').onclick = closeModal;
   $('#leShow').onclick = () => { const i = $('#lePw'); i.type = i.type === 'password' ? 'text' : 'password'; };
   if (has) post('/api/action', {action: 'login_get_email', id: a.id}).then(d => { if (!$('#leEmail').value) $('#leEmail').value = d.email || ''; }).catch(() => {});
@@ -1462,7 +1464,7 @@ function openLoginEdit(a) {
     const email = $('#leEmail').value.trim(), pw = $('#lePw').value;
     if (!email) { $('#leErr').textContent = 'Isi email SoundOn.'; return; }
     if (!pw) { $('#leErr').textContent = 'Isi kata sandi.'; return; }
-    try { await doAction({action: 'login_set', id: a.id, email, password: pw}, e.currentTarget, 'Menyimpan…'); closeModal(); afterLoginChange(); }
+    try { await doAction({action: 'login_set', id: a.id, email, password: pw, login: true}, e.currentTarget, 'Menyimpan…'); closeModal(); afterLoginChange(); }
     catch (x) { $('#leErr').textContent = x.message; }
   };
   const del = $('#leDel');
@@ -1472,80 +1474,63 @@ function openLoginEdit(a) {
     catch (x) { $('#leErr').textContent = x.message; }
   };
 }
-const LI_PW_PROBLEMS = ['kata sandi kosong', 'kata sandi terlalu panjang', 'email tidak ditemukan di baris ini'];
 function openLoginImport() {
   if (!needApp()) return;
-  const n = APP.logins || 0;
   openModal(`<div class="mh"><span class="badge" style="background:var(--accent-soft);color:var(--accent)">${ic('key', 18, 2)}</span>
-      <div><h3>Data login SoundOn</h3><p>${n ? n + ' akun sudah punya data login · impor untuk menambah atau mengganti' : 'Impor email + kata sandi banyak akun sekaligus'}</p></div></div>
+      <div><h3>Tambah akun & login</h3><p>Isi nama akun, email, dan kata sandi SoundOn — akun langsung masuk daftar lalu login sendiri</p></div></div>
     <div class="facts">
-      <div><span>${ic('check', 15, 2)}</span><p style="margin:0">Satu akun per baris: <b>nama akun</b> (atau ID / Account_12), <b>email</b>, <b>kata sandi</b>. Salin 3 kolom langsung dari Excel / Google Sheets, atau pisahkan dengan koma / titik koma.</p></div>
-      <div><span>${ic('check', 15, 2)}</span>Disimpan terenkripsi di PC ini dan hanya dipakai untuk login ke SoundOn. Kata sandi tidak ditampilkan lagi setelah disimpan.</div>
+      <div><span>${ic('check', 15, 2)}</span><p style="margin:0">Satu akun per baris: <b>nama akun</b>, <b>email</b>, <b>kata sandi</b>. Salin 3 kolom langsung dari Excel / Google Sheets, atau pisahkan dengan koma / titik koma.</p></div>
+      <div><span>${ic('check', 15, 2)}</span>Nama yang belum ada dibuat sebagai akun baru; nama yang sudah ada diganti data loginnya. Kata sandi disimpan terenkripsi di PC ini.</div>
     </div>
-    <label class="fld" style="margin-top:14px">Daftar data login<textarea id="liText" rows="7" spellcheck="false" autocomplete="off"
-      placeholder="James Lawrence Drulias Tiktok&#9;james@email.com&#9;kata-sandi&#10;Dian Maharani, dian@email.com, kata-sandi"></textarea></label>
+    <label class="fld" style="margin-top:14px">Daftar akun<textarea id="liText" rows="5" spellcheck="false" autocomplete="off"
+      placeholder="Jonathan Leslie Powers&#9;email@hotmail.com&#9;kata-sandi&#10;Coop John Jason, email@hotmail.com, kata-sandi"></textarea></label>
     <div class="lirow"><label class="btn ghost" style="cursor:pointer">${ic('folder', 15, 2)}Pilih berkas .csv / .txt<input type="file" id="liFile" accept=".csv,.txt,.tsv" hidden></label>
-      <small class="muted" id="liInfo"></small><span style="flex:1"></span>
-      <button class="btn primary" id="liCheck">${ic('eye', 15, 2)}Periksa daftar</button></div>
+      <small class="muted" id="liInfo"></small></div>
     <div id="liPrev" style="display:none"></div>
     <div class="ferr" id="liErr"></div>
-    <div class="mact" id="liAct" style="display:none"><small class="muted" id="liSum"></small><span class="spacer"></span>
-      <button class="btn ghost" id="liCancel">Batal</button><button class="btn primary" id="liSave">${ic('check', 15, 2)}Simpan</button></div>`);
+    <div class="mact"><small class="muted" id="liSum"></small><span class="spacer"></span>
+      <button class="btn ghost" id="liCancel">Batal</button><button class="btn primary" id="liSave" disabled>${ic('key', 15, 2)}Tambah & login</button></div>`);
   $('#modal').classList.add('wide');
-  let rows = null, accts = [];
+  let rows = [], seq = 0, timer = null;
   const text = () => $('#liText').value;
-  $('#liText').oninput = () => { rows = null; $('#liPrev').style.display = 'none'; $('#liAct').style.display = 'none'; };
+  const render = () => {
+    const ok = rows.filter(r => !r.problem), nw = ok.filter(r => !r.account_id).length;
+    if (!rows.length) { $('#liPrev').style.display = 'none'; $('#liSum').textContent = ''; }
+    else {
+      $('#liPrev').style.display = '';
+      $('#liPrev').innerHTML = `<div class="tr h lp-grid"><span>Baris</span><span>Nama akun</span><span>Email</span></div>` +
+        rows.map(r => `<div class="tr r lp-grid${r.problem ? ' bad' : ''}"><span class="muted">${r.line}</span>
+          <span class="nm" title="${esc(r.name)}"><b>${esc(r.name) || '<span class="muted">—</span>'}</b>
+            <small>${r.problem ? '' : r.account_id ? 'sudah ada · data login diganti' : 'akun baru'}</small></span>
+          <span class="nm" title="${esc(r.problem || r.email)}">${r.problem ? `<small class="err">${esc(r.problem)}</small>` : esc(r.email)}</span></div>`).join('');
+      const bad = rows.length - ok.length;
+      $('#liSum').textContent = ok.length ? `${nw ? nw + ' akun baru' : ''}${nw && ok.length > nw ? ' · ' : ''}${ok.length > nw ? (ok.length - nw) + ' sudah ada' : ''}${bad ? ' · ' + bad + ' baris dilewati' : ''}` : (bad ? bad + ' baris belum lengkap' : '');
+    }
+    $('#liSave').disabled = !ok.length;
+    $('#liSave').innerHTML = ic('key', 15, 2) + (ok.length ? `Tambah & login ${ok.length} akun` : 'Tambah & login');
+  };
+  const check = async () => {
+    const my = ++seq, t = text();
+    $('#liErr').textContent = '';
+    if (!t.trim()) { rows = []; render(); return; }
+    try {
+      const d = await post('/api/action', {action: 'login_preview', text: t});
+      if (my === seq) { rows = d.rows; render(); }
+    } catch (x) { if (my === seq) { rows = []; render(); $('#liErr').textContent = x.message; } }
+  };
+  $('#liText').oninput = () => { clearTimeout(timer); timer = setTimeout(check, 350); };
   $('#liFile').onchange = () => {
     const f = $('#liFile').files[0]; if (!f) return;
     if (f.size > 300000) { $('#liErr').textContent = 'Berkas terlalu besar (maksimal 300 KB).'; return; }
     const rd = new FileReader();
-    rd.onload = () => { $('#liText').value = String(rd.result || ''); $('#liInfo').textContent = f.name; $('#liText').oninput(); $('#liCheck').click(); };
+    rd.onload = () => { $('#liText').value = String(rd.result || ''); $('#liInfo').textContent = f.name; check(); };
     rd.readAsText(f);
-  };
-  const ready = r => r.email && !LI_PW_PROBLEMS.includes(r.problem) && r.pick;
-  const summarize = () => {
-    const last = {};
-    rows.forEach(r => { if (ready(r)) last[r.pick] = r.line; });
-    rows.forEach(r => r.dup = ready(r) && last[r.pick] !== r.line ? last[r.pick] : 0);
-    const ok = Object.keys(last).length, bad = rows.filter(r => !ready(r)).length;
-    rows.forEach(r => {
-      const el = document.querySelector(`#liPrev [data-st="${r.line}"]`); if (!el) return;
-      el.innerHTML = r.dup ? `<span class="chip neutral">Diganti baris ${r.dup}</span>`
-        : ready(r) ? `<span class="chip ${r.note === 'cocok sebagian' && r.pick === r.account_id ? 'warn' : 'up'}">${r.note === 'cocok sebagian' && r.pick === r.account_id ? 'Cek akunnya' : 'Siap'}</span>`
-        : `<span class="chip down" title="${esc(r.problem || 'pilih akunnya')}">${esc(LI_PW_PROBLEMS.includes(r.problem) ? r.problem : 'Pilih akunnya')}</span>`;
-    });
-    $('#liSum').textContent = `${ok} akun siap disimpan` + (bad ? ` · ${bad} baris dilewati` : '');
-    $('#liSave').disabled = !ok;
-    $('#liSave').innerHTML = ic('check', 15, 2) + (ok ? `Simpan ${ok} akun` : 'Simpan');
-  };
-  $('#liCheck').onclick = async e => {
-    $('#liErr').textContent = '';
-    if (!text().trim()) { $('#liErr').textContent = 'Tempel daftar atau pilih berkas lebih dulu.'; return; }
-    busy(e.currentTarget, true, 'Memeriksa…');
-    try {
-      const d = await post('/api/action', {action: 'login_preview', text: text()});
-      rows = d.rows; accts = d.accounts;
-      rows.forEach(r => r.pick = r.problem && !LI_PW_PROBLEMS.includes(r.problem) && !r.account_id ? '' : (r.account_id || ''));
-      if (!rows.length) { $('#liErr').textContent = 'Tidak ada baris data login yang terbaca.'; return; }
-      const opts = sel => `<option value="">— pilih akun —</option>` + accts.map(a => `<option value="${esc(a.id)}" ${a.id === sel ? 'selected' : ''}>${esc(a.name)} · #${esc(a.id)}</option>`).join('');
-      $('#liPrev').innerHTML = `<div class="tr h lp-grid"><span>Baris</span><span class="c-key">Di daftar</span><span class="c-mail">Email</span><span>Akun SoundOn</span><span>Status</span></div>` +
-        rows.map(r => `<div class="tr r lp-grid"><span class="muted">${r.line}</span>
-          <span class="c-key" title="${esc(r.key)}" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.key) || '<span class="muted">—</span>'}</span>
-          <span class="c-mail" title="${esc(r.email)}" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${esc(r.email) || '<span class="muted">—</span>'}</span>
-          <span>${r.email && !LI_PW_PROBLEMS.includes(r.problem) ? `<select data-l="${r.line}">${opts(r.pick)}</select>` : '<span class="muted">—</span>'}</span>
-          <span data-st="${r.line}"></span></div>`).join('');
-      $('#liPrev').style.display = ''; $('#liAct').style.display = '';
-      $('#liPrev').querySelectorAll('select').forEach(sel => sel.onchange = () => { rows.find(r => r.line === +sel.dataset.l).pick = sel.value; summarize(); });
-      summarize();
-    } catch (x) { $('#liErr').textContent = x.message; }
-    finally { busy(e.currentTarget, false); }
   };
   $('#liCancel').onclick = closeModal;
   $('#liSave').onclick = async e => {
     $('#liErr').textContent = '';
-    const pick = {};
-    rows.forEach(r => { if (ready(r)) pick[r.line] = r.pick; });
-    try { await doAction({action: 'login_import', text: text(), pick}, e.currentTarget, 'Menyimpan…'); closeModal(); afterLoginChange(); }
+    clearTimeout(timer);
+    try { await doAction({action: 'login_import', text: text()}, e.currentTarget, 'Menyimpan…'); closeModal(); STAMP = null; afterLoginChange(); }
     catch (x) { $('#liErr').textContent = x.message; }
   };
   setTimeout(() => $('#liText').focus(), 60);
@@ -2461,21 +2446,40 @@ function openAddModal() {
       </div>
       <label class="fld" style="display:none">Nama kategori baru<input id="adCatNew" maxlength="40" autocomplete="off"></label>
     </div>
-    <div class="facts"><div><span>${ic('check', 15, 2)}</span>Akun SoundOn: setelah ditambah, buka Chrome akunnya lalu login sekali. Setelah itu Sinkron membaca datanya otomatis.</div></div>
+    <div class="form" id="adLogin" style="margin-top:12px">
+      <div class="g2">
+        <label class="fld">Email SoundOn<input id="adEmail" type="email" maxlength="254" autocomplete="off" spellcheck="false" placeholder="opsional"></label>
+        <label class="fld">Kata sandi<span class="pwrow"><input id="adPw" type="password" maxlength="254" autocomplete="new-password" placeholder="opsional"><button class="btn ghost" id="adShow" type="button">${ic('eye', 15, 2)}</button></span></label>
+      </div>
+    </div>
+    <div class="facts"><div><span>${ic('check', 15, 2)}</span><span id="adNote" style="color:inherit;margin:0">Isi email + kata sandi SoundOn agar akun langsung login sendiri setelah ditambahkan.</span></div></div>
     <div class="ferr" id="adErr"></div>
     <div class="mact"><button class="btn ghost" id="adCancel">Batal</button>
       <button class="btn primary" id="adGo">${ic('plus', 15, 2)}Tambah akun</button></div>`);
   wireCat('#adCat', '#adCatNew');
   $('#adName').focus();
   $('#adCancel').onclick = closeModal;
+  $('#adShow').onclick = () => { const i = $('#adPw'); i.type = i.type === 'password' ? 'text' : 'password'; };
+  const syncDist = () => {
+    const so = $('#adDist').value === 'SoundOn';
+    $('#adLogin').style.display = so ? '' : 'none';
+    $('#adNote').textContent = so ? 'Isi email + kata sandi SoundOn agar akun langsung login sendiri setelah ditambahkan.'
+      : 'Login otomatis hanya untuk akun SoundOn; akun ini diisi manual.';
+  };
+  $('#adDist').onchange = syncDist; syncDist();
   const submit = async () => {
     const btn = $('#adGo'), name = $('#adName').value.trim(), cat = catValue('#adCat', '#adCatNew'), dist = $('#adDist').value;
+    const email = dist === 'SoundOn' ? $('#adEmail').value.trim() : '', pw = dist === 'SoundOn' ? $('#adPw').value : '';
     if (!name) { $('#adErr').textContent = 'Nama akun wajib diisi.'; $('#adName').focus(); return; }
     if (!cat) { $('#adErr').textContent = 'Isi nama kategori baru.'; $('#adCatNew').focus(); return; }
+    if ((email || pw) && !(email && pw)) { $('#adErr').textContent = email ? 'Isi kata sandi juga, atau kosongkan email.' : 'Isi email juga, atau kosongkan kata sandi.'; return; }
     $('#adErr').textContent = '';
     try {
-      const d = await doAction({action: 'account_add', name, category: cat, distributor: dist}, btn, 'Menyimpan…');
-      if (dist === 'SoundOn' && d.id !== undefined) {
+      const body = {action: 'account_add', name, category: cat, distributor: dist};
+      if (email) { body.email = email; body.password = pw; }
+      const d = await doAction(body, btn, 'Menyimpan…');
+      if (d.login) closeModal();
+      else if (dist === 'SoundOn' && d.id !== undefined) {
         openModal(`<div class="mh"><span class="badge" style="background:var(--green-soft);color:var(--green)">${ic('check', 18, 2)}</span>
           <div><h3>Akun ditambahkan</h3><p>${esc(name)} · #${esc(d.id)}</p></div></div>
           <p style="color:var(--ink2);margin:16px 0 0">Langkah berikutnya: buka Chrome akun ini lalu login ke SoundOn sekali. Setelah itu klik <b>Sinkron akun ini</b>.</p>
@@ -3360,7 +3364,7 @@ async function init() {
   initUpload();
   $('#akAdd').innerHTML = ic('plus', 16, 2) + 'Tambah akun';
   $('#akAdd').onclick = openAddModal;
-  $('#akLogin').innerHTML = ic('key', 16, 2) + 'Data login';
+  $('#akLogin').innerHTML = ic('key', 16, 2) + 'Tambah & login';
   $('#akLogin').onclick = openLoginImport;
   $('#akLoginAll').innerHTML = ic('sync', 16, 2) + 'Login semua';
   $('#akLoginAll').onclick = openLoginAllModal;

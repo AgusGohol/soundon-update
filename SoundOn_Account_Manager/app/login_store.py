@@ -290,8 +290,9 @@ def _split_line(line):
     return tokens
 
 
-def match_account(key, accounts):
-    """Cocokkan nama/ID/Account_N ke akun. Mengembalikan (akun, catatan) atau (None, alasan)."""
+def match_account(key, accounts, strict=False):
+    """Cocokkan nama/ID/Account_N ke akun. Mengembalikan (akun, catatan) atau (None, alasan).
+    strict=True: hanya nama persis (huruf besar/kecil & spasi diabaikan) atau ID; tanpa cocok sebagian."""
     key = (key or '').strip()
     if not key:
         return None, 'nama akun kosong'
@@ -310,7 +311,7 @@ def match_account(key, accounts):
     hit = [a for a in accounts if _norm(a.get('name')) == nk] if nk else []
     if len(hit) == 1:
         return hit[0], ''
-    if len(nk) >= 4:
+    if len(nk) >= 4 and not strict:
         hit = [a for a in accounts if nk in _norm(a.get('name'))]
         if len(hit) == 1:
             return hit[0], 'cocok sebagian'
@@ -379,4 +380,38 @@ def parse_import(text, accounts):
         if len(group) > 1:
             for r in group[:-1]:
                 r['problem'] = r['problem'] or 'akun ini muncul lagi di baris %d (yang terakhir dipakai)' % group[-1]['line']
+    return rows
+
+
+def plan_import(text, accounts):
+    """Rencana "tambah & login": setiap baris (nama akun, email, kata sandi) menjadi satu akun.
+    Nama yang sudah ada (persis) -> data loginnya diganti; nama baru -> akun baru dibuat.
+    Mengembalikan [{line, name, email, password, account_id (None = akun baru), problem}];
+    bila nama yang sama muncul lagi, baris terakhir yang dipakai (baris sebelumnya diberi problem)."""
+    rows = []
+    for r in parse_import(text, []):          # baca kolom saja; pencocokan dilakukan di bawah
+        name = ' '.join((r['key'] or '').split())
+        if not name and r['email']:
+            name = r['email'].split('@', 1)[0]
+        row = {'line': r['line'], 'name': name[:80], 'email': r['email'], 'password': r['password'],
+               'account_id': None, 'problem': r['problem'] if r['problem'] in (
+                   'kata sandi kosong', 'kata sandi terlalu panjang', 'email tidak ditemukan di baris ini') else ''}
+        if not row['problem'] and len(name) > 80:
+            row['problem'] = 'nama akun terlalu panjang (maks. 80 huruf)'
+        if not row['problem']:
+            acc, why = match_account(name, accounts, strict=True)
+            if acc is not None:
+                row['account_id'] = str(acc.get('id'))
+                row['name'] = acc.get('name', name)
+            elif 'dipakai' in why:
+                row['problem'] = why
+        rows.append(row)
+    last = {}
+    for r in rows:
+        if not r['problem']:
+            last[r['account_id'] or 'new:' + r['name'].lower()] = r['line']
+    for r in rows:
+        k = r['account_id'] or 'new:' + r['name'].lower()
+        if not r['problem'] and last.get(k) != r['line']:
+            r['problem'] = 'nama ini muncul lagi di baris %d (yang terakhir dipakai)' % last[k]
     return rows

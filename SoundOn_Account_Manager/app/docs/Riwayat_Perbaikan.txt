@@ -773,3 +773,11 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
 - Akun yang ditolak SoundOn (email/kata sandi salah) tidak dicoba ulang dalam sinkron yang sama agar tidak terkunci;
   alasannya tampil di rincian akun ("Login otomatis gagal") dan di riwayat sinkron.
 - Rincian akun: kotak "Data login" untuk mengatur, mengubah, menghapus, atau "Login sekarang" per akun.
+
+4.44.0: Tambah akun + login sekaligus.
+- Akun > "Tambah & login": tempel daftar nama akun, email, kata sandi. Nama yang belum ada langsung
+  dibuat sebagai akun baru (kategori "Belum dikategorikan"), lalu semua akun login otomatis.
+- Pratinjau tampil sendiri saat menempel (tanpa kolom pilih akun & status); kata sandi tidak ditampilkan.
+- Jendela Tambah akun punya kolom Email + Kata sandi SoundOn: akun langsung login setelah ditambah.
+- Ubah data login akun kini "Simpan & login".
+- Kalau sinkron/login sedang berjalan, login akun baru diantre dan dijalankan otomatis sesudahnya.
