@@ -5,10 +5,20 @@ memasang *.py di folder app/. Tidak memuat apa pun dari internet: font sistem, i
 """
 
 PAGE = r'''<!doctype html>
-<html lang="id">
+<html lang="id" data-theme-pref="__THEME__">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<script>
+(function () {
+  var pref = document.documentElement.getAttribute('data-theme-pref');
+  if (pref !== 'dark' && pref !== 'light' && pref !== 'system') pref = 'light';
+  var mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+  var dark = pref === 'dark' || (pref === 'system' && mq && mq.matches);
+  document.documentElement.setAttribute('data-theme', dark ? 'dark' : 'light');
+})();
+</script>
 <title>Dashboard Distributor</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg width=%2240%22 height=%2240%22 viewBox=%220 0 40 40%22 aria-hidden=%22true%22%3E%3Cdefs%3E%3ClinearGradient id=%22lgo%22 x1=%220%22 y1=%220%22 x2=%221%22 y2=%221%22%3E%3Cstop offset=%220%22 stop-color=%22%238f9cff%22/%3E%3Cstop offset=%22.55%22 stop-color=%22%235a5ff0%22/%3E%3Cstop offset=%221%22 stop-color=%22%2317b7a6%22/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width=%2240%22 height=%2240%22 rx=%2212%22 fill=%22url%28%23lgo%29%22/%3E%3Cpath d=%22M0 12A12 12 0 0 1 12 0h16a12 12 0 0 1 12 12v5H0z%22 fill=%22%23fff%22 opacity=%22.16%22/%3E%3Cg fill=%22%23fff%22%3E%3Crect x=%228.5%22 y=%2216.5%22 width=%223.2%22 height=%227%22 rx=%221.6%22/%3E%3Crect x=%2213.9%22 y=%2212.5%22 width=%223.2%22 height=%2215%22 rx=%221.6%22/%3E%3Crect x=%2219.3%22 y=%228.5%22 width=%223.2%22 height=%2223%22 rx=%221.6%22/%3E%3Crect x=%2224.7%22 y=%2213.5%22 width=%223.2%22 height=%2213%22 rx=%221.6%22/%3E%3Crect x=%2230.1%22 y=%2217.5%22 width=%223.2%22 height=%225%22 rx=%221.6%22/%3E%3C/g%3E%3C/svg%3E">
 <style>
@@ -17,7 +27,7 @@ PAGE = r'''<!doctype html>
   --ink:#141a33; --ink2:#3a4166; --dim:#5b6283; --muted:#9298b5;
   --accent:#4f5fe6; --accent2:#6f7ff0; --accent-soft:#e8ebfd; --accent-ink:#2c37b8;
   --green:#16a368; --green-soft:#e1f5ec; --red:#e5484d; --red-soft:#fde8e9; --amber:#e39a1f; --amber-soft:#fdf1dc;
-  --blue:#3b82f6; --teal:#14b8a6;
+  --blue:#3b82f6; --teal:#14b8a6; --amber-ink:#a86a06; --red-ink:#b4232a; --red-ink2:#9b1c22;
   --side:#1d2760; --side2:#26327a; --side-ink:#f1f3ff; --side-dim:#aab3df; --side-muted:#7480b8;
   --shadow:0 1px 2px rgba(22,28,66,.05), 0 8px 24px -12px rgba(22,28,66,.16);
   --shadow-hi:0 2px 4px rgba(22,28,66,.06), 0 18px 36px -16px rgba(22,28,66,.28);
@@ -88,7 +98,7 @@ h1 em{font-family:var(--serif);font-style:italic;font-weight:400;color:var(--acc
 .chip.up{background:var(--green-soft);color:var(--green)}
 .chip.down{background:var(--red-soft);color:var(--red)}
 .chip.neutral{background:var(--soft2);color:var(--dim)}
-.chip.warn{background:var(--amber-soft);color:#a86a06}
+.chip.warn{background:var(--amber-soft);color:var(--amber-ink)}
 
 .grid{display:grid;gap:18px}
 .kpis{grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:28px}
@@ -109,7 +119,7 @@ h1 em{font-family:var(--serif);font-style:italic;font-weight:400;color:var(--acc
 .link:hover{text-decoration:underline}
 
 /* account cards */
-.accs{grid-template-columns:repeat(auto-fill,minmax(270px,1fr));margin-bottom:12px}
+.accs{grid-template-columns:repeat(auto-fill,minmax(250px,1fr));margin-bottom:12px}
 .acc{padding:18px;cursor:pointer;transition:transform .15s,box-shadow .15s;display:flex;flex-direction:column}
 .acc:hover{transform:translateY(-3px);box-shadow:var(--shadow-hi)}
 .acc .top{display:flex;align-items:center;gap:12px}
@@ -173,7 +183,7 @@ h1 em{font-family:var(--serif);font-style:italic;font-weight:400;color:var(--acc
 .toast.show{opacity:1;transform:translate(-50%,0)}
 .skel{background:linear-gradient(90deg,var(--soft) 0%,var(--soft2) 50%,var(--soft) 100%);background-size:200% 100%;animation:sk 1.2s infinite;border-radius:10px}
 @keyframes sk{to{background-position:-200% 0}}
-.err{background:var(--red-soft);color:#9b1c22;border-radius:14px;padding:12px 16px;margin-bottom:18px;display:none}
+.err{background:var(--red-soft);color:var(--red-ink2);border-radius:14px;padding:12px 16px;margin-bottom:18px;display:none}
 .fade{animation:fade .35s ease both}
 @keyframes fade{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}
 
@@ -305,7 +315,7 @@ h1 em{font-family:var(--serif);font-style:italic;font-weight:400;color:var(--acc
 /* ---------- aksi (4.39.0): sinkron, unggah, tambah/edit akun */
 .btn.ghost{background:var(--soft);box-shadow:none}
 .btn.ghost:hover{background:var(--soft2);box-shadow:none}
-.btn.danger{background:var(--red-soft);color:#b4232a;box-shadow:none}
+.btn.danger{background:var(--red-soft);color:var(--red-ink);box-shadow:none}
 .btn:disabled{opacity:.55;pointer-events:none}
 .btn .spin{animation:spin 1s linear infinite;display:inline-flex}
 @keyframes spin{to{transform:rotate(360deg)}}
@@ -313,7 +323,7 @@ h1 em{font-family:var(--serif);font-style:italic;font-weight:400;color:var(--acc
 .syncbar.show{display:flex}
 .syncbar .sbic{width:40px;height:40px;border-radius:13px;display:grid;place-items:center;flex:none;background:var(--accent-soft);color:var(--accent)}
 .syncbar.done .sbic{background:var(--green-soft);color:var(--green)}
-.syncbar.warn .sbic{background:var(--amber-soft);color:#a86a06}
+.syncbar.warn .sbic{background:var(--amber-soft);color:var(--amber-ink)}
 .syncbar .sbt{flex:1;min-width:220px}
 .syncbar .sbt b{display:block;font-size:14px}
 .syncbar .sbt small{color:var(--muted);font-size:12.5px}
@@ -337,7 +347,7 @@ h1 em{font-family:var(--serif);font-style:italic;font-weight:400;color:var(--acc
 .rsopt{display:flex;gap:12px;align-items:flex-start;padding:14px 16px;border:1.5px solid var(--line);border-radius:14px;cursor:pointer;transition:border-color .2s,background .2s}
 .rsopt input{margin-top:3px;accent-color:#d23a3a}.rsopt b{display:block;font-size:14px}
 .rsopt small{display:block;color:var(--dim);font-size:12.5px;line-height:1.45;margin-top:3px}
-.rsopt em{display:inline-block;margin-top:6px;font-style:normal;font-size:12px;font-weight:600;color:#b4232a}
+.rsopt em{display:inline-block;margin-top:6px;font-style:normal;font-size:12px;font-weight:600;color:var(--red-ink)}
 .rsopt.on{border-color:#e48888;background:var(--red-soft)}
 .mact{display:flex;justify-content:flex-end;align-items:center;gap:10px;margin-top:8px;flex-wrap:wrap}
 .mact .spacer{flex:1}
@@ -531,7 +541,7 @@ svg .ln.glow{filter:drop-shadow(0 4px 6px color-mix(in srgb,var(--c) 45%,transpa
 .upnow{display:flex;align-items:center;gap:16px;padding:16px 18px;margin-bottom:18px;overflow:hidden}
 .upnow .unic{width:48px;height:48px;border-radius:16px;display:grid;place-items:center;flex:none;background:var(--accent-soft);color:var(--accent)}
 .upnow.busy .unic{background:linear-gradient(135deg,var(--accent),#8b5cf6);color:#fff;box-shadow:0 10px 24px -10px rgba(79,95,230,.8)}
-.upnow.paused .unic{background:var(--amber-soft);color:#a86a06}
+.upnow.paused .unic{background:var(--amber-soft);color:var(--amber-ink)}
 .upnow .unt{flex:1;min-width:0}
 .upnow .unt b{display:block;font-size:15.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .upnow .unt small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -561,7 +571,7 @@ svg .ln.glow{filter:drop-shadow(0 4px 6px color-mix(in srgb,var(--c) 45%,transpa
 .st.busy{background:var(--accent-soft);color:var(--accent-ink)}
 .st.review{background:var(--green-soft);color:var(--green)}
 .st.sent{background:#dcf5f1;color:#0f8a7c}
-.st.attention{background:var(--amber-soft);color:#a86a06}
+.st.attention{background:var(--amber-soft);color:var(--amber-ink)}
 .st.other{background:var(--soft2);color:var(--dim)}
 .iconbtn.play{color:var(--accent)}
 .iconbtn.play:hover{background:var(--accent);color:#fff}
@@ -570,7 +580,7 @@ svg .ln.glow{filter:drop-shadow(0 4px 6px color-mix(in srgb,var(--c) 45%,transpa
 .logbox .ln span{color:var(--muted);font-variant-numeric:tabular-nums}
 .logbox .ln p{margin:0;word-break:break-word}
 .logbox .ln.go p{font-weight:650;color:var(--accent-ink)}
-.logbox .ln.bad p{color:#a86a06}
+.logbox .ln.bad p{color:var(--amber-ink)}
 .logbox .ln.ok p{color:var(--green)}
 .up-log .ph{display:flex;align-items:flex-start;justify-content:space-between}
 .set .num2{width:74px;height:34px;border:1px solid var(--line);border-radius:10px;text-align:center;font:inherit;font-weight:650;background:rgba(255,255,255,.85)}
@@ -604,6 +614,84 @@ svg .ln.glow{filter:drop-shadow(0 4px 6px color-mix(in srgb,var(--c) 45%,transpa
 @media (max-width:1180px){.up-main{grid-template-columns:1fr}}
 @media (max-width:720px){.ed-pane.on{grid-template-columns:1fr}.uq{grid-template-columns:40px minmax(0,1fr) auto}.uq .stc{display:none}}
 .st .spin{animation:spin 1s linear infinite;display:inline-flex}
+/* ---------- 4.48.0: mode gelap */
+:root{color-scheme:light}
+html[data-theme=dark]{color-scheme:dark;
+  --bg:#0b0e1c; --panel:#161a30; --soft:#1b2040; --soft2:#232948; --line:#2b3156; --line2:#232846;
+  --ink:#eef0ff; --ink2:#cdd1ee; --dim:#a7add0; --muted:#7f86ab;
+  --accent:#8794ff; --accent2:#a1acff; --accent-soft:rgba(135,148,255,.17); --accent-ink:#c0c7ff;
+  --green:#3fd394; --green-soft:rgba(63,211,148,.15); --red:#ff6d72; --red-soft:rgba(255,109,114,.15);
+  --amber:#f3b648; --amber-soft:rgba(243,182,72,.16); --amber-ink:#f6c46b; --red-ink:#ff9195; --red-ink2:#ffb0b3;
+  --shadow:0 1px 2px rgba(0,0,0,.35), 0 8px 24px -12px rgba(0,0,0,.6);
+  --shadow-hi:0 2px 4px rgba(0,0,0,.4), 0 18px 36px -16px rgba(0,0,0,.7);
+  --glass:rgba(26,31,60,.55); --glass2:rgba(30,36,70,.72); --glass-line:rgba(255,255,255,.09)}
+html[data-theme=dark] body{background:#0a0d1a}
+html[data-theme=dark] .bgfx i{opacity:.34}
+html[data-theme=dark] .bgfx i:nth-child(1){background:#3c47c9}
+html[data-theme=dark] .bgfx i:nth-child(2){background:#0f7f76}
+html[data-theme=dark] .bgfx i:nth-child(3){background:#7a3a64}
+html[data-theme=dark] .bgfx i:nth-child(4){background:#5b2c9e}
+html[data-theme=dark] .bgfx i:nth-child(5){background:#24358f}
+html[data-theme=dark] .card,html[data-theme=dark] .crumb,html[data-theme=dark] .ctl:not(.flat),html[data-theme=dark] .btn:not(.primary):not(.danger){
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08),inset 0 0 22px rgba(255,255,255,.02),0 1px 2px rgba(0,0,0,.3),0 22px 44px -24px rgba(0,0,0,.75)}
+html[data-theme=dark] .card:hover{box-shadow:inset 0 1px 0 rgba(255,255,255,.11),0 1px 2px rgba(0,0,0,.3),0 28px 52px -24px rgba(0,0,0,.85)}
+html[data-theme=dark] .card::before{background:radial-gradient(560px circle at var(--mx,18%) var(--my,-12%),rgba(150,165,255,.10),rgba(150,165,255,0) 44%),
+  linear-gradient(160deg,rgba(255,255,255,.05) 0%,rgba(255,255,255,0) 34%)}
+html[data-theme=dark] .card::after{background:linear-gradient(140deg,rgba(255,255,255,.22),rgba(255,255,255,.04) 28%,rgba(255,255,255,0) 52%,rgba(255,255,255,.03) 78%,rgba(255,255,255,.14))}
+html[data-theme=dark] .side{background:radial-gradient(130% 55% at 0% 0%,rgba(120,135,255,.20),rgba(120,135,255,0) 62%),
+  radial-gradient(90% 40% at 100% 100%,rgba(20,184,166,.12),rgba(20,184,166,0) 60%),
+  linear-gradient(180deg,rgba(22,27,58,.92) 0%,rgba(16,20,44,.94) 60%,rgba(12,15,34,.96) 100%);
+  border-color:rgba(255,255,255,.07)}
+html[data-theme=dark] .nav .pill{background:linear-gradient(180deg,rgba(135,148,255,.32),rgba(135,148,255,.2));box-shadow:inset 0 1px 0 rgba(255,255,255,.16),0 10px 22px -12px rgba(0,0,0,.8)}
+html[data-theme=dark] .nav button.on{color:#fff}
+html[data-theme=dark] .seg,html[data-theme=dark] .search,html[data-theme=dark] .ctl.flat,html[data-theme=dark] .pagetabs{background:rgba(255,255,255,.05);border-color:rgba(255,255,255,.08)}
+html[data-theme=dark] .seg button.on,html[data-theme=dark] .pagetabs a.on{background:rgba(135,148,255,.24);color:var(--ink);box-shadow:inset 0 1px 0 rgba(255,255,255,.1)}
+html[data-theme=dark] .ctl.flat select,html[data-theme=dark] .ctl select,html[data-theme=dark] .fld input,html[data-theme=dark] .fld select,
+html[data-theme=dark] .fld textarea,html[data-theme=dark] .stepper input,html[data-theme=dark] .set .num2{background:rgba(9,12,28,.55);color:var(--ink);border-color:var(--line)}
+html[data-theme=dark] select option{background:#161a30;color:var(--ink)}
+html[data-theme=dark] .stepper button{background:rgba(255,255,255,.08)}
+html[data-theme=dark] .tr.r:hover,html[data-theme=dark] .nt:hover,html[data-theme=dark] .og .li:hover,html[data-theme=dark] .uq:hover{background:rgba(255,255,255,.05)}
+html[data-theme=dark] .tr.h{border-bottom-color:rgba(255,255,255,.08)}
+html[data-theme=dark] .tr.r,html[data-theme=dark] .uq{border-bottom-color:rgba(255,255,255,.05)}
+html[data-theme=dark] .iconbtn:hover{background:rgba(255,255,255,.09)}
+html[data-theme=dark] .invbox,html[data-theme=dark] .og .mets div,html[data-theme=dark] .inctile,html[data-theme=dark] .uq .rep,html[data-theme=dark] .checklist{background:rgba(255,255,255,.04);border-color:rgba(255,255,255,.08)}
+html[data-theme=dark] .uq .art .src{background:#232948}
+html[data-theme=dark] .modal{background:rgba(22,26,48,.86);border-color:rgba(255,255,255,.08)}
+html[data-theme=dark] .veil{background:rgba(2,4,12,.5)}
+html[data-theme=dark] .toast,html[data-theme=dark] .tip{background:rgba(40,46,84,.94);border:1px solid rgba(255,255,255,.08)}
+html[data-theme=dark] .hr thead th,html[data-theme=dark] .hr thead th:first-child{background:#1b2040}
+html[data-theme=dark] .hr td.tot,html[data-theme=dark] .hr th.tot{background:rgba(255,255,255,.03)}
+html[data-theme=dark] .hr tbody tr:hover td{background:rgba(255,255,255,.05)}
+html[data-theme=dark] .hr tfoot td,html[data-theme=dark] .hr tfoot td:first-child{background:#20264a}
+html[data-theme=dark] .hr td.na{color:#4a5178}
+html[data-theme=dark] .sw i{background:#343b63}
+html[data-theme=dark] .hbar{background:rgba(255,255,255,.07)}
+html[data-theme=dark] .main::-webkit-scrollbar-thumb{background:rgba(160,170,220,.25)}
+html[data-theme=dark] .st.wait{background:rgba(59,130,246,.16);color:#8db8ff}
+html[data-theme=dark] .st.sent{background:rgba(20,184,166,.16);color:#5fe0cf}
+html[data-theme=dark] .note2{background:rgba(135,148,255,.08);border-color:rgba(135,148,255,.16)}
+html[data-theme=dark] .badge{box-shadow:inset 0 1px 0 rgba(255,255,255,.08);background:color-mix(in srgb,currentColor 18%,transparent)!important}
+html[data-theme=dark] .skel{background:linear-gradient(90deg,rgba(255,255,255,.04),rgba(255,255,255,.09),rgba(255,255,255,.04));background-size:200% 100%}
+html[data-theme=dark] svg [stroke="#eef0f7"],html[data-theme=dark] svg [stroke="#eceef8"]{stroke:rgba(255,255,255,.08)}
+html[data-theme=dark] svg [stroke="#c9cee6"]{stroke:rgba(255,255,255,.25)}
+html[data-theme=dark] svg [fill="#9298b5"]{fill:var(--muted)}
+html[data-theme=dark] svg circle[fill="#fff"]{fill:var(--panel)}
+html[data-theme=dark] .chart .hit:hover{fill:rgba(135,148,255,.08)}
+/* tombol tema */
+#themeBtn{width:40px;padding:0;justify-content:center}
+#themeBtn svg{transition:transform .5s var(--spring)}
+#themeBtn:hover svg{transform:rotate(-20deg) scale(1.08)}
+html.theming,html.theming *,html.theming *::before,html.theming *::after{transition:background-color .35s ease,color .35s ease,border-color .35s ease,fill .35s ease,stroke .35s ease!important}
+.thopts{display:inline-flex}
+/* 4.48.0: KPI 5 kolom (saldo Rupiah + Dolar) */
+.kpis.k5{grid-template-columns:repeat(5,minmax(0,1fr))}
+.acc{container-type:inline-size}
+.ring svg{width:100%;height:100%}
+.stat span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@container (max-width:290px){.acc .mid{gap:12px}.acc .ring{width:78px;height:78px}.acc .ring .c b{font-size:16px}.acc .stat{font-size:12.5px;gap:6px}.acc .stat b{max-width:96px}}
+@media (max-width:1380px){.kpis.k5{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:820px){.kpis.k5{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:520px){.kpis.k5{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -637,6 +725,7 @@ svg .ln.glow{filter:drop-shadow(0 4px 6px color-mix(in srgb,var(--c) 45%,transpa
       <div class="live"><span class="dot"></span><span id="liveText">Memuat data…</span></div>
       <div class="spacer"></div>
       <label class="ctl" id="monthCtl">Bulan <select id="month"></select></label>
+      <button class="btn" id="themeBtn" title="Ganti mode terang / gelap" aria-label="Ganti mode terang / gelap"></button>
       <button class="btn" id="reload" title="Muat ulang data"></button>
       <button class="btn" id="upBtn" title="Buka Studio unggah"></button>
       <button class="btn primary" id="syncBtn" title="Sinkron data dari SoundOn"></button>
@@ -654,7 +743,7 @@ svg .ln.glow{filter:drop-shadow(0 4px 6px color-mix(in srgb,var(--c) 45%,transpa
       <div id="heroChips" style="display:flex;gap:8px;flex-wrap:wrap"></div>
     </section>
 
-    <section class="grid kpis" id="kpis"></section>
+    <section class="grid kpis k5" id="kpis"></section>
 
     <div class="sechead">
       <div><h2>Akun <em>Anda</em></h2><p id="accSub">&nbsp;</p></div>
@@ -707,7 +796,7 @@ svg .ln.glow{filter:drop-shadow(0 4px 6px color-mix(in srgb,var(--c) 45%,transpa
         <div class="hacts"><button class="btn ghost" id="akLogin"></button><button class="btn" id="akLoginAll"></button>
           <button class="btn primary" id="akAdd"></button></div>
       </section>
-      <section class="grid kpis" id="akKpis"></section>
+      <section class="grid kpis k5" id="akKpis"></section>
       <div class="card tablecard">
         <div class="toolbar">
           <label class="search"><span id="akQi"></span><input id="akQ" placeholder="Cari nama atau ID akun…" autocomplete="off"></label>
@@ -898,7 +987,7 @@ svg .ln.glow{filter:drop-shadow(0 4px 6px color-mix(in srgb,var(--c) 45%,transpa
         <div style="display:flex;gap:10px;flex-wrap:wrap"><button class="btn" id="owAdd"></button><button class="btn primary" id="owAssign"></button></div>
       </section>
       <section class="grid kpis" id="owKpis"></section>
-      <div class="toolbar" style="padding:0 0 14px"><label class="search" style="background:rgba(255,255,255,.55)"><span id="owQi"></span><input id="owQ" placeholder="Cari pemilik, artis, atau akun…" autocomplete="off"></label></div>
+      <div class="toolbar" style="padding:0 0 14px"><label class="search"><span id="owQi"></span><input id="owQ" placeholder="Cari pemilik, artis, atau akun…" autocomplete="off"></label></div>
       <section class="grid owners" id="owGrid"></section>
     </div>
 
@@ -927,7 +1016,7 @@ svg .ln.glow{filter:drop-shadow(0 4px 6px color-mix(in srgb,var(--c) 45%,transpa
         <div class="card panel">
           <div class="ph"><div><h3>Ubah jumlah HP di luar akun</h3><small>HP yang dipakai akun dihitung otomatis — jangan dimasukkan ke status lain</small></div></div>
           <div class="grid" id="ivForm" style="grid-template-columns:repeat(2,minmax(0,1fr));gap:12px"></div>
-          <label class="fld" style="margin-top:14px">Catatan<textarea id="ivNote" rows="3" style="width:100%;border-radius:14px;border:1px solid var(--line);padding:10px 12px;font:inherit;background:rgba(255,255,255,.85);resize:vertical"></textarea></label>
+          <label class="fld" style="margin-top:14px">Catatan<textarea id="ivNote" rows="3" style="width:100%;border-radius:14px;border:1px solid var(--line);padding:10px 12px;font:inherit;resize:vertical"></textarea></label>
           <div style="display:flex;gap:10px;align-items:center;margin-top:12px"><button class="btn primary" id="ivSave"></button><small class="muted" id="ivMsg"></small></div>
         </div>
         <div class="card panel">
@@ -1084,6 +1173,9 @@ const P = {
   gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
   headphones:'<path d="M3 18v-6a9 9 0 0 1 18 0v6"/><rect x="2.5" y="14" width="5" height="7" rx="2"/><rect x="16.5" y="14" width="5" height="7" rx="2"/>',
   bookmark:'<path d="M6 3h12v18l-6-4-6 4z"/>',
+  dollar:'<circle cx="12" cy="12" r="9"/><path d="M15 9.3c-.6-1-1.7-1.5-3-1.5-1.7 0-2.9.9-2.9 2.1 0 2.9 5.9 1.6 5.9 4.4 0 1.3-1.3 2.2-3 2.2-1.4 0-2.6-.6-3.1-1.6M12 6.2v1.6M12 16.5v1.4"/>',
+  moon:'<path d="M20.5 14.2A8.5 8.5 0 1 1 9.8 3.5a7 7 0 0 0 10.7 10.7z"/>',
+  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
   refresh:'<path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/>',
   globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.8 3 2.8 15 0 18M12 3c-2.8 3-2.8 15 0 18"/>',
   video:'<rect x="3" y="6" width="13" height="12" rx="3"/><path d="m16 10 5-3v10l-5-3"/>',
@@ -1182,6 +1274,22 @@ function kpiCard(o) {
     <div class="foot">${o.chip || ''}<span>${o.foot || ''}</span></div>
   </div>`;
 }
+// Dua kartu saldo terpisah: Rupiah (IDR) dan Dolar (USD). Mata uang lain (jarang) ikut di catatan kartu Rupiah.
+function saldoCards(bal, cnt, synced) {
+  bal = bal || {}; cnt = cnt || {};
+  const others = Object.keys(bal).filter(c => c !== 'IDR' && c !== 'USD').sort();
+  const n = c => cnt[c] ? `${cnt[c]} akun` : '';
+  const when = synced ? 'sinkron ' + shortTime(synced) : '';
+  const tail = (...xs) => xs.filter(Boolean).join(' · ');
+  return [
+    kpiCard({label:'Saldo Rupiah', icon:'wallet', color:'#16a368', soft:'#e1f5ec',
+             value: 'IDR' in bal ? money(bal.IDR, 'IDR') : null, naText: 'Belum ada akun Rp',
+             foot: tail(n('IDR'), others.map(c => '+ ' + money(bal[c], c)).join(' · '), 'IDR' in bal ? when : 'Akun Indonesia (Rp)')}),
+    kpiCard({label:'Saldo Dolar', icon:'dollar', color:'#2f7be5', soft:'#e6f0fd',
+             value: 'USD' in bal ? money(bal.USD, 'USD') : null, naText: 'Belum ada akun $',
+             foot: tail(n('USD'), 'USD' in bal ? when : 'Akun Amerika Serikat ($)')})
+  ];
+}
 function changeChip(ch, label) {
   if (ch === null || ch === undefined) return '';
   const up = ch >= 0;
@@ -1204,9 +1312,6 @@ function render(d) {
     (k.streams.change !== null ? `<span class="chip ${k.streams.change >= 0 ? 'up' : 'down'}">${k.streams.change >= 0 ? '↗' : '↘'} ${k.streams.change >= 0 ? '+' : ''}${String(k.streams.change).replace('.', ',')}% streams ${prevMonth}</span>` : '') +
     `<span class="chip neutral">${d.synced_count}/${d.account_count} akun ada data bulan ini</span>`;
 
-  const curs = Object.keys(k.balance || {}).filter(c => k.balance[c]).sort((a, b) => a === 'IDR' ? -1 : b === 'IDR' ? 1 : a.localeCompare(b));
-  const bal = curs.length ? money(k.balance[curs[0]], curs[0]) : null;
-  const balExtra = curs.slice(1).map(c => '+ ' + money(k.balance[c], c)).join(' · ');
   $('#kpis').innerHTML = [
     kpiCard({label:'Streams', icon:'music', color:'#4f5fe6', soft:'#e8ebfd', value: num(k.streams.value),
              spark: k.streams.series, chip: changeChip(k.streams.change), foot: `vs bulan sebelumnya`}),
@@ -1214,8 +1319,7 @@ function render(d) {
              spark: k.listeners.series, chip: changeChip(k.listeners.change), foot: 'pendengar bulan ini'}),
     kpiCard({label:'Disimpan', icon:'bookmark', color:'#e39a1f', soft:'#fdf1dc', value: k.saves === null ? null : num(k.saves),
              foot: 'disimpan ke pustaka'}),
-    kpiCard({label:'Saldo', icon:'wallet', color:'#16a368', soft:'#e1f5ec', value: bal, full: bal,
-             naText:'Belum disinkron', foot: (balExtra ? balExtra + ' · ' : '') + (k.balance_synced ? 'Sinkron ' + shortTime(k.balance_synced) : 'Aktifkan "Baca juga Saldo"')})
+    ...saldoCards(k.balance, k.balance_n, k.balance_synced)
   ].join('');
 
   renderAccounts();
@@ -1239,7 +1343,7 @@ function renderAccounts() {
     $('#accs').innerHTML = `<div class="card empty" style="grid-column:1/-1"><b>Belum ada akun</b>Klik "＋ Tambah akun" untuk menambahkan akun pertama.</div>`;
     $('#more').innerHTML = ''; return;
   }
-  const show = SHOW_ALL ? list : list.slice(0, 6);
+  const show = SHOW_ALL ? list : list.slice(0, 10);
   $('#accs').innerHTML = show.map((a, i) => {
     const col = AVA[i % AVA.length];
     const cur = a.currency || 'IDR';
@@ -1263,7 +1367,7 @@ function renderAccounts() {
     </div>`;
   }).join('');
   document.querySelectorAll('.acc').forEach(el => el.onclick = () => openAccount(el.dataset.id));
-  $('#more').innerHTML = list.length > 6
+  $('#more').innerHTML = list.length > 10
     ? `<button class="btn" id="toggleAll">${ic('chevron', 16, 2)}${SHOW_ALL ? 'Tampilkan lebih sedikit' : `Tampilkan semua ${list.length} akun`}</button>` : '';
   const t = $('#toggleAll'); if (t) t.onclick = () => { SHOW_ALL = !SHOW_ALL; renderAccounts(); };
 }
@@ -1583,7 +1687,7 @@ async function openResetModal(e) {
   finally { busy(btn, false); }
   if (info.busy) { toast('Tunggu sinkron/login yang sedang berjalan selesai dulu.'); return; }
   let mode = 'semua';
-  openModal(`<div class="mh"><span class="badge" style="background:var(--red-soft);color:#b4232a">${ic('trash', 18, 2)}</span>
+  openModal(`<div class="mh"><span class="badge" style="background:var(--red-soft);color:var(--red-ink)">${ic('trash', 18, 2)}</span>
       <div><h3>Hapus data dashboard</h3><p>${info.accounts} akun · ${info.logins || 0} data login · ${info.profiles} profil Chrome · folder data <span id="rsTotal">menghitung…</span></p></div></div>
     <div class="rsopts">
       <label class="rsopt"><input type="radio" name="rsMode" value="semua" checked>
@@ -1594,7 +1698,7 @@ async function openResetModal(e) {
         <em id="rsFreeA">menghitung…</em></div></label>
     </div>
     ${info.chrome_running ? `<div class="facts"><div><span>${ic('alert', 15, 2)}</span>${info.chrome_running} jendela Chrome akun masih terbuka. Tutup dulu agar profilnya ikut terhapus.</div></div>` : ''}
-    <label class="fld" style="margin-top:14px"><span>Ketik <b style="color:#b4232a">HAPUS</b> untuk mengonfirmasi</span><input id="rsConfirm" autocomplete="off" spellcheck="false" placeholder="HAPUS"></label>
+    <label class="fld" style="margin-top:14px"><span>Ketik <b style="color:var(--red-ink)">HAPUS</b> untuk mengonfirmasi</span><input id="rsConfirm" autocomplete="off" spellcheck="false" placeholder="HAPUS"></label>
     <div class="ferr" id="rsErr"></div>
     <div class="mact"><button class="btn ghost" id="rsCancel">Batal</button><button class="btn danger" id="rsGo" disabled>${ic('trash', 15, 2)}Hapus semua akun</button></div>
     <p style="color:var(--muted);font-size:12px;margin:12px 0 0">Pengaturan aplikasi dan kata sandi aplikasi tidak dihapus. Salinan data (tanpa kata sandi SoundOn dan profil Chrome) disimpan di folder data › arsip_reset_….</p>`);
@@ -1637,15 +1741,13 @@ const STATUS_RANK = {GAGAL: 0, LOGIN: 1, LEWATI: 2, null: 3, undefined: 3, OK: 4
 function akKpis(rows) {
   const has = rows.filter(r => r.streams !== null);
   const sum = k => rows.reduce((s, r) => s + (r[k] || 0), 0);
-  const bal = {};
-  rows.forEach(r => { if (r.balance !== null) bal[r.currency] = (bal[r.currency] || 0) + r.balance; });
-  const curs = Object.keys(bal).sort((a, b) => a === 'IDR' ? -1 : b === 'IDR' ? 1 : a.localeCompare(b));
+  const bal = {}, cnt = {};
+  rows.forEach(r => { if (r.balance !== null) { const c = String(r.currency || 'IDR').toUpperCase(); bal[c] = (bal[c] || 0) + r.balance; cnt[c] = (cnt[c] || 0) + 1; } });
   const attention = rows.filter(r => r.status === 'LOGIN' || r.status === 'GAGAL').length;
   return [
     kpiCard({label:'Streams', icon:'music', color:'#4f5fe6', soft:'#e8ebfd', value: num(sum('streams')), foot: `${has.length} akun ada data ${AK.month_label}`}),
     kpiCard({label:'Pendengar', icon:'headphones', color:'#0ea5a4', soft:'#ddf5f3', value: num(sum('listeners')), foot: 'gabungan akun yang tampil'}),
-    kpiCard({label:'Saldo', icon:'wallet', color:'#16a368', soft:'#e1f5ec', value: curs.length ? money(bal[curs[0]], curs[0]) : null,
-             naText: 'Belum disinkron', foot: curs.slice(1).map(c => '+ ' + money(bal[c], c)).join(' · ') || 'saldo tersedia'}),
+    ...saldoCards(bal, cnt, null),
     kpiCard({label:'Perlu perhatian', icon:'bell', color: attention ? '#e5484d' : '#16a368', soft: attention ? '#fde8e9' : '#e1f5ec',
              value: String(attention), foot: attention ? 'perlu login atau gagal sinkron' : 'semua akun aman'})
   ].join('');
@@ -2227,10 +2329,14 @@ function renderSettings() {
       <div class="tx"><b>${esc(d.name)}</b><small>${d.count} akun${d.url ? ' · ' + esc(d.url.replace(/^https?:\/\//, '').replace(/\/$/, '')) : ''}</small></div>
       ${d.active ? '<span class="chip neutral">Aktif</span>' : ''}<span class="chip ${d.auto ? 'up' : 'warn'}">${d.auto ? 'Otomatis' : 'Manual'}</span></div>`).join('')
     || '<div class="empty">Belum ada akun di distributor mana pun.</div>';
-  $('#stUi').innerHTML = `<div class="set"><div class="tx"><b>Mulai dengan tampilan klasik</b><small>Matikan agar aplikasi langsung membuka tampilan baru ini (disarankan).</small></div>
+  $('#stUi').innerHTML = `<div class="set"><div class="tx"><b>Mode warna</b><small>Gelap lebih nyaman di malam hari. "Sistem" mengikuti pengaturan Windows.</small></div>
+      <div class="seg" id="stTheme">${[['light','Terang'],['dark','Gelap'],['system','Sistem']].map(([k, l]) =>
+        `<button data-t="${k}" class="${THEME_PREF === k ? 'on' : ''}">${l}</button>`).join('')}</div></div>
+    <div class="set"><div class="tx"><b>Mulai dengan tampilan klasik</b><small>Matikan agar aplikasi langsung membuka tampilan baru ini (disarankan).</small></div>
       <label class="sw"><input type="checkbox" id="stClassic" ${ST.ui_mode === 'classic' ? 'checked' : ''} aria-label="Mulai dengan tampilan klasik"><i></i></label></div>
     <div class="set"><div class="tx"><b>Tampilan klasik</b><small>Untuk Inventaris HP, pemilik artis, ruang disk, transfer data, kata sandi, dan distributor.</small></div>
       <button class="btn ghost" id="stOpenClassic">${ic('external', 15, 2)}Buka</button></div>`;
+  document.querySelectorAll('#stTheme button').forEach(b => b.onclick = () => { if (b.dataset.t !== THEME_PREF) setTheme(b.dataset.t); });
   $('#stClassic').onchange = e => saveSetting('ui_mode', e.target.checked ? 'classic' : 'web', e.target, () => { ST.ui_mode = e.target.checked ? 'classic' : 'web'; });
   $('#stOpenClassic').onclick = e => doAction({action: 'show_classic'}, e.currentTarget, 'Membuka…').catch(() => {});
   $('#stReset').innerHTML = ic('trash', 15, 2) + 'Hapus data…';
@@ -2684,7 +2790,19 @@ function enterPage(el, fresh) {
   clearTimeout(enterPage._t); enterPage._t = setTimeout(() => el.classList.remove('enter'), 1600);
 }
 // Setelah konten halaman diisi: beri urutan muncul (--d) dan hitung naik angka KPI.
+// Angka besar di kartu KPI: kecilkan huruf sampai muat (tidak terpotong "Rp 2.977....").
+function fitVal(node) {
+  if (node.dataset.anim === '1' || node.children.length) return;
+  node.style.fontSize = '';
+  let size = parseFloat(getComputedStyle(node).fontSize) || 30;
+  while (node.scrollWidth > node.clientWidth && size > 17) { size -= 1; node.style.fontSize = size + 'px'; }
+}
+window.addEventListener('resize', () => {
+  clearTimeout(fitVal._t);
+  fitVal._t = setTimeout(() => document.querySelectorAll('#pg-' + CUR + ' .kpi .val').forEach(fitVal), 150);
+});
 function settle(el) {
+  if (el) el.querySelectorAll('.kpi .val').forEach(fitVal);
   if (!el || REDUCED) return;
   if (el.classList.contains('enter')) el.querySelectorAll('.hero, .card').forEach((c, i) => c.style.setProperty('--d', Math.min(i, 12)));
   el.querySelectorAll('.kpi .val').forEach(countUp);
@@ -3191,7 +3309,7 @@ function renderUpSets() {
     const k = inp.dataset.k, v = inp.checked;
     if (k === 'autosubmit' && v) {
       inp.checked = false;
-      openModal(`<div class="mh"><span class="badge" style="background:var(--amber-soft);color:#a86a06">${ic('alert', 18, 2)}</span>
+      openModal(`<div class="mh"><span class="badge" style="background:var(--amber-soft);color:var(--amber-ink)">${ic('alert', 18, 2)}</span>
         <div><h3>Aktifkan Submit otomatis?</h3><p>Rilis langsung dikirim ke SoundOn tanpa Anda periksa</p></div></div>
         <div class="note2" style="margin-top:14px">Setelah Review, bot menekan <b>Submit</b>. Pastikan data di antrean / data.txt sudah benar (judul, artis, kredit, tanggal). Rilis yang sudah terkirim harus dibatalkan sendiri di SoundOn.</div>
         <div class="ferr" id="asErr"></div>
@@ -3378,6 +3496,41 @@ const PAGES = {
 };
 const ALIAS = {katalog: 'lagu', inventaris_hp: 'inventaris', studio: 'unggah', upload: 'unggah'};
 let CUR = 'ringkasan', STAMP = null;
+// ---------- mode terang / gelap (disimpan di ui_settings.json lewat /api/settings)
+let THEME_PREF = document.documentElement.getAttribute('data-theme-pref') || 'light';
+if (!['light', 'dark', 'system'].includes(THEME_PREF)) THEME_PREF = 'light';
+const THEME_MQ = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
+const isDark = () => document.documentElement.getAttribute('data-theme') === 'dark';
+function applyTheme(pref, animate) {
+  THEME_PREF = pref;
+  const root = document.documentElement;
+  const dark = pref === 'dark' || (pref === 'system' && !!(THEME_MQ && THEME_MQ.matches));
+  if (animate) { root.classList.add('theming'); clearTimeout(applyTheme.t); applyTheme.t = setTimeout(() => root.classList.remove('theming'), 500); }
+  root.setAttribute('data-theme-pref', pref);
+  root.setAttribute('data-theme', dark ? 'dark' : 'light');
+  const b = $('#themeBtn');
+  if (b) { b.innerHTML = ic(dark ? 'sun' : 'moon', 16, 2); b.title = dark ? 'Ganti ke mode terang' : 'Ganti ke mode gelap'; b.setAttribute('aria-label', b.title); }
+  document.querySelectorAll('#stTheme button').forEach(x => x.classList.toggle('on', x.dataset.t === pref));
+}
+async function setTheme(pref) {
+  const before = THEME_PREF;
+  applyTheme(pref, true);
+  try {
+    const r = await fetch('/api/settings', {method: 'POST', cache: 'no-store',
+      headers: {'X-Token': TOKEN, 'Content-Type': 'application/json'}, body: JSON.stringify({web_theme: pref})});
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(d.error || ('HTTP ' + r.status));
+    if (ST) ST.web_theme = pref;
+    STAMP = null;
+  } catch (e) {
+    applyTheme(before, true);
+    toast('Mode tampilan tidak tersimpan: ' + e.message);
+  }
+}
+if (THEME_MQ) {
+  const onSys = () => { if (THEME_PREF === 'system') applyTheme('system', true); };
+  if (THEME_MQ.addEventListener) THEME_MQ.addEventListener('change', onSys); else if (THEME_MQ.addListener) THEME_MQ.addListener(onSys);
+}
 function setSide(total, synced) { $('#sAcc').textContent = total; $('#sSync').textContent = synced; }
 function setDist(d) { $('#distName').textContent = d; $('#crumbDist').textContent = d; }
 function skeleton() {
@@ -3432,6 +3585,8 @@ async function init() {
   } catch (e) { $('#err').textContent = 'Tidak bisa terhubung ke aplikasi: ' + e.message; $('#err').style.display = 'block'; }
   $('#month').onchange = () => load();
   $('#reload').onclick = () => { load(); toast('Data dimuat ulang'); };
+  applyTheme(THEME_PREF);
+  $('#themeBtn').onclick = () => setTheme(isDark() ? 'light' : 'dark');
   $('#syncBtn').onclick = () => openSyncModal();
   $('#upBtn').onclick = () => { location.hash = '#unggah'; };
   initUpload();
@@ -3476,7 +3631,7 @@ function markAlive(ok) {
   if (LOST >= 2 && !$('#lost')) {
     const el = document.createElement('div'); el.id = 'lost'; el.className = 'veil show';
     el.innerHTML = `<div class="card modal" style="width:min(460px,100%);text-align:center;padding:32px">
-      <div class="badge" style="margin:0 auto 14px;background:var(--amber-soft);color:#a86a06;width:52px;height:52px;border-radius:16px">${ic('bell', 24, 2)}</div>
+      <div class="badge" style="margin:0 auto 14px;background:var(--amber-soft);color:var(--amber-ink);width:52px;height:52px;border-radius:16px">${ic('bell', 24, 2)}</div>
       <h3 style="margin:0 0 8px;font-size:19px">Aplikasi sudah ditutup</h3>
       <p style="color:var(--dim);margin:0 0 18px">Aplikasi Dashboard Distributor ditutup atau sedang diperbarui. Jendela ini boleh ditutup — jendela baru terbuka otomatis saat aplikasi dijalankan lagi.</p>
       <button class="btn primary" onclick="window.close()">Tutup jendela</button></div>`;

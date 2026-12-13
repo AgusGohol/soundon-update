@@ -211,11 +211,13 @@ def overview(month=None, platform='Semua Platform'):
 
     # Saldo (per mata uang, tidak dijumlahkan antar mata uang)
     bal = {}
+    bal_n = {}
     synced = []
     for a in accts:
         if a.get('balance_updated'):
             c = str(a.get('currency') or 'IDR').upper()
             bal[c] = bal.get(c, 0) + float(a.get('balance', 0) or 0)
+            bal_n[c] = bal_n.get(c, 0) + 1
             synced.append(a['balance_updated'])
 
     # Penghasilan bulan lalu (riwayat transaksi)
@@ -294,7 +296,7 @@ def overview(month=None, platform='Semua Platform'):
                         'series': s_series, 'change': change_pct(s_series)},
             'listeners': {'value': total(accts, 'listeners'), 'series': l_series, 'change': change_pct(l_series)},
             'saves': total(accts, 'saves') if have('saves') else None,
-            'balance': bal, 'balance_synced': max(synced) if synced else None,
+            'balance': bal, 'balance_n': bal_n, 'balance_synced': max(synced) if synced else None,
         },
         'tiktok': {k: (total(accts, k) if have(k) else None) for k in ('tiktok_videos', 'tiktok_views', 'tiktok_likes')},
         'earnings': {'month': BULAN[int(lm[5:]) - 1] + ' ' + lm[:4], 'income': income if has_tx else None,
@@ -932,8 +934,20 @@ def settings_page(app_version=''):
     return {'version': app_version, 'auto_update': bool(cfg.get('auto_update', True)),
             'repo': cfg.get('github_repo') or '', 'theme': st.get('theme', 'light'),
             'ui_mode': 'classic' if st.get('ui_mode') == 'classic' else 'web',
+            'web_theme': web_theme(st),
             'sync': sync, 'last_date': st.get('sync_last_date', ''), 'last_summary': st.get('sync_last_summary', ''),
             'distributors': dists, 'active': active, 'log': log, 'data_dir': BASE}
+
+
+WEB_THEMES = ('light', 'dark', 'system')
+
+
+def web_theme(st=None):
+    """Mode warna tampilan baru: terang / gelap / ikuti sistem (default terang)."""
+    if st is None:
+        st = _read_json(SETTINGS, {})
+    v = st.get('web_theme') if isinstance(st, dict) else None
+    return v if v in WEB_THEMES else 'light'
 
 
 def save_settings(changes):
@@ -949,6 +963,8 @@ def save_settings(changes):
         elif k == 'sync_workers' and isinstance(v, int) and not isinstance(v, bool) and 1 <= v <= 3:
             clean[k] = v
         elif k == 'ui_mode' and v in ('web', 'classic'):
+            clean[k] = v
+        elif k == 'web_theme' and v in WEB_THEMES:
             clean[k] = v
         else:
             raise ValueError('pengaturan tidak dikenal: %s' % str(k)[:40])
@@ -1049,7 +1065,7 @@ class _Handler(BaseHTTPRequestHandler):
         try:
             if url.path == '/':
                 import webui_page
-                html = webui_page.PAGE.replace('__TOKEN__', self.server.token)
+                html = webui_page.PAGE.replace('__TOKEN__', self.server.token).replace('__THEME__', web_theme())
                 return self._send(200, html, 'text/html; charset=utf-8')
             if url.path == '/api/overview':
                 plat = (q.get('platform') or ['Semua Platform'])[0]

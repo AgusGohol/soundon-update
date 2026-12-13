@@ -815,3 +815,12 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
   Kategori yang dipilih sendiri (Edit akun / ganti nama kategori) tidak diubah.
 - Saat aplikasi dibuka, akun lama yang saldonya sudah pernah terbaca ikut dikategorikan.
 - Akun yang saldonya belum pernah terbaca dilewati sampai Sinkron berikutnya.
+
+4.48.0: Mode gelap, kartu Saldo Rupiah & Saldo Dolar, 10 akun di Ringkasan.
+- Mode gelap untuk tampilan baru: tombol bulan/matahari di bilah atas, atau Pengaturan > Tampilan >
+  Mode warna (Terang / Gelap / Sistem). Pilihan tersimpan di ui_settings.json (kunci web_theme).
+- Kartu Saldo dipecah dua: "Saldo Rupiah" (IDR) dan "Saldo Dolar" (USD), lengkap dengan jumlah akun,
+  di Ringkasan dan halaman Akun.
+- Ringkasan menampilkan 10 akun (sebelumnya 6); sisanya lewat "Tampilkan semua".
+- Angka besar di kartu tidak terpotong lagi (ukuran huruf menyesuaikan), dan label di kartu akun
+  tidak lagi bertumpuk dengan angkanya.
