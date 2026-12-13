@@ -1495,7 +1495,7 @@ function openAccount(id, obj) {
   for (let i = 13; i >= 0; i--) { const d = new Date(today); d.setDate(d.getDate() - i); days.push(d); }
   const vals = a.spark, hi = Math.max(1, ...vals.filter(v => v !== null));
   const bars = vals.map((v, i) => `<div title="${days[i].toLocaleDateString('id-ID')}: ${v === null ? 'tidak ada data' : num(v)}" style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px">
-      <div style="height:120px;width:100%;display:flex;align-items:flex-end"><div class="vbar" style="--i:${i};width:100%;border-radius:6px 6px 3px 3px;background:${v === null ? '#eceef8' : 'linear-gradient(180deg,#7d8bff,#4f5fe6)'};height:${v === null ? 4 : Math.max(4, v / hi * 120)}px"></div></div>
+      <div style="height:120px;width:100%;display:flex;align-items:flex-end"><div class="vbar" style="--i:${i};width:100%;border-radius:6px 6px 3px 3px;background:${v === null ? 'var(--soft2)' : 'linear-gradient(180deg,#7d8bff,#4f5fe6)'};height:${v === null ? 4 : Math.max(4, v / hi * 120)}px"></div></div>
       <small style="color:var(--muted);font-size:10.5px">${days[i].getDate()}</small></div>`).join('');
   const total14 = vals.reduce((s, v) => s + (v || 0), 0);
   $('#modal').innerHTML = `<button class="x" id="mx">${ic('x', 16, 2)}</button>
@@ -1514,6 +1514,7 @@ function openAccount(id, obj) {
     ${auto ? loginBox(a.login) : ''}
     <div class="acts">
       <button class="btn primary" id="maEdit">${ic('pencil', 15, 2)}Edit akun</button>
+      ${auto ? `<button class="btn" id="maUpload">${ic('upload', 15, 2)}Unggah lagu</button>` : ''}
       ${auto ? `<button class="btn" id="maSync">${ic('sync', 15, 2)}Sinkron akun ini</button>` : ''}
       ${auto ? `<button class="btn ghost" id="maOpen">${ic('external', 15, 2)}Buka Chrome / login</button>` : ''}
       <button class="btn ghost" id="maDaily">${ic('calendar', 15, 2)}Data per hari</button>
@@ -1524,6 +1525,7 @@ function openAccount(id, obj) {
   $('#maDaily').onclick = () => openDaily(a.id);
   if (auto) {
     $('#maSync').onclick = () => openSyncModal([a.id], a.name);
+    $('#maUpload').onclick = e => uploadForAccount(a.id, e.currentTarget);
     $('#maOpen').onclick = e => doAction({action: 'account_open', id: a.id}, e.currentTarget);
     $('#maLogin').onclick = () => openLoginEdit(a);
     const lr = $('#maLoginRun');
@@ -3368,13 +3370,29 @@ function upFile(k, v, label) {
   return `<label class="fld full" id="fp_${k}">${label}<div class="filepick"><input data-f="${k}" value="${esc(v || '')}" maxlength="1000" placeholder="Pilih file atau tempel lokasi file" autocomplete="off">
     <button type="button" class="btn ghost" data-pick="${k}">${ic('folder', 14, 2)}Pilih</button></div></label>`;
 }
-async function openUploadEditor(job) {
+// Dari rincian akun: buka Studio unggah dengan formulir "Tambah lagu" yang akun tujuannya sudah terpilih.
+async function uploadForAccount(id, btn) {
+  if (btn) { btn.disabled = true; btn.innerHTML = ic('upload', 15, 2) + 'Membuka…'; }
+  try {
+    if (!UP || UP.connected === false) UP = await api('/api/upload');
+  } catch (e) { toast('Studio unggah tidak bisa dibuka: ' + e.message); if (btn) { btn.disabled = false; btn.innerHTML = ic('upload', 15, 2) + 'Unggah lagu'; } return; }
+  if (!UP.accounts.some(x => String(x.id) === String(id))) {
+    toast('Akun ini tidak ada di daftar akun Studio unggah (hanya akun SoundOn).');
+    if (btn) { btn.disabled = false; btn.innerHTML = ic('upload', 15, 2) + 'Unggah lagu'; }
+    return;
+  }
+  closeModal();
+  if (location.hash !== '#unggah') location.hash = '#unggah';
+  openUploadEditor(null, id);
+}
+async function openUploadEditor(job, forAccount) {
   if (!UP || UP.connected === false) { toast('Aplikasi utama tidak terhubung.'); return; }
   if (!UP.accounts.length) { toast('Belum ada akun SoundOn. Tambahkan akun lebih dulu.'); return; }
   let f;
   if (job) f = job;
   else { try { f = (await post('/api/action', {action: 'upload_template'})).fields || {}; } catch (e) { toast(e.message); return; } }
   f = Object.assign({}, f);
+  if (!job && forAccount !== undefined && UP.accounts.some(x => String(x.id) === String(forAccount))) f.account_id = forAccount;
   if (f.clip_mode === 'First 15 seconds' || !f.clip_mode) f.clip_mode = 'SoundOn selected segment';
   if (!f.cover_mode) f.cover_mode = f.cover ? 'File' : 'Otomatis';
   if (!f.cover_style) f.cover_style = '3D Animation';

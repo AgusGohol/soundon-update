@@ -824,3 +824,8 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
 - Ringkasan menampilkan 10 akun (sebelumnya 6); sisanya lewat "Tampilkan semua".
 - Angka besar di kartu tidak terpotong lagi (ukuran huruf menyesuaikan), dan label di kartu akun
   tidak lagi bertumpuk dengan angkanya.
+
+4.48.1: Tombol "Unggah lagu" di rincian akun.
+- Klik kartu/baris akun SoundOn > "Unggah lagu": Studio unggah terbuka dengan formulir Tambah lagu
+  yang akun tujuannya sudah terpilih (seperti di versi lama).
+- Batang hari tanpa data di grafik 14 hari kini ikut warna mode gelap.
