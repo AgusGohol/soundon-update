@@ -52,7 +52,7 @@ import ui_theme as UI
 from date_picker import PeriodButton, MonthButton
 from ui_theme import (bg_of, BG, SIDE, PANEL, CARD, LINE, LINE_SOFT, HOVER, WHITE, DIM, MUTED, PURPLE, GREEN, RED, BLUE, AMBER,
                       FONT, RoundedPanel, RoundButton, icon_badge, avatar, pill, menu_button, ACCENTS)
-APP_VERSION='4.48.3'
+APP_VERSION='4.48.4'
 CATEGORY_FILE=os.path.join(BASE,'categories.json')
 INVENTORY_FILE=os.path.join(BASE,'phone_inventory.json')
 DEFAULT_CATEGORIES=['Indonesia','Negara Lain','Belum dikategorikan']
@@ -297,6 +297,26 @@ def _startup_auto_categories():
         try:persist()
         except OSError:pass
 _startup_auto_categories()
+
+def fix_region_names(a):
+    """Ganti nama artis Asal Streams yang tersimpan sebagai huruf avatar ("C") dengan nama sebenarnya."""
+    import artist_names as AN
+    recs=[r for r in a.get('region_records') or [] if isinstance(r,dict)]
+    changed=False
+    for r in recs:
+        if AN.looks_like_avatar(r.get('artist_name')):
+            taken=[x.get('artist_name') for x in recs if x is not r and not AN.looks_like_avatar(x.get('artist_name'))]
+            nm=AN.resolve(a,r.get('artist_name'),taken)
+            if nm and nm!=r.get('artist_name'):r['artist_name']=nm;changed=True
+    return changed
+
+def _startup_fix_artist_names():
+    """Sekali saat dibuka: perbaiki data lama (sinkron sebelum 4.48.2 menyimpan huruf avatar)."""
+    if LOAD_ERROR[0]:return
+    if any([fix_region_names(a) for a in ALL_ACCOUNTS]):
+        try:persist()
+        except OSError:pass
+_startup_fix_artist_names()
 
 def chrome_path():
     candidates=[os.path.expandvars(p) for p in [r'%ProgramFiles%\Google\Chrome\Application\chrome.exe',r'%ProgramFiles(x86)%\Google\Chrome\Application\chrome.exe',r'%LocalAppData%\Google\Chrome\Application\chrome.exe']]
@@ -1030,7 +1050,7 @@ def start_sync(auto=False,periods=None,only_ids=None,plat=None,web=False):
             existing=a.setdefault('region_records',[])
             existing[:]=[old for old in existing if not (str(old.get('artist_id'))==str(row['artist_id']) and old.get('start')==row['start']
                          and old.get('end')==row['end'] and old.get('platform')==row['platform'])]
-            existing.append(row);persist()
+            existing.append(row);fix_region_names(a);persist()
     def apply_result(a,record):
         if a in ALL_ACCOUNTS:
             upsert_record(a,record);persist()

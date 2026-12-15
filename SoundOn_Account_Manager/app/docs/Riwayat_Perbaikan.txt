@@ -845,3 +845,10 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
   bila tabel belum muncul, kandidat berikutnya dicoba.
 - Tombol "View Insights" diklik pada baris artis yang tepat dengan cara yang sama.
 - Satu artis yang gagal tidak lagi menggagalkan artis lain di akun yang sama.
+
+4.48.4: Nama artis di Analitik tidak lagi berupa huruf avatar.
+- Asal Streams kadang terbaca sebagai huruf avatar (mis. "C"). Nama kini dicocokkan dengan nama
+  artis yang dikenal di akun yang sama (daftar artis, Streams harian per artis, katalog lagu, nama akun)
+  berdasarkan huruf awalnya — mis. "C" -> "Coop John Jason".
+- Data lama diperbaiki otomatis saat aplikasi dibuka; tidak perlu sinkron ulang.
+- Bila nama tidak bisa dipastikan, ditampilkan "Artis #<ID SoundOn>", bukan huruf.

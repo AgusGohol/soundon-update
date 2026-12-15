@@ -20,6 +20,7 @@ from datetime import date, datetime, timedelta
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlsplit
 
+import artist_names
 import transactions as TX
 from disk_cleanup import LEAN_CHROME_FLAGS
 
@@ -441,8 +442,10 @@ def analytics_page(month=None, platform='Semua Platform'):
         for r in sorted((r for r in recs if str(r.get('end', '')) == end), key=lambda x: x.get('updated', '')):
             uniq[r.get('artist_id') or r.get('artist_name')] = r
         arts = []
+        real = [r.get('artist_name') for r in uniq.values() if not artist_names.looks_like_avatar(r.get('artist_name'))]
         for r in uniq.values():
             regions = {str(v.get('code', '')).upper(): v.get('percent') for v in r.get('regions', []) or []}
+            shown_name = artist_names.resolve(a, r.get('artist_name'), real) or ('Artis #%s' % r.get('artist_id') if r.get('artist_id') else 'Artis')
 
             def pick(codes):
                 for c in codes:
@@ -456,7 +459,7 @@ def analytics_page(month=None, platform='Semua Platform'):
             top = sorted(((k, float(v)) for k, v in regions.items() if v is not None and str(v).replace('.', '', 1).isdigit()),
                          key=lambda x: -x[1])[:4]
             warn = region_warnings(idp, usp)
-            arts.append({'artist': r.get('artist_name') or 'Artis', 'id_pct': idp, 'us_pct': usp, 'warn': warn,
+            arts.append({'artist': shown_name, 'id_pct': idp, 'us_pct': usp, 'warn': warn,
                          'top': [{'code': k, 'name': COUNTRY_NAMES.get(k, k), 'pct': v} for k, v in top],
                          'updated': r.get('updated') or ''})
             n_art += 1
