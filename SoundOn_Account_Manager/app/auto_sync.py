@@ -876,6 +876,22 @@ def read_songs(urls, texts):
 
 # Peta groupField -> nama tab (seperti konsol web / halaman royalti SoundOn).
 ROYALTY_FIRST_DAY = '2019-01-01'   # awal riwayat yang diminta ke SoundOn
+ROYALTY_MONTHS = 12   # rincian royalti per bulan (Toko/Artis/Wilayah) untuk N bulan terakhir
+
+
+def royalty_months(n, today=None):
+    """N bulan terakhir (terbaru dulu) sebagai {m: YYYY-MM, a: awal, b: akhir bulan}."""
+    t = today or date.today()
+    y, m = t.year, t.month
+    out = []
+    for _ in range(n):
+        nxt = date(y + (m == 12), m % 12 + 1, 1)
+        out.append({'m': '%04d-%02d' % (y, m), 'a': '%04d-%02d-01' % (y, m),
+                    'b': (nxt - timedelta(days=1)).isoformat()})
+        y, m = (y - 1, 12) if m == 1 else (y, m - 1)
+    return out
+
+
 GROUPFIELD_LABELS = {1: 'Toko', 2: 'Trek', 3: 'Album', 4: 'Artis', 5: 'Wilayah',
                      6: 'Jenis royalti', 7: 'Jenis penjualan', 8: 'Subjenis penjualan'}
 
@@ -932,6 +948,26 @@ async (args) => {
     if(!(await list(gf,first,today,'#all'))){
       for(let y=y0;y<=y1;y++) await list(gf,`${y}-01-01`, y===y1?today:`${y}-12-31`, '#y'+y);
     }
+  }
+  // Rincian per BULAN streams diputar (Toko/Artis/Wilayah), semua laporan yang memuat bulan itu.
+  const t0=Date.now();
+  const listM=async (gf,mm)=>{
+    let off=0;
+    for (let p=0;p<10;p++){
+      const q=`/api/revenue/royalty/list?offset=${off}&count=100&groupField=${gf}`+
+              `&filterParams[salesPeriod][startTime]=${mm.a}&filterParams[salesPeriod][endTime]=${mm.b}`+
+              `&filterParams[reportingPeriod][startTime]=${first}&filterParams[reportingPeriod][endTime]=${today}`;
+      let res; try{res=await get(q);}catch(e){return;}
+      if(!res.ok) return;
+      out.push({url:location.origin+q+'#m'+mm.m,status:200,body:res.txt.slice(0,400000)});
+      const rows=(res.j.revenueData||[]).length;
+      off+=rows;
+      if(!rows || off>=(+res.j.total||0)) break;
+    }
+  };
+  for(const mm of (args.months||[])){
+    if(Date.now()-t0>90000) break;
+    for(const gf of [1,4,5]) await listM(gf,mm);
   }
   return out;
 }
@@ -996,6 +1032,8 @@ def read_royalty(urls, texts):
         for u, t in items:
             if 'groupfield=1' not in (u or '').lower():
                 continue
+            if urllib.parse.urlsplit(u or '').fragment.startswith('m'):
+                continue   # rincian per bulan dibaca terpisah di bawah
             j = jload(t)
             if not j:
                 continue
@@ -1096,6 +1134,36 @@ def read_royalty(urls, texts):
                     breakdowns[label] = sorted(rows, key=lambda x: x['royalty'], reverse=True)
     if breakdowns:
         out['breakdowns'] = breakdowns
+    # Rincian per bulan streams diputar (#mYYYY-MM) — hanya Toko/Artis/Wilayah.
+    monthly = {}
+    for suf, items in by.items():
+        if not suf.endswith('/revenue/royalty/list'):
+            continue
+        for u, t in items:
+            frag = urllib.parse.urlsplit(u or '').fragment
+            mm = re.fullmatch(r'm(\d{4}-\d{2})', frag or '')
+            g = re.search(r'groupfield=(\d+)', (u or '').lower())
+            j = jload(t)
+            if not mm or not g or not j:
+                continue
+            gf = int(g.group(1))
+            label = GROUPFIELD_LABELS.get(gf)
+            if label not in ('Toko', 'Artis', 'Wilayah'):
+                continue
+            agg = monthly.setdefault(mm.group(1), {}).setdefault(label, {})
+            for r in j.get('revenueData') or []:
+                X = r.get('currencyX') or 1000000
+                val = r.get('value')
+                name = store_name(str(val)) if gf == 1 else (str(val) if val not in (None, '') else '—')
+                row = agg.setdefault(name, {'value': name, 'royalty': 0.0, 'streams': 0})
+                row['royalty'] += num(r.get('royalty'), X)
+                row['streams'] += int(r.get('streams') or 0)
+    if monthly:
+        found = True
+        out['monthly'] = {m: {lbl: sorted((x for x in d.values() if x['royalty'] or x['streams']),
+                                          key=lambda x: x['streams'], reverse=True)[:200]
+                              for lbl, d in dims.items()}
+                          for m, dims in sorted(monthly.items())}
     # Saldo tersedia
     bal = jload(first('/revenue/balance') or '')
     if bal:
@@ -1690,7 +1758,8 @@ class Syncer:
                     self._sleep(1.2)
                     # Ambil semua dimensi rincian (Trek/Album/Artis/Wilayah/…) langsung dari API.
                     try:
-                        args = {'today': date.today().isoformat(), 'first': ROYALTY_FIRST_DAY}
+                        args = {'today': date.today().isoformat(), 'first': ROYALTY_FIRST_DAY,
+                                'months': royalty_months(ROYALTY_MONTHS)}
                         for rec in (page.evaluate(ROYALTY_FETCH_JS, args) or []):
                             b = (rec or {}).get('body') or ''
                             if b and len(b) > 2:

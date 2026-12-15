@@ -819,6 +819,26 @@ def per_stream(members, platform='Semua Platform'):
             g['accounts'][str(a['id'])] = [amt, st]
     recent = set(month_keys(2))
     order = lambda d: sorted(d.values(), key=lambda x: x['streams'], reverse=True)
+    # Rincian satu bulan (bulan streams diputar) dari laporan royalti per bulan — sumber yang sama.
+    conv = {'Toko': None, 'Artis': None, 'Wilayah': lambda c: COUNTRY_NAMES.get(str(c).upper(), str(c))}
+    keys = {'Toko': 'stores', 'Artis': 'artists', 'Wilayah': 'countries'}
+    by_month = {}
+    for a in members:
+        for m, dims in ((a.get('royalty') or {}).get('monthly') or {}).items():
+            bm = by_month.setdefault(m, {'accounts': [], 'stores': {}, 'artists': {}, 'countries': {}})
+            for label, key in keys.items():
+                for x in _ps_rows((dims or {}).get(label), conv[label]):
+                    g = bm[key].setdefault(x['name'], {'name': x['name'], 'royalty': 0.0, 'streams': 0})
+                    g['royalty'] += x['royalty']
+                    g['streams'] += x['streams']
+            toko = _ps_rows((dims or {}).get('Toko'))
+            if toko:
+                bm['accounts'].append({'id': a['id'], 'name': a.get('name', ''), 'all': True,
+                                       'royalty': sum(x['royalty'] for x in toko), 'streams': sum(x['streams'] for x in toko)})
+    by_month = {m: {'accounts': sorted(v['accounts'], key=lambda x: x['streams'], reverse=True),
+                    'stores': order(v['stores']), 'artists': order(v['artists'])[:300],
+                    'countries': order(v['countries'])[:300], 'partial': m in recent}
+                for m, v in sorted(by_month.items()) if v['accounts'] or v['artists'] or v['countries']}
     tot_r = sum(x['royalty'] for x in accts)
     tot_s = sum(x['streams'] for x in accts)
     return {
@@ -827,6 +847,7 @@ def per_stream(members, platform='Semua Platform'):
         'stores': order(agg.get('stores', {})), 'countries': order(agg.get('countries', {}))[:300],
         'artists': order(agg.get('artists', {}))[:300],
         'months': [dict(v, partial=v['month'] in recent) for _, v in sorted(months.items())],
+        'by_month': by_month,
     }
 
 

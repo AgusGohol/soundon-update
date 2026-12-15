@@ -850,6 +850,7 @@ html.theming,html.theming *,html.theming *::before,html.theming *::after{transit
             <div><h3 style="margin:0 6px 0 4px;font-size:16px">Pendapatan per stream</h3><small class="muted" id="ryPsSub" style="margin-left:4px"></small></div>
             <div class="seg" id="ryPsTabs"><button data-t="akun">Per akun</button><button data-t="toko">Per toko</button><button data-t="negara">Per negara</button><button data-t="artis">Per artis</button><button data-t="bulan">Per bulan</button></div>
             <div class="spacer"></div>
+            <label class="ctl flat" id="ryPsMonL">Periode <select id="ryPsMon"></select></label>
             <label class="ctl flat" id="ryPsAccL">Akun <select id="ryPsAcc"></select></label>
           </div>
           <div class="incgrid" id="ryPsTiles" style="padding:0 16px"></div>
@@ -2022,7 +2023,7 @@ function renderRoyalti() {
       <span class="num"><b>${m(RY.trend[i])}</b></span></div>`;
   }).join('') || '<div class="empty">Belum ada laporan bulanan.</div>';
 }
-let RY_PS = 'akun', RY_PSACC = '';
+let RY_PS = 'akun', RY_PSACC = '', RY_PSMON = '';
 // Tarif kecil (mis. $0,0034 per stream) butuh desimal lebih banyak daripada money().
 function rate(v, c) {
   c = (c || 'IDR').toUpperCase();
@@ -2044,6 +2045,17 @@ function renderPerStream() {
   if (!monAccIds.has(RY_PSACC)) RY_PSACC = '';
   accSel.value = RY_PSACC;
   accSel.onchange = () => { RY_PSACC = accSel.value; renderPerStream(); };
+  // Periode: seluruh riwayat (bawaan, sama seperti sebelumnya) atau satu bulan.
+  const BM = P.by_month || {}, bms = Object.keys(BM).sort().reverse();
+  if (RY_PSMON && !BM[RY_PSMON]) RY_PSMON = '';
+  const monSel = $('#ryPsMon');
+  $('#ryPsMonL').style.display = tab === 'bulan' ? 'none' : '';
+  monSel.innerHTML = '<option value="">Seluruh riwayat</option>' + (bms.length
+    ? bms.map(mm => `<option value="${mm}">${BULAN_FULL[+mm.slice(5, 7) - 1]} ${mm.slice(0, 4)}${BM[mm].partial ? ' (belum lengkap)' : ''}</option>`).join('')
+    : '<option value="" disabled>Per bulan — Sinkron dulu</option>');
+  monSel.value = RY_PSMON;
+  monSel.onchange = () => { RY_PSMON = monSel.value; renderPerStream(); };
+  const monName = RY_PSMON ? BULAN_FULL[+RY_PSMON.slice(5, 7) - 1] + ' ' + RY_PSMON.slice(0, 4) : '';
   let rows, label, note;
   if (tab === 'bulan') {
     rows = P.months.map(m => {
@@ -2053,16 +2065,18 @@ function renderPerStream() {
     label = 'Bulan';
     note = 'Per bulan: royalti bulan streams diputar (laporan Royalti) dibagi streams bulan itu dari Analytics SoundOn. Sumbernya berbeda, jadi ini perkiraan. Hanya akun yang punya keduanya di bulan itu yang dihitung. Dua bulan terakhir biasanya belum dilaporkan lengkap oleh toko.';
   } else {
-    const src = {akun: P.accounts, toko: P.stores, negara: P.countries, artis: P.artists}[tab] || [];
+    const D = RY_PSMON ? BM[RY_PSMON] : P;
+    const src = {akun: D.accounts, toko: D.stores, negara: D.countries, artis: D.artists}[tab] || [];
     rows = src.map(x => ({name: x.name, royalty: x.royalty, streams: x.streams, sub: tab === 'akun' && !x.all ? 'riwayat belum penuh' : ''}));
     label = {akun: 'Akun', toko: 'Toko', negara: 'Negara pendengar', artis: 'Artis'}[tab];
-    note = 'Royalti dibagi streams dari laporan Royalti SoundOn yang sama, jadi angkanya cocok satu sama lain. Royalti tanpa streams (mis. kreasi video TikTok) tidak ikut dihitung. Nilai kotor sebelum potongan.';
+    note = 'Royalti dibagi streams dari laporan Royalti SoundOn yang sama, jadi angkanya cocok satu sama lain. Royalti tanpa streams (mis. kreasi video TikTok) tidak ikut dihitung. Nilai kotor sebelum potongan.' +
+      (RY_PSMON ? ` Periode ${monName}: hanya streams yang diputar di bulan itu, dari semua laporan yang sudah masuk.${BM[RY_PSMON].partial ? ' Bulan ini belum lengkap dilaporkan oleh toko.' : ''}` : '');
   }
   const tr = rows.reduce((s, r) => s + r.royalty, 0), ts = rows.reduce((s, r) => s + r.streams, 0);
   const avg = ts ? tr / ts : 0;
   const rates = rows.filter(r => r.streams >= 1000).map(r => r.royalty / r.streams);
   const hi = Math.max(1e-12, ...rows.map(r => r.streams ? r.royalty / r.streams : 0));
-  $('#ryPsSub').textContent = `${cur} · ${tab === 'bulan' ? 'royalti ÷ streams Analytics' : 'royalti ÷ streams dari laporan yang sama'}`;
+  $('#ryPsSub').textContent = `${cur} · ${tab === 'bulan' ? 'royalti ÷ streams Analytics' : 'royalti ÷ streams dari laporan yang sama'}${tab !== 'bulan' && RY_PSMON ? ' · ' + monName : ''}`;
   $('#ryPsTiles').innerHTML = ts ? [
     `<div class="inctile"><small>Rata-rata per 1.000 streams</small><b>${rate(avg * 1000, cur)}</b><span>${rate(avg, cur)} per stream</span></div>`,
     `<div class="inctile"><small>Streams dihitung</small><b>${num(ts)}</b><span>${rows.length} ${label.toLowerCase()}</span></div>`,
@@ -2079,7 +2093,7 @@ function renderPerStream() {
         <div class="num"><span class="rate">${rate(per * 1000, cur)}</span><div class="mbar"><i style="width:${Math.max(2, per / hi * 100)}%;background:${r.partial || few ? '#c9cee6' : 'var(--green)'}"></i></div></div>
         <span class="num muted">${rate(per, cur)}</span></div>`;
     }).join('')
-    : `<div class="empty"><b>Belum ada data</b>${tab === 'bulan' ? 'Butuh royalti per bulan dan Streams bulanan dari Sinkron untuk akun yang sama.' : 'Laporan royalti belum memuat streams. Sinkron dengan "Baca juga Saldo" aktif.'}</div>`;
+    : `<div class="empty"><b>Belum ada data</b>${tab === 'bulan' ? 'Butuh royalti per bulan dan Streams bulanan dari Sinkron untuk akun yang sama.' : RY_PSMON ? 'Belum ada rincian untuk bulan ini.' : 'Laporan royalti belum memuat streams. Sinkron dengan "Baca juga Saldo" aktif.'}</div>`;
   $('#ryPsNote').textContent = note;
 }
 const BULAN_FULL = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];

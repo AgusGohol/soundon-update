@@ -861,3 +861,11 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
 - Tab Per bulan (bisa pilih satu akun): royalti bulan streams diputar dibagi streams bulan itu dari
   Analytics — perkiraan; dua bulan terakhir ditandai "belum lengkap dilaporkan".
 - IDR dan USD tetap dihitung terpisah (ikut pilihan mata uang di atas halaman).
+
+4.50.0: Pendapatan per stream per 1 bulan.
+- Kartu "Pendapatan per stream" mendapat pilihan "Periode": Seluruh riwayat (bawaan, sama seperti 4.49.0)
+  atau satu bulan tertentu. Tab Per akun / Per toko / Per negara / Per artis lalu dihitung hanya dari
+  streams yang diputar di bulan itu, dari laporan Royalti SoundOn yang sama.
+- Sinkron (dengan "Baca juga Saldo") kini juga membaca rincian royalti per bulan (Toko, Artis, Wilayah)
+  untuk 12 bulan terakhir. Data per bulan muncul setelah Sinkron berikutnya.
+- Bulan yang belum lengkap dilaporkan oleh toko ditandai "(belum lengkap)".
