@@ -83,6 +83,43 @@ ARTIST_ROWS_JS = r"""() => {
   });
   return out;
 }"""
+# Tab "Artists" di halaman Analytics. Teks yang sama bisa juga ada di menu samping SoundOn (sering
+# tersembunyi) — dulu itu yang terklik sehingga klik macet ("Locator.click: Timeout"). Pilih elemen yang
+# terlihat, bukan di menu/navigasi, utamakan yang berperan sebagai tab; klik lewat DOM (tidak terhalang
+# lapisan lain). Mengembalikan jumlah kandidat; argumen `pick` memilih kandidat ke-n.
+ARTIST_TAB_JS = r"""(pick) => {
+  const re = /^(artists?|artis)$/i;
+  const vis = el => { const r = el.getBoundingClientRect(), s = getComputedStyle(el);
+    return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none' && s.opacity !== '0'; };
+  const inMenu = el => !!el.closest('nav, aside, header, [role=menu], [role=navigation], [class*=menu], [class*=Menu], [class*=sider], [class*=Sider], [class*=sidebar], [class*=Sidebar]');
+  const tabby = el => { for (let e = el, i = 0; e && i < 4; e = e.parentElement, i++) {
+      if (e.getAttribute && (e.getAttribute('role') === 'tab' || /tab/i.test(String(e.className || '')))) return true; } return false; };
+  const all = [...document.querySelectorAll('body *')].filter(el => re.test((el.textContent || '').trim()) && vis(el));
+  // Hanya elemen terdalam (yang tidak membungkus kandidat lain).
+  const inner = all.filter(el => !all.some(o => o !== el && el.contains(o)));
+  const cands = inner.filter(el => !inMenu(el)).sort((a, b) => tabby(b) - tabby(a));
+  if (pick === undefined || pick === null) return cands.length;
+  const el = cands[pick]; if (!el) return 0;
+  el.scrollIntoView({block: 'center'});
+  const target = el.closest('[role=tab], button, a, [class*=tab]') || el;
+  target.click();
+  return cands.length;
+}"""
+
+# Klik "View Insights" pada baris artis ke-n (urutan sama dengan ARTIST_ROWS_JS: hanya baris terlihat).
+VIEW_INSIGHTS_JS = r"""(n) => {
+  const label = /^(view insights|lihat insights?|lihat wawasan|lihat analitik)$/i;
+  const visible = el => { const r = el.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+  const rows = [...document.querySelectorAll('tbody tr, [role=row]')].filter(visible);
+  let k = 0;
+  for (const r of rows) {
+    const btn = [...r.querySelectorAll('a,button,span,div')].find(e => label.test((e.textContent || '').trim()));
+    if (!btn) continue;
+    if (k++ === n) { btn.scrollIntoView({block: 'center'}); (btn.closest('a,button') || btn).click(); return true; }
+  }
+  return false;
+}"""
+
 # Tabel tanpa isi ("No data") — dipakai agar tab Artists yang kosong tidak ditunggu lama.
 NO_DATA_JS = r"""() => {
   const re = /^(no data|tidak ada data|belum ada data|data tidak tersedia)$/i;
@@ -1802,31 +1839,34 @@ class Syncer:
             self._sleep(0.5)
             if self.read_card(page, 'streams'):
                 break
-        for label in ('Artists', 'Artis', 'Artist'):
-            tab = page.get_by_text(label, exact=True)
-            if tab.count():
-                tab.first.scroll_into_view_if_needed(timeout=5000)
-                tab.first.click(timeout=5000)
+        total = 0
+        for _ in range(10):                       # tab bisa muncul sedikit setelah kartu angka
+            total = page.evaluate(ARTIST_TAB_JS, None) or 0
+            if total:
                 break
-        else:
-            raise RuntimeError('tab Artists tidak ditemukan')
-        rows, empty_hits = [], 0
-        self._upgrade = self._saw_upgrade = False
-        for _ in range(30):
             self._sleep(0.5)
-            if self._is_upgrade_page(page) or self._saw_upgrade:
-                self._upgrade = True      # tab Artists butuh paket berbayar di akun ini
-                return []
-            rows = page.evaluate(ARTIST_ROWS_JS) or []
-            if rows:
-                break
-            # "No data" terlihat dua kali berturut-turut (±1 detik) → tidak ada artis.
-            try:
-                empty_hits = empty_hits + 1 if page.evaluate(NO_DATA_JS) else 0
-            except Exception:
-                empty_hits = 0
-            if empty_hits >= 2:
-                break
+        if not total:
+            raise RuntimeError('tab Artists tidak ditemukan')
+        self._upgrade = self._saw_upgrade = False
+        rows = []
+        for pick in range(min(total, 3)):         # kandidat berikutnya bila klik pertama tidak membuka tabel
+            page.evaluate(ARTIST_TAB_JS, pick)
+            empty_hits = 0
+            for _ in range(24):
+                self._sleep(0.5)
+                if self._is_upgrade_page(page) or self._saw_upgrade:
+                    self._upgrade = True      # tab Artists butuh paket berbayar di akun ini
+                    return []
+                rows = page.evaluate(ARTIST_ROWS_JS) or []
+                if rows:
+                    return rows
+                # "No data" terlihat dua kali berturut-turut (±1 detik) → tidak ada artis.
+                try:
+                    empty_hits = empty_hits + 1 if page.evaluate(NO_DATA_JS) else 0
+                except Exception:
+                    empty_hits = 0
+                if empty_hits >= 2:
+                    return []
         return rows
 
     def _ensure_range(self, page):
@@ -1924,50 +1964,55 @@ class Syncer:
                 empty += 1
                 self.log('  %s · %s: 0 Streams, dilewati' % (a.get('name', ''), row['name']))
                 continue
-            if row.get('href'):
-                page.goto(self._with_range(row['href']), wait_until='domcontentloaded', timeout=60000)
-            else:
-                if need_tab:
-                    rows_now = self._open_artists_tab(page)
-                    row = next((r for r in rows_now if r['name'] == row['name']), row)
-                buttons = page.get_by_text(re.compile(r'^(view insights|lihat insights?|lihat wawasan|lihat analitik)$', re.I))
-                if buttons.count() <= row['index']:
+            try:
+                if row.get('href'):
+                    page.goto(self._with_range(row['href']), wait_until='domcontentloaded', timeout=60000)
+                else:
+                    if need_tab:
+                        rows_now = self._open_artists_tab(page)
+                        row = next((r for r in rows_now if r['name'] == row['name']), row)
+                    if not page.evaluate(VIEW_INSIGHTS_JS, row['index']):
+                        failed += 1
+                        self.log('  %s · %s: tombol View Insights tidak ditemukan' % (a.get('name', ''), row['name']))
+                        continue
+                need_tab = True
+                for _ in range(40):
+                    if '/analytics/artist' in page.url:
+                        break
+                    self._sleep(0.5)
+                if '/analytics/artist' not in page.url:
+                    if self._is_upgrade_page(page):
+                        return 'asal Streams: butuh paket SoundOn berbayar, dilewati'
                     failed += 1
-                    self.log('  %s · %s: tombol View Insights tidak ditemukan' % (a.get('name', ''), row['name']))
+                    self.log('  %s · %s: halaman insights artis tidak terbuka (%s)' % (a.get('name', ''), row['name'], page.url[:90]))
                     continue
-                buttons.nth(row['index']).click(timeout=8000)
-            need_tab = True
-            for _ in range(40):
-                if '/analytics/artist' in page.url:
-                    break
-                self._sleep(0.5)
-            if '/analytics/artist' not in page.url:
-                if self._is_upgrade_page(page):
-                    return 'asal Streams: butuh paket SoundOn berbayar, dilewati'
+                artist_id = urllib.parse.parse_qs(urllib.parse.urlsplit(page.url).query).get('id', [''])[0]
+                shown = self._ensure_range(page)
+                if not artist_id or not shown:
+                    failed += 1
+                    self.log('  %s · %s: periode/ID artis tidak cocok, dilewati' % (a.get('name', ''), row['name']))
+                    continue
+                regions, is_empty = self._wait_regions(page)
+                if is_empty:
+                    empty += 1
+                    self.log('  %s · %s: 0 Streams pada periode ini, dilewati' % (a.get('name', ''), row['name']))
+                    continue
+                if not regions:
+                    failed += 1
+                    self.log('  %s · %s: grafik Streams berdasarkan wilayah tidak muncul dalam %d detik'
+                             % (a.get('name', ''), row['name'], REGION_WAIT))
+                    continue
+                self.on_region(a, {'start': self.start.isoformat(), 'end': self.end.isoformat(), 'platform': self.platform,
+                                   'artist_id': artist_id, 'artist_name': row['name'] or ('Artis ' + artist_id),
+                                   'regions': regions, 'updated': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
+                                   'source': 'sinkron otomatis (%s ~ %s)' % (shown[0], shown[1])})
+                done += 1
+            except SyncStopped:
+                raise
+            except Exception as exc:
                 failed += 1
-                self.log('  %s · %s: halaman insights artis tidak terbuka (%s)' % (a.get('name', ''), row['name'], page.url[:90]))
-                continue
-            artist_id = urllib.parse.parse_qs(urllib.parse.urlsplit(page.url).query).get('id', [''])[0]
-            shown = self._ensure_range(page)
-            if not artist_id or not shown:
-                failed += 1
-                self.log('  %s · %s: periode/ID artis tidak cocok, dilewati' % (a.get('name', ''), row['name']))
-                continue
-            regions, is_empty = self._wait_regions(page)
-            if is_empty:
-                empty += 1
-                self.log('  %s · %s: 0 Streams pada periode ini, dilewati' % (a.get('name', ''), row['name']))
-                continue
-            if not regions:
-                failed += 1
-                self.log('  %s · %s: grafik Streams berdasarkan wilayah tidak muncul dalam %d detik'
-                         % (a.get('name', ''), row['name'], REGION_WAIT))
-                continue
-            self.on_region(a, {'start': self.start.isoformat(), 'end': self.end.isoformat(), 'platform': self.platform,
-                               'artist_id': artist_id, 'artist_name': row['name'] or ('Artis ' + artist_id),
-                               'regions': regions, 'updated': datetime.now().strftime('%Y-%m-%d %H:%M:%S'),
-                               'source': 'sinkron otomatis (%s ~ %s)' % (shown[0], shown[1])})
-            done += 1
+                need_tab = True
+                self.log('  %s · %s: gagal dibaca: %s' % (a.get('name', ''), row['name'], str(exc).split('\n')[0][:120]))
         extra = ' (maks. %d artis)' % MAX_ARTISTS if len(rows) > MAX_ARTISTS else ''
         return ('asal Streams %d artis%s' % (done, extra) + (', %d kosong' % empty if empty else '')
                 + (', %d gagal' % failed if failed else ''))

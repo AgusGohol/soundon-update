@@ -837,3 +837,11 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
 - Nama artis di Asal Streams tidak lagi terbaca sebagai huruf avatar (mis. "C").
 - Laporan sinkron mencatat alasan tiap artis yang gagal dibaca (tombol insights tidak ada, halaman
   insights tidak terbuka, grafik wilayah tidak muncul).
+
+4.48.3: Perbaikan Asal Streams ("asal Streams gagal: Locator.click: Timeout 5000ms exceeded").
+- Sinkron dulu mengklik teks "Artists" pertama di halaman, yang ternyata bisa berada di menu samping
+  SoundOn yang tersembunyi, sehingga klik macet dan seluruh Asal Streams akun itu gagal. Sekarang yang
+  diklik hanya tab Artists yang terlihat (bukan menu), lewat klik langsung yang tidak terhalang lapisan lain;
+  bila tabel belum muncul, kandidat berikutnya dicoba.
+- Tombol "View Insights" diklik pada baris artis yang tepat dengan cara yang sama.
+- Satu artis yang gagal tidak lagi menggagalkan artis lain di akun yang sama.
