@@ -683,6 +683,9 @@ html[data-theme=dark] .chart .hit:hover{fill:rgba(135,148,255,.08)}
 #themeBtn:hover svg{transform:rotate(-20deg) scale(1.08)}
 html.theming,html.theming *,html.theming *::before,html.theming *::after{transition:background-color .35s ease,color .35s ease,border-color .35s ease,fill .35s ease,stroke .35s ease!important}
 .thopts{display:inline-flex}
+.anwhy{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:14px 18px;margin:-12px 0 22px}
+.anwhy>span{display:flex;flex-wrap:wrap;gap:6px;flex:1;min-width:0}
+.anwhy .btn{height:34px}
 /* 4.48.0: KPI 5 kolom (saldo Rupiah + Dolar) */
 .kpis.k5{grid-template-columns:repeat(5,minmax(0,1fr))}
 .acc{container-type:inline-size}
@@ -967,6 +970,7 @@ html.theming,html.theming *,html.theming *::before,html.theming *::after{transit
         <div><h1>Analitik <em>asal streams</em></h1><div class="sub" id="anSub">&nbsp;</div></div>
       </section>
       <section class="grid kpis" id="anKpis"></section>
+      <div class="card anwhy" id="anWhy" style="display:none"></div>
       <div class="card tablecard">
         <div class="toolbar">
           <label class="search"><span id="anQi"></span><input id="anQ" placeholder="Cari akun atau artis…" autocomplete="off"></label>
@@ -2862,6 +2866,11 @@ function renderIncome() {
 
 /* ---------- halaman Analitik (asal streams per artis) */
 let AN = null, AN_SHOW = 'read';
+// Kelompok alasan dari catatan sinkron terakhir (lihat webui.region_reason).
+const AN_REASON = {'butuh paket berbayar': 'Butuh paket SoundOn berbayar', 'tidak ada artis': 'Tab Artis kosong',
+  '0 streams': 'Tidak ada Streams', 'gagal dibaca': 'Gagal dibaca', 'opsi mati': 'Opsi Asal Streams mati',
+  'periode lain': 'Terbaca untuk periode lain', 'perlu login': 'Perlu login', 'sinkron gagal': 'Sinkron gagal',
+  'belum sinkron': 'Belum pernah sinkron', 'lainnya': 'Belum terbaca'};
 const pctCell = (v, warn, color) => v === null || v === undefined ? '<span class="num muted">—</span>' :
   `<div class="pct"><b style="color:${warn ? 'var(--red)' : 'var(--ink)'}">${String(Math.round(v * 10) / 10).replace('.', ',')}%</b><div class="hbar"><i style="width:${Math.min(100, v)}%;background:${warn ? 'var(--red)' : color}"></i></div></div>`;
 function renderAnalitik() {
@@ -2894,8 +2903,16 @@ function renderAnalitik() {
         ${pctCell(a.us_pct, a.warn.some(w => w.startsWith('AS')), '#2f80ed')}
         <span class="c-top muted" style="font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${a.top.map(t => esc(t.name) + ' ' + String(Math.round(t.pct)) + '%').join(' · ') || '—'}</span>
         <span class="num">${a.warn.length ? a.warn.map(w => `<span class="chip down">${esc(w)}</span>`).join(' ') : '<span class="chip up">Aman</span>'}</span></div>`).join('')
-        : `<div class="tr r"><span class="muted" style="padding-left:46px;font-size:13px">Asal Streams belum dibaca untuk bulan ini — Sinkron dengan "Baca juga Asal Streams" aktif.</span></div>`)
+        : `<div class="tr r"><span class="muted" style="padding-left:46px;font-size:13px">${r.reason
+            ? `<b style="color:var(--ink2);font-weight:600">${esc(AN_REASON[r.reason.group] || 'Belum terbaca')}</b> · ${esc(r.reason.text)}${r.reason.time ? ' · ' + esc(shortTime(r.reason.time)) : ''}`
+            : 'Asal Streams belum dibaca untuk bulan ini — Sinkron dengan "Baca juga Asal Streams" aktif.'}</span></div>`)
     ).join('') : `<div class="empty"><b>Tidak ada akun yang cocok</b>Ubah filter atau kata pencarian.</div>`;
+  const unread = AN.account_count - AN.read;
+  $('#anWhy').innerHTML = unread && (AN.reasons || []).length
+    ? `<b>${num(unread)} akun belum terbaca</b><span>${AN.reasons.map(x => `<span class="chip neutral">${num(x.count)} · ${esc(AN_REASON[x.group] || x.group)}</span>`).join(' ')}</span>
+       <button class="btn ghost" id="anWhyGo">Lihat akunnya</button>` : '';
+  $('#anWhy').style.display = $('#anWhy').innerHTML ? '' : 'none';
+  const wg = $('#anWhyGo'); if (wg) wg.onclick = () => { AN_SHOW = 'unread'; renderAnalitik(); };
   $('#anNote').textContent = `Peringatan: Amerika Serikat > ${AN.warn_us}% atau Indonesia > ${AN.warn_id}% dari pendengar artis. Data dari tab Asal Streams SoundOn saat Sinkron.`;
 }
 async function loadAnalitik(quiet) {

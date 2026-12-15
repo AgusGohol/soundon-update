@@ -77,7 +77,9 @@ ARTIST_ROWS_JS = r"""() => {
     const col = heads.findIndex(h => /^streams?\b/i.test((h.innerText || '').trim()));
     const cells = [...r.querySelectorAll(':scope > td, [role=cell]')];
     if (col >= 0 && cells[col]) streams = (cells[col].innerText || '').trim().split('\n')[0] || null;
-    out.push({index: out.length, name: lines[0] || '', href: link ? link.href : null, streams});
+    // Baris pertama sel sering huruf avatar ("C"); ambil teks pertama yang benar-benar nama.
+    const name = lines.find(t => t.length > 1 && !/^[\d.,%#\s]+$/.test(t) && !label.test(t)) || lines[0] || '';
+    out.push({index: out.length, name, href: link ? link.href : null, streams});
   });
   return out;
 }"""
@@ -1931,6 +1933,7 @@ class Syncer:
                 buttons = page.get_by_text(re.compile(r'^(view insights|lihat insights?|lihat wawasan|lihat analitik)$', re.I))
                 if buttons.count() <= row['index']:
                     failed += 1
+                    self.log('  %s · %s: tombol View Insights tidak ditemukan' % (a.get('name', ''), row['name']))
                     continue
                 buttons.nth(row['index']).click(timeout=8000)
             need_tab = True
@@ -1942,6 +1945,7 @@ class Syncer:
                 if self._is_upgrade_page(page):
                     return 'asal Streams: butuh paket SoundOn berbayar, dilewati'
                 failed += 1
+                self.log('  %s · %s: halaman insights artis tidak terbuka (%s)' % (a.get('name', ''), row['name'], page.url[:90]))
                 continue
             artist_id = urllib.parse.parse_qs(urllib.parse.urlsplit(page.url).query).get('id', [''])[0]
             shown = self._ensure_range(page)
@@ -1956,6 +1960,8 @@ class Syncer:
                 continue
             if not regions:
                 failed += 1
+                self.log('  %s · %s: grafik Streams berdasarkan wilayah tidak muncul dalam %d detik'
+                         % (a.get('name', ''), row['name'], REGION_WAIT))
                 continue
             self.on_region(a, {'start': self.start.isoformat(), 'end': self.end.isoformat(), 'platform': self.platform,
                                'artist_id': artist_id, 'artist_name': row['name'] or ('Artis ' + artist_id),

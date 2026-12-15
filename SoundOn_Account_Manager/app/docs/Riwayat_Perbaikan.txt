@@ -829,3 +829,11 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
 - Klik kartu/baris akun SoundOn > "Unggah lagu": Studio unggah terbuka dengan formulir Tambah lagu
   yang akun tujuannya sudah terpilih (seperti di versi lama).
 - Batang hari tanpa data di grafik 14 hari kini ikut warna mode gelap.
+
+4.48.2: Analitik menjelaskan kenapa akun belum terbaca + nama artis benar.
+- Analitik menampilkan ringkasan "N akun belum terbaca" beserta alasannya (dari catatan sinkron terakhir
+  tiap akun): butuh paket SoundOn berbayar, tab Artis kosong, gagal dibaca, opsi Asal Streams mati,
+  perlu login, dll. Tombol "Lihat akunnya" membuka daftar akun yang belum terbaca dengan alasannya.
+- Nama artis di Asal Streams tidak lagi terbaca sebagai huruf avatar (mis. "C").
+- Laporan sinkron mencatat alasan tiap artis yang gagal dibaca (tombol insights tidak ada, halaman
+  insights tidak terbuka, grafik wilayah tidak muncul).

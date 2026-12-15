@@ -392,6 +392,36 @@ def region_warnings(id_pct, us_pct):
     return out
 
 
+_REGION_NOTE = re.compile(r'asal Streams[^·]*')
+
+
+def region_reason(status, note):
+    """Kenapa Asal Streams akun ini belum terbaca, menurut catatan sinkron terakhirnya.
+    Mengembalikan (kelompok singkat, teks catatan)."""
+    if status == 'LOGIN':
+        return 'perlu login', 'Sinkron terakhir: perlu login'
+    if status in ('GAGAL', 'LEWATI'):
+        return 'sinkron gagal', 'Sinkron terakhir: ' + (note or status.lower())[:160]
+    hits = _REGION_NOTE.findall(note or '')
+    if not hits:
+        return 'opsi mati', 'Asal Streams tidak dibaca saat sinkron (opsi "Baca juga Asal Streams" mati)'
+    txt = hits[-1].strip().rstrip(',;')
+    low = txt.lower()
+    if 'berbayar' in low:
+        group = 'butuh paket berbayar'
+    elif 'tidak ada artis' in low:
+        group = 'tidak ada artis'
+    elif '0 streams' in low or (' kosong' in low and ' 0 artis' in low):
+        group = '0 streams'
+    elif 'gagal' in low:
+        group = 'gagal dibaca'
+    elif re.search(r'asal Streams [1-9]\d* artis', txt):
+        group = 'periode lain'
+    else:
+        group = 'lainnya'
+    return group, txt[:200]
+
+
 def analytics_page(month=None, platform='Semua Platform'):
     """Asal Streams per artis (persentase Indonesia & Amerika Serikat) untuk bulan yang dipilih,
     sama dengan halaman Analytics aplikasi lama, plus peringatan ambang AS > 80% / ID > 30%."""
@@ -399,6 +429,10 @@ def analytics_page(month=None, platform='Semua Platform'):
     accts = load_accounts(dist)
     month = month if (month and re.fullmatch(r'\d{4}-\d{2}', month)) else date.today().strftime('%Y-%m')
     rows, all_id, all_us, n_art, n_warn = [], [], [], 0, 0
+    last = {}
+    for when, status, aid, _name, note in sync_results():
+        last[str(aid)] = (when, status, note)
+    reasons = {}
     for a in accts:
         recs = [r for r in a.get('region_records', []) or []
                 if r.get('platform') == platform and str(r.get('start', '')) == month + '-01']
@@ -433,13 +467,23 @@ def analytics_page(month=None, platform='Semua Platform'):
                 all_us.append(usp)
         arts.sort(key=lambda x: (not x['warn'], x['artist'].casefold()))
         rec = month_record(a, month, platform) or {}
+        reason = None
+        if not arts:
+            ls = last.get(str(a['id']))
+            if ls:
+                group, text = region_reason(ls[1], ls[2])
+                reason = {'group': group, 'text': text, 'time': ls[0]}
+            else:
+                reason = {'group': 'belum sinkron', 'text': 'Akun ini belum pernah disinkron', 'time': ''}
+            reasons[reason['group']] = reasons.get(reason['group'], 0) + 1
         rows.append({'id': a['id'], 'name': a.get('name', ''), 'category': category(a), 'owners': account_owners(a),
                      'artists': arts, 'read': bool(arts), 'warn': sum(1 for x in arts if x['warn']),
-                     'streams': rec.get('streams'), 'period_end': end or ''})
+                     'streams': rec.get('streams'), 'period_end': end or '', 'reason': reason})
     y, m = int(month[:4]), int(month[5:])
     avg = lambda v: (sum(v) / len(v)) if v else None
     return {'distributor': dist, 'auto': dist == DEFAULT_DIST, 'month': month, 'month_label': BULAN[m - 1] + ' ' + str(y),
             'rows': rows, 'read': sum(1 for r in rows if r['read']), 'account_count': len(rows),
+            'reasons': sorted(({'group': k, 'count': v} for k, v in reasons.items()), key=lambda x: -x['count']),
             'avg_id': avg(all_id), 'avg_us': avg(all_us), 'artists': n_art, 'warnings': n_warn,
             'warn_us': WARN_US, 'warn_id': WARN_ID,
             'categories': sorted({r['category'] for r in rows}, key=str.casefold),
