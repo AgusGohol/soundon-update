@@ -226,6 +226,10 @@ h1 em{font-family:var(--serif);font-style:italic;font-weight:400;color:var(--acc
 .lg-grid{grid-template-columns:minmax(250px,3fr) 112px minmax(130px,1.4fr) 120px 96px}
 .ry-d{grid-template-columns:minmax(220px,2.6fr) minmax(130px,1.3fr) 70px 110px 90px}
 .ry-m{grid-template-columns:minmax(0,1fr) 90px 120px}
+.ry-p{grid-template-columns:minmax(200px,2.2fr) 110px 120px minmax(150px,1.3fr) 110px}
+.ry-p .rate{font-weight:700;color:var(--ink)}
+#ryPs{margin-bottom:28px}
+@media (max-width:1120px){.ry-p{grid-template-columns:minmax(160px,2fr) 100px minmax(130px,1.3fr) 100px}.ry-p .c-roy{display:none}}
 .ry-d .who b{font-weight:600}
 .albums{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:18px;margin-bottom:18px}
 .alb{padding:12px 12px 14px;cursor:pointer;transition:transform .15s,box-shadow .15s;display:flex;flex-direction:column;min-width:0}
@@ -841,6 +845,17 @@ html.theming,html.theming *,html.theming *::before,html.theming *::after{transit
             <div class="rows" id="ryBal" style="max-height:330px;overflow:auto;padding-right:4px"></div>
           </div>
         </section>
+        <div class="card tablecard" id="ryPs">
+          <div class="toolbar">
+            <div><h3 style="margin:0 6px 0 4px;font-size:16px">Pendapatan per stream</h3><small class="muted" id="ryPsSub" style="margin-left:4px"></small></div>
+            <div class="seg" id="ryPsTabs"><button data-t="akun">Per akun</button><button data-t="toko">Per toko</button><button data-t="negara">Per negara</button><button data-t="artis">Per artis</button><button data-t="bulan">Per bulan</button></div>
+            <div class="spacer"></div>
+            <label class="ctl flat" id="ryPsAccL">Akun <select id="ryPsAcc"></select></label>
+          </div>
+          <div class="incgrid" id="ryPsTiles" style="padding:0 16px"></div>
+          <div id="ryPsTable"></div>
+          <p class="muted" id="ryPsNote" style="font-size:12.5px;margin:10px 16px 14px"></p>
+        </div>
         <div class="card panel" id="ryIncome" style="margin-bottom:28px">
           <div class="ph">
             <div><h3>Pendapatan masuk · semua riwayat</h3><small id="ryInSub">dari Riwayat Transaksi SoundOn · IDR dan USD dihitung terpisah</small></div>
@@ -1996,6 +2011,7 @@ function renderRoyalti() {
   $('#ryTabs').innerHTML = RY.tabs.map(t => `<button class="${t === RY_TAB ? 'on' : ''}" data-t="${esc(t)}">${esc(t)}</button>`).join('');
   document.querySelectorAll('#ryTabs button').forEach(b => b.onclick = () => { RY_TAB = b.dataset.t; renderRoyalti(); });
   renderRyDetail();
+  renderPerStream();
   // laporan bulanan
   $('#ryMonthly').innerHTML = RY.months.slice().reverse().map((mm, k) => {
     const i = RY.months.length - 1 - k, per = Object.entries(RY.trend_accounts[mm] || {}).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]);
@@ -2005,6 +2021,66 @@ function renderRoyalti() {
       <span class="num">${ch === null ? '' : `<span class="chip ${ch >= 0 ? 'up' : 'down'}">${ch >= 0 ? '↗ +' : '↘ '}${Math.round(ch)}%</span>`}</span>
       <span class="num"><b>${m(RY.trend[i])}</b></span></div>`;
   }).join('') || '<div class="empty">Belum ada laporan bulanan.</div>';
+}
+let RY_PS = 'akun', RY_PSACC = '';
+// Tarif kecil (mis. $0,0034 per stream) butuh desimal lebih banyak daripada money().
+function rate(v, c) {
+  c = (c || 'IDR').toUpperCase();
+  if (!isFinite(v)) return '—';
+  const d = v === 0 ? (c === 'IDR' ? 0 : 2) : Math.min(6, Math.max(c === 'IDR' ? 0 : 2, 2 - Math.floor(Math.log10(Math.abs(v)))));
+  const s = new Intl.NumberFormat(c === 'USD' ? 'en-US' : 'id-ID', {minimumFractionDigits: d, maximumFractionDigits: d}).format(v);
+  return c === 'IDR' ? 'Rp ' + s : c === 'USD' ? '$' + s : c + ' ' + s;
+}
+function renderPerStream() {
+  const P = RY.per_stream, cur = RY.currency;
+  if (!P) return;
+  const tab = RY_PS;
+  document.querySelectorAll('#ryPsTabs button').forEach(b => { b.classList.toggle('on', b.dataset.t === tab); b.onclick = () => { RY_PS = b.dataset.t; renderPerStream(); }; });
+  const accSel = $('#ryPsAcc');
+  $('#ryPsAccL').style.display = tab === 'bulan' ? '' : 'none';
+  const monAccIds = new Set(); P.months.forEach(m => Object.keys(m.accounts).forEach(id => monAccIds.add(id)));
+  const accNames = {}; RY.per_account.forEach(a => accNames[String(a.id)] = a.name);
+  accSel.innerHTML = '<option value="">Semua akun</option>' + [...monAccIds].sort((a, b) => (accNames[a] || '').localeCompare(accNames[b] || '')).map(id => `<option value="${esc(id)}">${esc(accNames[id] || 'Akun ' + id)}</option>`).join('');
+  if (!monAccIds.has(RY_PSACC)) RY_PSACC = '';
+  accSel.value = RY_PSACC;
+  accSel.onchange = () => { RY_PSACC = accSel.value; renderPerStream(); };
+  let rows, label, note;
+  if (tab === 'bulan') {
+    rows = P.months.map(m => {
+      const v = RY_PSACC ? m.accounts[RY_PSACC] : [m.royalty, m.streams];
+      return v ? {name: BULAN_FULL[+m.month.slice(5, 7) - 1] + ' ' + m.month.slice(0, 4), royalty: v[0], streams: v[1], partial: m.partial, sub: RY_PSACC ? '' : Object.keys(m.accounts).length + ' akun'} : null;
+    }).filter(Boolean).reverse();
+    label = 'Bulan';
+    note = 'Per bulan: royalti bulan streams diputar (laporan Royalti) dibagi streams bulan itu dari Analytics SoundOn. Sumbernya berbeda, jadi ini perkiraan. Hanya akun yang punya keduanya di bulan itu yang dihitung. Dua bulan terakhir biasanya belum dilaporkan lengkap oleh toko.';
+  } else {
+    const src = {akun: P.accounts, toko: P.stores, negara: P.countries, artis: P.artists}[tab] || [];
+    rows = src.map(x => ({name: x.name, royalty: x.royalty, streams: x.streams, sub: tab === 'akun' && !x.all ? 'riwayat belum penuh' : ''}));
+    label = {akun: 'Akun', toko: 'Toko', negara: 'Negara pendengar', artis: 'Artis'}[tab];
+    note = 'Royalti dibagi streams dari laporan Royalti SoundOn yang sama, jadi angkanya cocok satu sama lain. Royalti tanpa streams (mis. kreasi video TikTok) tidak ikut dihitung. Nilai kotor sebelum potongan.';
+  }
+  const tr = rows.reduce((s, r) => s + r.royalty, 0), ts = rows.reduce((s, r) => s + r.streams, 0);
+  const avg = ts ? tr / ts : 0;
+  const rates = rows.filter(r => r.streams >= 1000).map(r => r.royalty / r.streams);
+  const hi = Math.max(1e-12, ...rows.map(r => r.streams ? r.royalty / r.streams : 0));
+  $('#ryPsSub').textContent = `${cur} · ${tab === 'bulan' ? 'royalti ÷ streams Analytics' : 'royalti ÷ streams dari laporan yang sama'}`;
+  $('#ryPsTiles').innerHTML = ts ? [
+    `<div class="inctile"><small>Rata-rata per 1.000 streams</small><b>${rate(avg * 1000, cur)}</b><span>${rate(avg, cur)} per stream</span></div>`,
+    `<div class="inctile"><small>Streams dihitung</small><b>${num(ts)}</b><span>${rows.length} ${label.toLowerCase()}</span></div>`,
+    `<div class="inctile"><small>Royalti dari streams</small><b>${money(tr, cur)}</b><span>nilai kotor</span></div>`,
+    rates.length > 1 ? `<div class="inctile"><small>Rentang per 1.000 streams</small><b>${rate(Math.min(...rates) * 1000, cur)} – ${rate(Math.max(...rates) * 1000, cur)}</b><span>${label.toLowerCase()} dengan ≥ 1.000 streams</span></div>` : ''
+  ].join('') : '';
+  $('#ryPsTable').innerHTML = rows.length ? `<div class="tr h ry-p"><span>${esc(label)}</span><span class="num">Streams</span><span class="num c-roy">Royalti</span><span class="num">Per 1.000 streams</span><span class="num">Per stream</span></div>` +
+    rows.slice(0, 200).map((r, i) => {
+      const per = r.streams ? r.royalty / r.streams : 0, few = r.streams < 1000;
+      return `<div class="tr r ry-p">
+        <div class="who"><span class="rank">${i + 1}</span><div><b title="${esc(r.name)}">${esc(r.name)}</b>${r.partial ? '<small style="color:var(--amber-ink)">belum lengkap dilaporkan</small>' : r.sub ? `<small>${esc(r.sub)}</small>` : few ? '<small>streams sedikit — angka kurang akurat</small>' : ''}</div></div>
+        <span class="num">${num(r.streams)}</span>
+        <span class="num c-roy">${money(r.royalty, cur)}</span>
+        <div class="num"><span class="rate">${rate(per * 1000, cur)}</span><div class="mbar"><i style="width:${Math.max(2, per / hi * 100)}%;background:${r.partial || few ? '#c9cee6' : 'var(--green)'}"></i></div></div>
+        <span class="num muted">${rate(per, cur)}</span></div>`;
+    }).join('')
+    : `<div class="empty"><b>Belum ada data</b>${tab === 'bulan' ? 'Butuh royalti per bulan dan Streams bulanan dari Sinkron untuk akun yang sama.' : 'Laporan royalti belum memuat streams. Sinkron dengan "Baca juga Saldo" aktif.'}</div>`;
+  $('#ryPsNote').textContent = note;
 }
 const BULAN_FULL = ['Januari','Februari','Maret','April','Mei','Juni','Juli','Agustus','September','Oktober','November','Desember'];
 function renderRyDetail() {

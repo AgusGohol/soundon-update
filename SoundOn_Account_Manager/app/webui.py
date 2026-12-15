@@ -767,6 +767,66 @@ def royalty_page(cur=None):
         'per_account': sorted(per_account, key=lambda x: x['balance'], reverse=True),
         'tabs': tabs, 'breakdowns': {t: breakdowns[t][:500] for t in tabs},
         'income': income_history(accts),
+        'per_stream': per_stream(by_cur.get(cur, [])),
+    }
+
+
+def _ps_rows(rows, name_of=None):
+    """Baris rincian royalti → [{name, royalty, streams}] hanya yang punya streams (royalti tanpa
+    streams, mis. kreasi video TikTok, tidak ikut dihitung per stream)."""
+    out = []
+    for r in rows or []:
+        st = int(r.get('streams') or 0)
+        if st > 0:
+            nm = r.get('value', r.get('name'))
+            out.append({'name': name_of(nm) if name_of else str(nm), 'royalty': float(r.get('royalty') or 0), 'streams': st})
+    return out
+
+
+def per_stream(members, platform='Semua Platform'):
+    """Pendapatan per stream dari laporan Royalti SoundOn: royalti dibagi streams dari LAPORAN YANG SAMA
+    (per akun / toko / negara / artis). Per bulan: royalti bulan penjualan dibagi streams Analytics bulan
+    itu (sumber berbeda → perkiraan), hanya untuk akun yang punya keduanya di bulan tersebut."""
+    accts, agg = [], {}
+    for a in members:
+        r = a.get('royalty') or {}
+        bd = r.get('breakdowns') or {}
+        toko = _ps_rows(bd.get('Toko') or r.get('stores'))
+        if toko:
+            accts.append({'id': a['id'], 'name': a.get('name', ''), 'royalty': sum(x['royalty'] for x in toko),
+                          'streams': sum(x['streams'] for x in toko), 'all': r.get('range') == 'all'})
+        for label, key, conv in (('Toko', 'stores', None), ('Wilayah', 'countries', lambda c: COUNTRY_NAMES.get(str(c).upper(), str(c))),
+                                 ('Artis', 'artists', None)):
+            src = bd.get(label) or (r.get('stores') if label == 'Toko' else None)
+            for x in _ps_rows(src, conv):
+                g = agg.setdefault(key, {}).setdefault(x['name'], {'name': x['name'], 'royalty': 0.0, 'streams': 0})
+                g['royalty'] += x['royalty']
+                g['streams'] += x['streams']
+    months = {}
+    for a in members:
+        for item in (a.get('royalty') or {}).get('trend') or []:
+            try:
+                m, amt = str(item[0]), float(item[1] or 0)
+            except (TypeError, IndexError, ValueError):
+                continue
+            rec = month_record(a, m, platform)
+            st = int((rec or {}).get('streams') or 0)
+            if amt <= 0 or st <= 0:
+                continue
+            g = months.setdefault(m, {'month': m, 'royalty': 0.0, 'streams': 0, 'accounts': {}})
+            g['royalty'] += amt
+            g['streams'] += st
+            g['accounts'][str(a['id'])] = [amt, st]
+    recent = set(month_keys(2))
+    order = lambda d: sorted(d.values(), key=lambda x: x['streams'], reverse=True)
+    tot_r = sum(x['royalty'] for x in accts)
+    tot_s = sum(x['streams'] for x in accts)
+    return {
+        'royalty': tot_r, 'streams': tot_s,
+        'accounts': sorted(accts, key=lambda x: x['streams'], reverse=True),
+        'stores': order(agg.get('stores', {})), 'countries': order(agg.get('countries', {}))[:300],
+        'artists': order(agg.get('artists', {}))[:300],
+        'months': [dict(v, partial=v['month'] in recent) for _, v in sorted(months.items())],
     }
 
 

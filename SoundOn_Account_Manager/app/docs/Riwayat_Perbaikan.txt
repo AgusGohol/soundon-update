@@ -852,3 +852,12 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
   berdasarkan huruf awalnya — mis. "C" -> "Coop John Jason".
 - Data lama diperbaiki otomatis saat aplikasi dibuka; tidak perlu sinkron ulang.
 - Bila nama tidak bisa dipastikan, ditampilkan "Artis #<ID SoundOn>", bukan huruf.
+
+4.49.0: Pendapatan per stream di halaman Royalti.
+- Kartu baru "Pendapatan per stream": royalti dibagi streams, ditampilkan per 1.000 streams dan per stream.
+- Tab Per akun / Per toko / Per negara / Per artis: dihitung dari laporan Royalti SoundOn yang sama
+  (royalti dan streams dari laporan yang sama), jadi angkanya cocok. Royalti tanpa streams (mis. kreasi
+  video TikTok) tidak ikut dihitung.
+- Tab Per bulan (bisa pilih satu akun): royalti bulan streams diputar dibagi streams bulan itu dari
+  Analytics — perkiraan; dua bulan terakhir ditandai "belum lengkap dilaporkan".
+- IDR dan USD tetap dihitung terpisah (ikut pilihan mata uang di atas halaman).
