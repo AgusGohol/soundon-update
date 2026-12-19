@@ -222,10 +222,28 @@ h1 em{font-family:var(--serif);font-style:italic;font-weight:400;color:var(--acc
 .tfoot{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;padding:14px 16px 4px;color:var(--dim);font-size:13px}
 .tfoot b{color:var(--ink)}
 .ver2{font-size:11px;font-weight:650;color:var(--accent-ink);background:var(--accent-soft);border-radius:6px;padding:1px 6px;margin-left:6px;vertical-align:1px}
-.ak-grid{grid-template-columns:30px minmax(190px,2.3fr) 110px minmax(116px,1.3fr) 92px 56px 56px 48px minmax(118px,1.25fr) 92px}
+.ak-grid{grid-template-columns:30px 30px minmax(190px,2.3fr) 110px minmax(116px,1.3fr) 92px 56px 56px 48px minmax(118px,1.25fr) 92px}
 .lg-grid{grid-template-columns:minmax(250px,3fr) 112px minmax(130px,1.4fr) 120px 96px}
 .ry-d{grid-template-columns:minmax(220px,2.6fr) minmax(130px,1.3fr) 70px 110px 90px}
 .ry-m{grid-template-columns:minmax(0,1fr) 90px 120px}
+.ck{display:flex;align-items:center;justify-content:center;cursor:pointer;height:100%}
+.ck input{appearance:none;-webkit-appearance:none;width:18px;height:18px;margin:0;border-radius:6px;border:1.6px solid color-mix(in srgb,var(--ink) 30%,transparent);background:rgba(255,255,255,.7);cursor:pointer;display:grid;place-items:center;transition:background .15s,border-color .15s}
+.ck input:checked,.ck input:indeterminate{background:var(--accent);border-color:var(--accent)}
+.ck input:checked::after{content:'';width:5px;height:9px;border:solid #fff;border-width:0 2px 2px 0;transform:translateY(-1px) rotate(45deg)}
+.ck input:indeterminate::after{content:'';width:9px;height:2px;background:#fff;border-radius:2px}
+.tr.r.sel{background:color-mix(in srgb,var(--accent) 9%,transparent)}
+.selbar{position:fixed;left:50%;bottom:22px;transform:translate(-50%,140%);opacity:0;z-index:40;display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:center;
+  padding:10px 12px 10px 18px;border-radius:20px;background:rgba(255,255,255,.72);backdrop-filter:blur(22px) saturate(1.6);-webkit-backdrop-filter:blur(22px) saturate(1.6);
+  border:1px solid rgba(255,255,255,.85);box-shadow:0 18px 50px -18px rgba(30,40,90,.45);transition:transform .32s cubic-bezier(.2,.9,.25,1.15),opacity .2s;width:max-content;max-width:calc(100vw - 32px)}
+.selbar .btn{white-space:nowrap}
+#pg-akun:has(.selbar.show) .tfoot{margin-bottom:76px}
+.selbar.show{transform:translate(-50%,0);opacity:1}
+.selbar b{font-size:14px;margin-right:6px;white-space:nowrap}
+html[data-theme=dark] .selbar{background:rgba(22,26,52,.78);border-color:rgba(255,255,255,.12)}
+html[data-theme=dark] .ck input{background:rgba(255,255,255,.06);border-color:rgba(255,255,255,.28)}
+.dellist{max-height:180px;overflow:auto;margin:4px 0 6px;padding:0;list-style:none}
+.dellist li{padding:6px 2px;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:10px;font-size:13.5px}
+.dellist li small{color:var(--muted)}
 .ry-p{grid-template-columns:minmax(200px,2.2fr) 110px 120px minmax(150px,1.3fr) 110px}
 .ry-p .rate{font-weight:700;color:var(--ink)}
 #ryPs{margin-bottom:28px}
@@ -243,8 +261,8 @@ h1 em{font-family:var(--serif);font-style:italic;font-weight:400;color:var(--acc
 .alb .meta b{color:var(--ink);font-size:13px}
 .alb .acct{margin-top:8px;font-size:11.5px;color:var(--accent-ink);background:var(--accent-soft);border-radius:999px;padding:2px 9px;align-self:flex-start;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media (max-width:1120px){.ry-d{grid-template-columns:minmax(180px,2fr) minmax(120px,1.3fr) 64px 100px}.c-dl{display:none}}
-@media (max-width:1380px){.ak-grid{grid-template-columns:34px minmax(200px,2.3fr) 118px minmax(120px,1.3fr) 96px 64px minmax(120px,1.25fr) 96px}.c-art,.c-hp{display:none}}
-@media (max-width:1120px){.ak-grid{grid-template-columns:minmax(190px,2fr) 112px minmax(110px,1.2fr) minmax(110px,1.2fr)}.c-no,.c-lis,.c-song,.c-spark{display:none}
+@media (max-width:1380px){.ak-grid{grid-template-columns:30px 34px minmax(200px,2.3fr) 118px minmax(120px,1.3fr) 96px 64px minmax(120px,1.25fr) 96px}.c-art,.c-hp{display:none}}
+@media (max-width:1120px){.ak-grid{grid-template-columns:30px minmax(190px,2fr) 112px minmax(110px,1.2fr) minmax(110px,1.2fr)}.c-no,.c-lis,.c-song,.c-spark{display:none}
   .lg-grid{grid-template-columns:minmax(220px,3fr) minmax(120px,1.4fr) 110px 90px}.c-rel{display:none}}
 @media (max-width:1240px){#reload{padding:0 11px}#reload .lbl{display:none}}
 @media (max-width:1180px){.kpis{grid-template-columns:repeat(2,minmax(0,1fr))}.two{grid-template-columns:1fr}}
@@ -816,6 +834,9 @@ html.theming,html.theming *,html.theming *::before,html.theming *::after{transit
             <option value="status">Perlu perhatian dulu</option><option value="name">Nama A–Z</option></select></label>
         </div>
         <div id="akTable"></div>
+        <div class="selbar" id="akSel"><b id="akSelN"></b>
+          <button class="btn" id="akSelSync"></button><button class="btn ghost" id="akSelLogin"></button>
+          <button class="btn danger" id="akSelDel"></button><button class="btn ghost" id="akSelClear"></button></div>
         <div class="tfoot" id="akFoot"></div>
       </div>
     </div>
@@ -1538,11 +1559,14 @@ function openAccount(id, obj) {
       ${auto ? `<button class="btn" id="maSync">${ic('sync', 15, 2)}Sinkron akun ini</button>` : ''}
       ${auto ? `<button class="btn ghost" id="maOpen">${ic('external', 15, 2)}Buka Chrome / login</button>` : ''}
       <button class="btn ghost" id="maDaily">${ic('calendar', 15, 2)}Data per hari</button>
+      <span class="spacer"></span>
+      <button class="btn ghost" id="maDel" style="color:var(--red-ink)">${ic('trash', 15, 2)}Hapus akun</button>
     </div>`;
   $('#veil').classList.add('show');
   $('#mx').onclick = closeModal;
   $('#maEdit').onclick = () => openEditModal(a.id);
   $('#maDaily').onclick = () => openDaily(a.id);
+  $('#maDel').onclick = () => openDeleteAccounts([a.id]);
   if (auto) {
     $('#maSync').onclick = () => openSyncModal([a.id], a.name);
     $('#maUpload').onclick = e => uploadForAccount(a.id, e.currentTarget);
@@ -1792,10 +1816,13 @@ function renderAkun() {
   $('#akKpis').innerHTML = akKpis(rows);
   const hi = Math.max(1, ...rows.map(r => r.streams || 0));
   const colorOf = {}; AK.rows.slice().sort((a, b) => (b.streams ?? -1) - (a.streams ?? -1)).forEach((r, i) => colorOf[r.id] = AVA[i % AVA.length]);
-  const head = `<div class="tr h ak-grid"><span class="c-no">#</span><span>Akun</span><span>Status</span><span class="num">Streams</span>
+  AK_SEL.forEach(id => { if (!AK.rows.some(r => String(r.id) === id)) AK_SEL.delete(id); });
+  const nSelShown = rows.filter(r => AK_SEL.has(String(r.id))).length;
+  const head = `<div class="tr h ak-grid"><label class="ck" title="Pilih semua yang tampil"><input type="checkbox" id="akAll" ${rows.length && nSelShown === rows.length ? 'checked' : ''}></label><span class="c-no">#</span><span>Akun</span><span>Status</span><span class="num">Streams</span>
     <span class="num c-lis">Pendengar</span><span class="num c-song">Lagu</span><span class="num c-art">Artis</span><span class="num c-hp">HP</span>
     <span class="num">Saldo</span><span class="num c-spark">14 hari</span></div>`;
-  const body = rows.map((r, i) => `<div class="tr r click ak-grid" data-id="${esc(r.id)}">
+  const body = rows.map((r, i) => `<div class="tr r click ak-grid${AK_SEL.has(String(r.id)) ? ' sel' : ''}" data-id="${esc(r.id)}">
+    <label class="ck"><input type="checkbox" data-ck="${esc(r.id)}" ${AK_SEL.has(String(r.id)) ? 'checked' : ''}></label>
     <span class="c-no muted">${i + 1}</span>
     <div class="who"><span class="av" style="background:${colorOf[r.id]}">${esc((r.name || '?').trim().charAt(0).toUpperCase())}</span>
       <div><b title="${esc(r.name)}">${esc(r.name)}</b><small>#${esc(r.id)} · ${esc(r.category)}</small></div></div>
@@ -1813,10 +1840,79 @@ function renderAkun() {
     `<div class="empty"><b>Tidak ada akun yang cocok</b>Ubah kata pencarian atau kategori.</div>`;
   const tot = rows.reduce((s, r) => s + (r.streams || 0), 0);
   $('#akFoot').innerHTML = `<span><b>${rows.length}</b> dari ${AK.rows.length} akun ditampilkan · klik baris untuk rincian 14 hari</span><span>Total streams <b>${num(tot)}</b></span>`;
-  document.querySelectorAll('#akTable .tr.r').forEach(el => el.onclick = () => {
+  document.querySelectorAll('#akTable .tr.r').forEach(el => el.onclick = e => {
+    if (e.target.closest('.ck')) return;
     const r = AK.rows.find(x => String(x.id) === el.dataset.id);
     if (r) openAccount(r.id, Object.assign({month_label: AK.month_label, color: colorOf[r.id], auto: AK.auto}, r));
   });
+  document.querySelectorAll('#akTable [data-ck]').forEach(cb => cb.onchange = () => {
+    const id = cb.dataset.ck;
+    if (cb.checked) AK_SEL.add(id); else AK_SEL.delete(id);
+    cb.closest('.tr').classList.toggle('sel', cb.checked);
+    syncAkAll(rows); renderAkSel();
+  });
+  const all = $('#akAll');
+  if (all) all.onchange = () => { rows.forEach(r => all.checked ? AK_SEL.add(String(r.id)) : AK_SEL.delete(String(r.id))); renderAkun(); };
+  syncAkAll(rows); renderAkSel();
+}
+let AK_SEL = new Set();
+function syncAkAll(rows) {
+  const all = $('#akAll'); if (!all) return;
+  const n = rows.filter(r => AK_SEL.has(String(r.id))).length;
+  all.checked = rows.length > 0 && n === rows.length; all.indeterminate = n > 0 && n < rows.length;
+}
+function renderAkSel() {
+  const n = AK_SEL.size, bar = $('#akSel');
+  if (bar.parentNode !== document.body) document.body.appendChild(bar);   // 'fixed' di dalam kartu kaca ikut kartu
+  bar.classList.toggle('show', n > 0 && !$('#pg-akun').hidden);
+  if (!n) return;
+  $('#akSelN').textContent = n + ' akun dipilih';
+  const auto = AK && AK.auto;
+  $('#akSelSync').style.display = $('#akSelLogin').style.display = auto ? '' : 'none';
+  $('#akSelSync').innerHTML = ic('sync', 15, 2) + 'Sinkron';
+  $('#akSelLogin').innerHTML = ic('key', 15, 2) + 'Login';
+  $('#akSelDel').innerHTML = ic('trash', 15, 2) + 'Hapus';
+  $('#akSelClear').innerHTML = ic('x', 15, 2) + 'Batal pilih';
+  const ids = [...AK_SEL];
+  $('#akSelSync').onclick = () => openSyncModal(ids, n + ' akun terpilih');
+  $('#akSelLogin').onclick = async e => {
+    if (APP && APP.running) { toast('Tunggu sinkron/login yang sedang berjalan selesai.'); return; }
+    try { await doAction({action: 'login_run', ids}, e.currentTarget, 'Memulai…'); } catch (x) {}
+  };
+  $('#akSelDel').onclick = () => openDeleteAccounts(ids);
+  $('#akSelClear').onclick = () => { AK_SEL.clear(); renderAkun(); };
+}
+function openDeleteAccounts(ids) {
+  if (!needApp()) return;
+  if (APP && APP.running) { toast('Tunggu sinkron/login yang sedang berjalan selesai, lalu hapus akun.'); return; }
+  const src = (AK && AK.rows) || (DATA && DATA.accounts) || [];
+  const list = ids.map(id => src.find(r => String(r.id) === String(id)) || {id, name: 'Akun #' + id});
+  const many = list.length > 1;
+  openModal(`<div class="mh"><span class="badge" style="background:var(--red-soft);color:var(--red-ink)">${ic('trash', 18, 2)}</span>
+      <div><h3>${many ? 'Hapus ' + list.length + ' akun' : 'Hapus akun'}</h3><p>Dihapus permanen dari dashboard ini</p></div></div>
+    <ul class="dellist">${list.slice(0, 50).map(a => `<li><span>${esc(a.name)}</span><small>#${esc(a.id)}${a.category ? ' · ' + esc(a.category) : ''}</small></li>`).join('')}
+      ${list.length > 50 ? `<li><small>…dan ${list.length - 50} akun lainnya</small></li>` : ''}</ul>
+    <div class="facts">
+      <div><span>${ic('alert', 15, 2)}</span>Akun, angkanya, data login (email &amp; kata sandi), dan profil Chrome-nya ikut dihapus.</div>
+      <div><span>${ic('check', 15, 2)}</span>Akun di situs SoundOn tidak terpengaruh. Lagu, saldo, dan royalti di SoundOn tetap ada.</div>
+      <div><span>${ic('check', 15, 2)}</span>Salinan data akun (tanpa kata sandi) disimpan di folder data › arsip_hapus_akun.</div>
+    </div>
+    ${many ? `<label class="fld" style="margin-top:14px"><span>Ketik <b style="color:var(--red-ink)">HAPUS</b> untuk mengonfirmasi</span><input id="daConfirm" autocomplete="off" spellcheck="false" placeholder="HAPUS"></label>` : ''}
+    <div class="ferr" id="daErr"></div>
+    <div class="mact"><button class="btn ghost" id="daCancel">Batal</button><button class="btn danger" id="daGo" ${many ? 'disabled' : ''}>${ic('trash', 15, 2)}${many ? 'Hapus ' + list.length + ' akun' : 'Hapus akun'}</button></div>
+    <p style="color:var(--muted);font-size:12px;margin:12px 0 0">Tutup dulu jendela Chrome akun yang akan dihapus. Akun yang Chrome-nya masih terbuka dilewati.</p>`);
+  $('#daCancel').onclick = closeModal;
+  const cf = $('#daConfirm');
+  if (cf) { cf.oninput = () => { $('#daGo').disabled = cf.value.trim().toUpperCase() !== 'HAPUS'; }; cf.focus(); }
+  $('#daGo').onclick = async e => {
+    $('#daErr').textContent = '';
+    try {
+      const d = await doAction({action: 'account_delete', ids: list.map(a => String(a.id))}, e.currentTarget, 'Menghapus…');
+      if (d) (d.skipped && d.skipped.length ? ids.filter(id => !d.skipped_ids || d.skipped_ids.includes(String(id)) === false) : ids).forEach(id => AK_SEL.delete(String(id)));
+      closeModal();
+      STAMP = null; load(true);
+    } catch (x) { $('#daErr').textContent = x.message; }
+  };
 }
 function renderAkCats() {
   const cats = ['Semua', ...AK.categories];
@@ -3682,6 +3778,7 @@ function route() {
   CUR = PAGES[key] ? key : 'ringkasan';
   const pg = PAGES[CUR];
   Object.keys(PAGES).forEach(k => $('#pg-' + k).hidden = k !== CUR);
+  renderAkSel();
   document.querySelectorAll('.nav button').forEach(b => b.classList.toggle('on', b.dataset.page === (pg.nav || CUR)));
   movePills();
   enterPage($('#pg-' + CUR), prev !== CUR || !route._done); route._done = true;

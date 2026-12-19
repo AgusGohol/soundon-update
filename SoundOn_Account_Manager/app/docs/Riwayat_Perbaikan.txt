@@ -869,3 +869,12 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
 - Sinkron (dengan "Baca juga Saldo") kini juga membaca rincian royalti per bulan (Toko, Artis, Wilayah)
   untuk 12 bulan terakhir. Data per bulan muncul setelah Sinkron berikutnya.
 - Bulan yang belum lengkap dilaporkan oleh toko ditandai "(belum lengkap)".
+
+4.51.0: Pilih & hapus akun di halaman Akun (tampilan baru).
+- Kolom centang di tabel Akun + centang "pilih semua yang tampil" (mengikuti pencarian/filter).
+- Bilah aksi untuk akun terpilih: Sinkron, Login, Hapus, Batal pilih.
+- Tombol "Hapus akun" di rincian akun.
+- Hapus akun ikut menghapus data login (email & kata sandi) dan profil Chrome akun itu. Menghapus lebih
+  dari 1 akun meminta ketik HAPUS. Akun yang Chrome-nya masih terbuka dilewati. Ditolak selama
+  sinkron/login/unggah berjalan. Salinan data akun (tanpa kata sandi) disimpan di arsip_hapus_akun.
+- Akun di situs SoundOn tidak terpengaruh.

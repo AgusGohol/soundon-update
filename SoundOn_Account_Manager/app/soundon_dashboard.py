@@ -52,7 +52,7 @@ import ui_theme as UI
 from date_picker import PeriodButton, MonthButton
 from ui_theme import (bg_of, BG, SIDE, PANEL, CARD, LINE, LINE_SOFT, HOVER, WHITE, DIM, MUTED, PURPLE, GREEN, RED, BLUE, AMBER,
                       FONT, RoundedPanel, RoundButton, icon_badge, avatar, pill, menu_button, ACCENTS)
-APP_VERSION='4.50.0'
+APP_VERSION='4.51.0'
 CATEGORY_FILE=os.path.join(BASE,'categories.json')
 INVENTORY_FILE=os.path.join(BASE,'phone_inventory.json')
 DEFAULT_CATEGORIES=['Indonesia','Negara Lain','Belum dikategorikan']
@@ -4066,6 +4066,53 @@ def _web_action(body):
             refresh()
             return {'message':f'Akun "{a["name"]}" disimpan.'}
         return _run_on_tk(go)
+    if act=='account_delete':
+        ids=body.get('ids')
+        if not isinstance(ids,list) or not ids or len(ids)>1000:raise ValueError('Pilih akun yang akan dihapus.')
+        ids=list(dict.fromkeys(str(i) for i in ids))
+        if set(body)-{'action','ids'}:raise ValueError('Kolom tidak dikenal.')
+        def check():
+            if _sync_state['running']:raise ValueError('Sinkron/login sedang berjalan. Tunggu selesai atau Hentikan dulu, lalu hapus akun.')
+            busy=_upload_busy_accounts()&set(ids)
+            if busy:raise ValueError('Akun sedang dipakai Unggah lagu. Tunggu unggahan selesai.')
+            found=[a for a in ALL_ACCOUNTS if str(a['id']) in ids]
+            if len(found)!=len(ids):raise ValueError('Sebagian akun tidak ditemukan. Muat ulang halaman.')
+            return [(str(a['id']),a.get('name',''),profile(a),json.loads(json.dumps(a,default=str))) for a in found]
+        targets=_run_on_tk(check)
+        # Arsip kecil data akun (tanpa kata sandi) sebelum dihapus, untuk berjaga-jaga.
+        try:
+            arch=os.path.join(BASE,'arsip_hapus_akun');os.makedirs(arch,exist_ok=True)
+            with open(os.path.join(arch,datetime.now().strftime('akun_%Y%m%d-%H%M%S.json')),'w',encoding='utf-8') as f:
+                json.dump([t[3] for t in targets],f,ensure_ascii=False)
+        except OSError:pass
+        import disk_cleanup as DCU
+        gone,skipped,skipped_ids=[],[],[]
+        for aid,name,prof,_ in targets:      # di luar thread Tk: menghapus profil bisa lama
+            if os.path.isdir(prof):
+                if not DCU._chrome_running(prof):DR._rm(prof)
+                if os.path.isdir(prof):
+                    skipped.append(name);skipped_ids.append(aid);continue
+            gone.append(aid)
+        def apply():
+            keep=set(gone)
+            removed=[a for a in ALL_ACCOUNTS if str(a['id']) in keep]
+            for a in removed:
+                ALL_ACCOUNTS.remove(a);_chrome_status.pop(str(a['id']),None)
+                if str(a['id']) in _login_queue:_login_queue.remove(str(a['id']))
+            try:persist()
+            except OSError:
+                ALL_ACCOUNTS.extend(removed);_rebuild_views();raise
+            for aid in keep:
+                try:LS.remove(aid)
+                except Exception:pass
+            try:account_table.clear_selection()
+            except Exception:pass
+            refresh()
+            return len(removed)
+        n=_run_on_tk(apply) if gone else 0
+        msg=(f'{n} akun dihapus.' if n else 'Tidak ada akun yang dihapus.')
+        if skipped:msg+=f' {len(skipped)} akun dilewati karena Chrome-nya masih terbuka: '+', '.join(skipped[:5])+('…' if len(skipped)>5 else '')+'. Tutup Chrome-nya lalu hapus lagi.'
+        return {'message':msg,'deleted':n,'skipped':skipped,'skipped_ids':skipped_ids}
     if act=='show_classic':
         def go():
             root.deiconify();root.lift();root.attributes('-topmost',True);root.after(800,lambda:root.attributes('-topmost',False))
