@@ -490,6 +490,9 @@ body{background:#e8ebf7}
 .og .li:hover{background:rgba(255,255,255,.55)}
 .og .li span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .og .li small{color:var(--muted)}
+.og .li.open{cursor:pointer}
+.og .li .go{opacity:0;color:var(--accent);display:flex;transition:opacity .15s}
+.og .li.open:hover .go{opacity:1}
 .iconbtn{width:30px;height:30px;border-radius:10px;display:inline-grid;place-items:center;color:var(--dim);flex:none}
 .iconbtn:hover{background:rgba(255,255,255,.75);color:var(--ink)}
 .iconbtn.del:hover{color:var(--red)}
@@ -1535,6 +1538,16 @@ function renderCountries() {
     <div class="v">${num(x.streams)}<small>${x.revenue ? '≈ ' + money(x.revenue, 'IDR') : 'streams'}</small></div></div>`).join('');
 }
 
+// Buka rincian akun dari halaman mana pun (data tabel Akun dimuat bila belum ada).
+async function openAccountById(id) {
+  try {
+    if (!AK || !AK.rows.some(r => String(r.id) === String(id))) AK = await api('/api/accounts?month=' + encodeURIComponent($('#month').value || ''));
+  } catch (e) { toast(e.message); return; }
+  const r = AK.rows.find(x => String(x.id) === String(id));
+  if (!r) { toast('Akun tidak ditemukan. Muat ulang halaman.'); return; }
+  const order = AK.rows.slice().sort((a, b) => (b.streams ?? -1) - (a.streams ?? -1)).map(x => String(x.id));
+  openAccount(r.id, Object.assign({month_label: AK.month_label, color: AVA[order.indexOf(String(r.id)) % AVA.length], auto: AK.auto}, r));
+}
 function openAccount(id, obj) {
   const a = obj || (DATA && DATA.accounts.find(x => String(x.id) === String(id))); if (!a) return;
   const auto = a.auto !== undefined ? a.auto : !!(DATA ? DATA.auto : true);
@@ -3141,15 +3154,19 @@ function renderPemilik() {
         ${g.none ? '' : `<button class="iconbtn" data-act="ren" title="Ganti nama">${ic('pencil', 15, 2)}</button><button class="iconbtn del" data-act="del" title="Hapus pemilik">${ic('trash', 15, 2)}</button>`}</div>
       <div class="mets"><div><small>Streams</small><b>${num(g.streams)}</b></div><div class="ml"><small>Saldo</small>${moneyLines(g.balance)}</div>
         <div class="ml"><small>Royalti artis</small>${moneyLines(g.royalty)}</div></div>
-      <div class="list">${g.artists.length ? g.artists.map(a => `<div class="li">${ic('music', 14, 2)}<span title="${esc(a.name)}">${esc(a.name)} <small>· ${esc(a.account)}</small></span>
-          ${a.royalty ? `<small>${money(a.royalty, a.royalty_cur)}</small>` : ''}
+      <div class="list">${g.artists.length ? g.artists.map(a => `<div class="li open" data-acc="${esc(a.account_id)}" title="Buka akun ${esc(a.account)}">${ic('music', 14, 2)}<span>${esc(a.name)} <small>· ${esc(a.account)}</small></span>
+          ${a.royalty ? `<small>${money(a.royalty, a.royalty_cur)}</small>` : ''}<span class="go" style="flex:none">${ic('external', 14, 2)}</span>
           ${g.none ? '' : `<button class="iconbtn del" data-un="${a.account_id}|${a.artist_id}" title="Lepas dari pemilik">${ic('x', 13, 2)}</button>`}</div>`).join('')
-        : g.accounts.map(a => `<div class="li">${ic('users', 14, 2)}<span>${esc(a.name)}</span><small>${a.streams !== null && a.streams !== undefined ? num(a.streams) : '—'}</small></div>`).join('')}</div>
+        : g.accounts.map(a => `<div class="li open" data-acc="${esc(a.id)}" title="Buka akun ${esc(a.name)}">${ic('users', 14, 2)}<span>${esc(a.name)}</span><small>${a.streams !== null && a.streams !== undefined ? num(a.streams) : '—'}</small><span class="go" style="flex:none">${ic('external', 14, 2)}</span></div>`).join('')}</div>
     </div>`).join('') : `<div class="card empty" style="grid-column:1/-1;padding:40px"><b>${OW.groups.length ? 'Tidak ada yang cocok' : 'Belum ada pemilik'}</b>${OW.groups.length ? 'Ubah kata pencarian.' : 'Klik "Tambah pemilik", lalu "Atur artis".'}</div>`;
   // Angka saldo yang sangat panjang: kecilkan hurufnya sampai muat, jangan dipotong.
   document.querySelectorAll('#owGrid .mets .ml b').forEach(b => {
     let f = 12.5;
     while (b.scrollWidth > b.clientWidth + 1 && f > 9.5) { f -= .5; b.style.fontSize = f + 'px'; }
+  });
+  document.querySelectorAll('#owGrid .li.open').forEach(li => li.onclick = e => {
+    if (e.target.closest('[data-un]')) return;
+    openAccountById(li.dataset.acc);
   });
   document.querySelectorAll('#owGrid [data-act]').forEach(b => b.onclick = () => {
     const o = b.closest('.og').dataset.o;

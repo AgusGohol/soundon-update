@@ -883,3 +883,8 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
 - Saldo dan Royalti artis di kartu Pemilik kini ditulis satu baris per mata uang (Rp lalu $).
   Sebelumnya keduanya digabung dalam satu baris sehingga saldo $ terpotong di belakang saldo Rp.
 - Angka yang sangat panjang dikecilkan hurufnya agar tetap muat.
+
+4.51.2: Buka akun langsung dari kartu Pemilik.
+- Klik baris artis (atau akun) di kartu Pemilik untuk membuka rincian akunnya: Streams 14 hari,
+  Edit akun, Unggah lagu, Sinkron akun ini, Buka Chrome / login, Data per hari, Hapus akun.
+- Tombol x (lepas dari pemilik) tetap hanya melepas artis, tidak membuka akun.
