@@ -888,3 +888,7 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
 - Klik baris artis (atau akun) di kartu Pemilik untuk membuka rincian akunnya: Streams 14 hari,
   Edit akun, Unggah lagu, Sinkron akun ini, Buka Chrome / login, Data per hari, Hapus akun.
 - Tombol x (lepas dari pemilik) tetap hanya melepas artis, tidak membuka akun.
+
+4.51.3: Saldo per akun di kartu Pemilik.
+- Setiap baris artis/akun di kartu Pemilik kini menampilkan saldo akunnya (Rp atau $) di sebelah kanan,
+  dengan royalti artis di bawahnya bila ada. Akun yang saldonya belum terbaca ditandai "saldo belum dibaca".

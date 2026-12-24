@@ -491,6 +491,10 @@ body{background:#e8ebf7}
 .og .li span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .og .li small{color:var(--muted)}
 .og .li.open{cursor:pointer}
+.og .li .amt{flex:none;display:flex;flex-direction:column;align-items:flex-end;line-height:1.2;text-align:right}
+.og .li .amt b{font-size:12.5px;font-weight:650;white-space:nowrap}
+.og .li .amt b.na{color:var(--muted);font-weight:500}
+.og .li .amt small{font-size:11px;white-space:nowrap}
 .og .li .go{opacity:0;color:var(--accent);display:flex;transition:opacity .15s}
 .og .li.open:hover .go{opacity:1}
 .iconbtn{width:30px;height:30px;border-radius:10px;display:inline-grid;place-items:center;color:var(--dim);flex:none}
@@ -1538,6 +1542,11 @@ function renderCountries() {
     <div class="v">${num(x.streams)}<small>${x.revenue ? '≈ ' + money(x.revenue, 'IDR') : 'streams'}</small></div></div>`).join('');
 }
 
+// Saldo akun (+ keterangan kecil) di sisi kanan baris kartu Pemilik.
+function owAmt(acc, note) {
+  const bal = acc && acc.balance !== null && acc.balance !== undefined ? `<b>${money(acc.balance, acc.currency)}</b>` : '<b class="na">saldo belum dibaca</b>';
+  return `<div class="amt" title="Saldo akun ${esc(acc ? acc.name : '')}">${bal}${note ? `<small>${note}</small>` : ''}</div>`;
+}
 // Buka rincian akun dari halaman mana pun (data tabel Akun dimuat bila belum ada).
 async function openAccountById(id) {
   try {
@@ -3155,9 +3164,9 @@ function renderPemilik() {
       <div class="mets"><div><small>Streams</small><b>${num(g.streams)}</b></div><div class="ml"><small>Saldo</small>${moneyLines(g.balance)}</div>
         <div class="ml"><small>Royalti artis</small>${moneyLines(g.royalty)}</div></div>
       <div class="list">${g.artists.length ? g.artists.map(a => `<div class="li open" data-acc="${esc(a.account_id)}" title="Buka akun ${esc(a.account)}">${ic('music', 14, 2)}<span>${esc(a.name)} <small>· ${esc(a.account)}</small></span>
-          ${a.royalty ? `<small>${money(a.royalty, a.royalty_cur)}</small>` : ''}<span class="go" style="flex:none">${ic('external', 14, 2)}</span>
+          ${owAmt(g.accounts.find(x => String(x.id) === String(a.account_id)), a.royalty ? 'royalti ' + money(a.royalty, a.royalty_cur) : '')}<span class="go" style="flex:none">${ic('external', 14, 2)}</span>
           ${g.none ? '' : `<button class="iconbtn del" data-un="${a.account_id}|${a.artist_id}" title="Lepas dari pemilik">${ic('x', 13, 2)}</button>`}</div>`).join('')
-        : g.accounts.map(a => `<div class="li open" data-acc="${esc(a.id)}" title="Buka akun ${esc(a.name)}">${ic('users', 14, 2)}<span>${esc(a.name)}</span><small>${a.streams !== null && a.streams !== undefined ? num(a.streams) : '—'}</small><span class="go" style="flex:none">${ic('external', 14, 2)}</span></div>`).join('')}</div>
+        : g.accounts.map(a => `<div class="li open" data-acc="${esc(a.id)}" title="Buka akun ${esc(a.name)}">${ic('users', 14, 2)}<span>${esc(a.name)}</span>${owAmt(a, a.streams !== null && a.streams !== undefined ? num(a.streams) + ' streams' : '')}<span class="go" style="flex:none">${ic('external', 14, 2)}</span></div>`).join('')}</div>
     </div>`).join('') : `<div class="card empty" style="grid-column:1/-1;padding:40px"><b>${OW.groups.length ? 'Tidak ada yang cocok' : 'Belum ada pemilik'}</b>${OW.groups.length ? 'Ubah kata pencarian.' : 'Klik "Tambah pemilik", lalu "Atur artis".'}</div>`;
   // Angka saldo yang sangat panjang: kecilkan hurufnya sampai muat, jangan dipotong.
   document.querySelectorAll('#owGrid .mets .ml b').forEach(b => {
