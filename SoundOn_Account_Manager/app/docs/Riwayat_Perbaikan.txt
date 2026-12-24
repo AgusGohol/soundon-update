@@ -878,3 +878,8 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
   dari 1 akun meminta ketik HAPUS. Akun yang Chrome-nya masih terbuka dilewati. Ditolak selama
   sinkron/login/unggah berjalan. Salinan data akun (tanpa kata sandi) disimpan di arsip_hapus_akun.
 - Akun di situs SoundOn tidak terpengaruh.
+
+4.51.1: Saldo dolar di kartu Pemilik tidak lagi terpotong.
+- Saldo dan Royalti artis di kartu Pemilik kini ditulis satu baris per mata uang (Rp lalu $).
+  Sebelumnya keduanya digabung dalam satu baris sehingga saldo $ terpotong di belakang saldo Rp.
+- Angka yang sangat panjang dikecilkan hurufnya agar tetap muat.

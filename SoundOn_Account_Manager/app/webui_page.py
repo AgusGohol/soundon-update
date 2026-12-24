@@ -479,7 +479,9 @@ body{background:#e8ebf7}
 .og .top .nm{flex:1;min-width:0}
 .og .top .nm b{display:block;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .og .top .nm small{color:var(--muted);font-size:12px}
-.og .mets{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.og .mets{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.1fr) minmax(0,1.1fr);gap:8px}
+.og .mets .ml b{font-size:12.5px;letter-spacing:-.2px}
+.og .mets .ml b+b{margin-top:1px}
 .og .mets div{background:rgba(255,255,255,.45);border:1px solid rgba(255,255,255,.65);border-radius:14px;padding:9px 10px;min-width:0}
 .og .mets small{display:block;color:var(--muted);font-size:11px;font-weight:650;letter-spacing:.4px;text-transform:uppercase}
 .og .mets b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
@@ -1182,6 +1184,11 @@ const money = (v, c) => {
 const moneyMap = m => {
   const parts = Object.keys(m || {}).sort().filter(k => m[k]).map(k => money(m[k], k));
   return parts.length ? parts.join(' · ') : null;
+};
+// Satu baris per mata uang (Rp di atas, $ di bawah) agar tidak terpotong di kotak sempit.
+const moneyLines = m => {
+  const ks = Object.keys(m || {}).filter(k => m[k] !== null && m[k] !== undefined).sort();
+  return ks.length ? ks.map(k => `<b title="${money(m[k], k)}">${money(m[k], k)}</b>`).join('') : '<b>—</b>';
 };
 const esc = s => String(s ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
 const shortTime = s => {
@@ -3132,13 +3139,18 @@ function renderPemilik() {
       <div class="top"><span class="avatar" style="background:${g.none ? '#9298b5' : AVA[i % AVA.length]}">${g.none ? '?' : esc(g.owner.trim().charAt(0).toUpperCase())}</span>
         <div class="nm"><b>${esc(g.owner)}</b><small>${g.accounts.length} akun · ${g.artists.length} artis</small></div>
         ${g.none ? '' : `<button class="iconbtn" data-act="ren" title="Ganti nama">${ic('pencil', 15, 2)}</button><button class="iconbtn del" data-act="del" title="Hapus pemilik">${ic('trash', 15, 2)}</button>`}</div>
-      <div class="mets"><div><small>Streams</small><b>${num(g.streams)}</b></div><div><small>Saldo</small><b title="${esc(moneyMap(g.balance) || '')}">${moneyMap(g.balance) || '—'}</b></div>
-        <div><small>Royalti artis</small><b title="${esc(moneyMap(g.royalty) || '')}">${moneyMap(g.royalty) || '—'}</b></div></div>
+      <div class="mets"><div><small>Streams</small><b>${num(g.streams)}</b></div><div class="ml"><small>Saldo</small>${moneyLines(g.balance)}</div>
+        <div class="ml"><small>Royalti artis</small>${moneyLines(g.royalty)}</div></div>
       <div class="list">${g.artists.length ? g.artists.map(a => `<div class="li">${ic('music', 14, 2)}<span title="${esc(a.name)}">${esc(a.name)} <small>· ${esc(a.account)}</small></span>
           ${a.royalty ? `<small>${money(a.royalty, a.royalty_cur)}</small>` : ''}
           ${g.none ? '' : `<button class="iconbtn del" data-un="${a.account_id}|${a.artist_id}" title="Lepas dari pemilik">${ic('x', 13, 2)}</button>`}</div>`).join('')
         : g.accounts.map(a => `<div class="li">${ic('users', 14, 2)}<span>${esc(a.name)}</span><small>${a.streams !== null && a.streams !== undefined ? num(a.streams) : '—'}</small></div>`).join('')}</div>
     </div>`).join('') : `<div class="card empty" style="grid-column:1/-1;padding:40px"><b>${OW.groups.length ? 'Tidak ada yang cocok' : 'Belum ada pemilik'}</b>${OW.groups.length ? 'Ubah kata pencarian.' : 'Klik "Tambah pemilik", lalu "Atur artis".'}</div>`;
+  // Angka saldo yang sangat panjang: kecilkan hurufnya sampai muat, jangan dipotong.
+  document.querySelectorAll('#owGrid .mets .ml b').forEach(b => {
+    let f = 12.5;
+    while (b.scrollWidth > b.clientWidth + 1 && f > 9.5) { f -= .5; b.style.fontSize = f + 'px'; }
+  });
   document.querySelectorAll('#owGrid [data-act]').forEach(b => b.onclick = () => {
     const o = b.closest('.og').dataset.o;
     if (b.dataset.act === 'ren') return textModal('Ganti nama pemilik', 'Nama baru', o, v => ({action: 'owner_rename', old: o, name: v}), loadPemilik);
