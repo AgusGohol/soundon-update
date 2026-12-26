@@ -419,6 +419,8 @@ body{background:#e8ebf7}
 @keyframes rise{from{opacity:0;transform:translateY(16px) scale(.985)}to{opacity:1;transform:none}}
 @keyframes pop{from{opacity:0;transform:scale(.93) translateY(12px)}to{opacity:1;transform:none}}
 @keyframes fadein{from{opacity:0}to{opacity:1}}
+@keyframes newrow{0%,60%{background:color-mix(in srgb,var(--accent) 22%,transparent)}100%{background:transparent}}
+.tr.r.newrow{animation:newrow 4s ease-out;box-shadow:inset 3px 0 0 var(--accent)}
 @keyframes grow{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 .page.enter .hero,.page.enter .card{animation:rise .55s var(--ease) both;animation-delay:calc(var(--d,0) * 40ms)}
 .veil.show{animation:fadein .22s ease both}
@@ -1811,7 +1813,7 @@ $('#veil').addEventListener('click', e => { if (e.target.id === 'veil') closeMod
 document.addEventListener('keydown', e => { if (e.key === 'Escape') closeModal(); });
 
 /* ---------- halaman Akun */
-let AK = null, AK_CAT = 'Semua', AK_OWNER = '';
+let AK = null, AK_CAT = 'Semua', AK_OWNER = '', AK_NEW = null;   // AK_NEW: id akun yang baru ditambahkan (disorot sekali)
 const STATUS_RANK = {GAGAL: 0, LOGIN: 1, LEWATI: 2, null: 3, undefined: 3, OK: 4};
 function akKpis(rows) {
   const has = rows.filter(r => r.streams !== null);
@@ -1883,6 +1885,15 @@ function renderAkun() {
   const all = $('#akAll');
   if (all) all.onchange = () => { rows.forEach(r => all.checked ? AK_SEL.add(String(r.id)) : AK_SEL.delete(String(r.id))); renderAkun(); };
   syncAkAll(rows); renderAkSel();
+  if (AK_NEW !== null) {
+    const el = document.querySelector(`#akTable .tr.r[data-id="${CSS.escape(String(AK_NEW))}"]`);
+    if (el) {
+      AK_NEW = null;
+      el.classList.add('newrow');
+      requestAnimationFrame(() => el.scrollIntoView({block: 'center', behavior: 'smooth'}));
+      setTimeout(() => el.classList.remove('newrow'), 4200);
+    }
+  }
 }
 let AK_SEL = new Set();
 function syncAkAll(rows) {
@@ -2888,11 +2899,28 @@ function openAddModal() {
         $('#okClose').onclick = closeModal;
         $('#okOpen').onclick = async e => { try { await doAction({action: 'account_open', id: d.id}, e.currentTarget, 'Membuka…'); closeModal(); } catch (x) {} };
       } else closeModal();
-      STAMP = null; load(true);
-    } catch (e) { $('#adErr').textContent = e.message; }
+      showNewAccount(d.id, dist);
+    } catch (e) {
+      $('#adErr').textContent = e.message;
+      // Bila aplikasi utama lambat menjawab, akun bisa tetap tersimpan: muat ulang daftar sebentar lagi.
+      setTimeout(() => { STAMP = null; load(true); }, 4000);
+    }
   };
   $('#adGo').onclick = submit;
   $('#adName').onkeydown = e => { if (e.key === 'Enter') submit(); };
+}
+// Akun yang baru ditambahkan: buka halaman Akun, buang filter yang menyembunyikannya, lalu sorot barisnya.
+function showNewAccount(id, dist) {
+  STAMP = null;
+  const active = (AK && AK.distributor) || APP.active_distributor;
+  if (id === undefined || id === null || (dist && active && dist !== active)) {
+    if (dist && active && dist !== active) toast(`Akun ditambahkan ke distributor ${dist}. Ganti distributor ke ${dist} untuk melihatnya.`);
+    load(true); return;
+  }
+  AK_NEW = id; AK_CAT = 'Semua'; AK_OWNER = '';
+  if ($('#akQ')) $('#akQ').value = '';
+  if (CUR !== 'akun') location.hash = '#akun';     // route() memuat halaman Akun
+  else load(true);
 }
 function amountText(v, cur) {
   if (v === null || v === undefined) return '';

@@ -52,7 +52,7 @@ import ui_theme as UI
 from date_picker import PeriodButton, MonthButton
 from ui_theme import (bg_of, BG, SIDE, PANEL, CARD, LINE, LINE_SOFT, HOVER, WHITE, DIM, MUTED, PURPLE, GREEN, RED, BLUE, AMBER,
                       FONT, RoundedPanel, RoundButton, icon_badge, avatar, pill, menu_button, ACCENTS)
-APP_VERSION='4.51.3'
+APP_VERSION='4.51.4'
 CATEGORY_FILE=os.path.join(BASE,'categories.json')
 INVENTORY_FILE=os.path.join(BASE,'phone_inventory.json')
 DEFAULT_CATEGORIES=['Indonesia','Negara Lain','Belum dikategorikan']
@@ -4030,7 +4030,7 @@ def _web_action(body):
             try:persist()
             except OSError:
                 ALL_ACCOUNTS.pop();_rebuild_views();raise
-            refresh()
+            ui_call(refresh)      # tabel Tk diperbarui sesudahnya: jawaban ke tampilan baru tidak menunggu
             if with_login:
                 try:LS.set_login(nid,email,pw)
                 except OSError as exc:return {'message':f'Akun "{name}" ditambahkan (#{nid}), tetapi data login tidak tersimpan: {exc}','id':nid}

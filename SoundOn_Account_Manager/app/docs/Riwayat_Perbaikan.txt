@@ -892,3 +892,11 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
 4.51.3: Saldo per akun di kartu Pemilik.
 - Setiap baris artis/akun di kartu Pemilik kini menampilkan saldo akunnya (Rp atau $) di sebelah kanan,
   dengan royalti artis di bawahnya bila ada. Akun yang saldonya belum terbaca ditandai "saldo belum dibaca".
+
+4.51.4: Akun yang baru ditambahkan langsung terlihat.
+- Setelah "Tambah akun", halaman Akun terbuka otomatis, filter kategori/pemilik/pencarian yang bisa
+  menyembunyikan akun baru dikosongkan, lalu baris akun baru digulir ke tengah layar dan disorot sebentar.
+- Bila ditambahkan dari Ringkasan, aplikasi pindah ke halaman Akun (daftar Ringkasan hanya menampilkan 10 teratas).
+- Bila akun ditambahkan ke distributor lain, muncul pesan untuk mengganti distributor.
+- Jawaban "Tambah akun" tidak lagi menunggu tabel aplikasi lama diperbarui; bila aplikasi utama lambat
+  menjawab, daftar dimuat ulang otomatis beberapa detik kemudian.
