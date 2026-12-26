@@ -1668,6 +1668,8 @@ class Syncer:
                     browser.new_browser_cdp_session().send('Browser.close')
                 except Exception:
                     pass
+            elif opened_by_us:
+                self._close_launched(pw, a)      # gagal terhubung: jangan tinggalkan Chrome tak terlihat
             try:
                 if browser is not None:
                     browser.close()
@@ -1696,6 +1698,17 @@ class Syncer:
             if self.ready(a):
                 return bool(ua)
         raise RuntimeError('Chrome akun tidak siap dalam 40 detik.')
+
+    def _close_launched(self, pw, a):
+        """Tutup Chrome yang kita buka bila koneksi pertama gagal (agar tidak tertinggal di latar belakang)."""
+        try:
+            b = pw.chromium.connect_over_cdp('http://127.0.0.1:%d' % self.port_for(a), timeout=5000)
+            try:
+                b.new_browser_cdp_session().send('Browser.close')
+            finally:
+                b.close()
+        except Exception:
+            pass
 
     def _wait_closed(self, a):
         for _ in range(20):
@@ -2413,6 +2426,8 @@ class Syncer:
                     browser.new_browser_cdp_session().send('Browser.close')
                 except Exception:
                     pass
+            elif opened_by_us:
+                self._close_launched(pw, a)      # gagal terhubung: jangan tinggalkan Chrome tak terlihat
             try:
                 if browser is not None:
                     browser.close()

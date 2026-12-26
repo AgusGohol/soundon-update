@@ -900,3 +900,11 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
 - Bila akun ditambahkan ke distributor lain, muncul pesan untuk mengganti distributor.
 - Jawaban "Tambah akun" tidak lagi menunggu tabel aplikasi lama diperbarui; bila aplikasi utama lambat
   menjawab, daftar dimuat ulang otomatis beberapa detik kemudian.
+
+4.51.5: "Buka Chrome / login" tidak lagi salah berkata "sudah terbuka".
+- Penyebab: Chrome akun bisa masih berjalan di latar belakang tanpa jendela (sisa Sinkron/login otomatis),
+  sehingga aplikasi mengira Chrome sudah terbuka padahal tidak terlihat.
+- Sekarang: Chrome latar tanpa jendela ditutup lalu Chrome dibuka ulang dengan jendela biasa.
+  Bila Chrome akun berjendela masih berjalan (mis. diperkecil), jendelanya ditampilkan di depan.
+  Bila Sinkron/login sedang memakai Chrome tanpa jendela itu, muncul pesan untuk menunggu atau Hentikan.
+- Sinkron/login yang gagal terhubung ke Chrome yang baru dibukanya kini menutup Chrome itu, agar tidak tertinggal.

@@ -52,7 +52,7 @@ import ui_theme as UI
 from date_picker import PeriodButton, MonthButton
 from ui_theme import (bg_of, BG, SIDE, PANEL, CARD, LINE, LINE_SOFT, HOVER, WHITE, DIM, MUTED, PURPLE, GREEN, RED, BLUE, AMBER,
                       FONT, RoundedPanel, RoundButton, icon_badge, avatar, pill, menu_button, ACCENTS)
-APP_VERSION='4.51.4'
+APP_VERSION='4.51.5'
 CATEGORY_FILE=os.path.join(BASE,'categories.json')
 INVENTORY_FILE=os.path.join(BASE,'phone_inventory.json')
 DEFAULT_CATEGORIES=['Indonesia','Negara Lain','Belum dikategorikan']
@@ -494,6 +494,49 @@ def debugger_ready(a):
             return b'webSocketDebuggerUrl' in response.read()
     except Exception:
         return False
+
+def chrome_info(a):
+    """Isi /json/version Chrome akun ini (dict), atau None bila tidak ada Chrome di port akun."""
+    try:
+        with urllib.request.urlopen(f'http://127.0.0.1:{port_for(a)}/json/version',timeout=1) as response:
+            d=json.loads(response.read().decode('utf-8','replace'))
+        return d if isinstance(d,dict) and d.get('webSocketDebuggerUrl') else None
+    except Exception:
+        return None
+
+def chrome_headless(a):
+    """True bila Chrome akun ini berjalan tanpa jendela (mode latar sinkron/login), False bila berjendela,
+    None bila tidak bisa dipastikan. Chrome tanpa jendela selalu melaporkan layar bawaan 800x600.
+    Jangan dipanggil dari thread Tk."""
+    try:
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as pw:
+            b=pw.chromium.connect_over_cdp(f'http://127.0.0.1:{port_for(a)}',timeout=8000)
+            try:
+                pages=[pg for ctx in b.contexts for pg in ctx.pages]
+                if not pages:return None
+                return bool(pages[0].evaluate('()=>screen.width===800&&screen.height===600'))
+            finally:
+                b.close()                       # hanya memutus koneksi; Chrome tetap berjalan
+    except Exception:
+        return None
+
+def close_account_chrome(a,wait=12):
+    """Tutup Chrome akun ini (mis. sisa sinkron/login tanpa jendela). Jangan dipanggil dari thread Tk."""
+    try:
+        from playwright.sync_api import sync_playwright
+        with sync_playwright() as pw:
+            b=pw.chromium.connect_over_cdp(f'http://127.0.0.1:{port_for(a)}',timeout=8000)
+            try:b.new_browser_cdp_session().send('Browser.close')
+            except Exception:pass
+            try:b.close()
+            except Exception:pass
+    except Exception:
+        pass
+    for _ in range(wait*2):
+        if not debugger_ready(a):return True
+        time.sleep(0.5)
+    return False
 
 def dist_url(a,ask=True):
     """Alamat login distributor akun ini; ditanyakan sekali bila belum diketahui."""
@@ -4120,11 +4163,26 @@ def _web_action(body):
             return {'message':'Tampilan klasik dibuka di jendela terpisah.'}
         return _run_on_tk(go)
     if act=='account_open':
-        def go():
+        def check():
             a=_web_account(body)
             if not chrome_path():raise ValueError('Google Chrome tidak ditemukan.')
-            if debugger_ready(a):return {'message':f'Chrome akun "{a["name"]}" sudah terbuka.'}
+            if str(a['id']) in _upload_busy_accounts():raise ValueError('Chrome akun ini sedang dipakai Studio unggah. Tunggu unggahan selesai.')
+            return a
+        a=_run_on_tk(check)
+        info=chrome_info(a)                     # di luar thread Tk: bisa menunggu sampai 1 detik
+        if info and chrome_headless(a):
+            # Chrome tanpa jendela milik sinkron/login: tidak terlihat sama sekali oleh pengguna.
+            if _sync_state['running']:
+                raise ValueError(f'Chrome akun "{a["name"]}" sedang dipakai Sinkron/login di latar belakang (tanpa jendela). '
+                                 'Tunggu sampai selesai atau klik Hentikan, lalu coba lagi.')
+            if not close_account_chrome(a):
+                raise ValueError('Chrome akun ini masih berjalan di latar belakang dan tidak bisa ditutup. Coba lagi sebentar.')
+            info=None
+        def go():
+            # Bila Chrome akun sudah berjalan (mis. diperkecil oleh login otomatis), perintah yang sama membuka
+            # jendela baru di Chrome itu dan menampilkannya di depan.
             if not open_account(a):raise ValueError('Chrome akun tidak bisa dibuka.')
+            if info:return {'message':f'Chrome akun "{a["name"]}" sudah berjalan di latar belakang; jendelanya sekarang ditampilkan.'}
             return {'message':f'Chrome akun "{a["name"]}" dibuka. Login bila diminta, lalu Sinkron akun ini.'}
         return _run_on_tk(go)
     if act=='inventory_save':
