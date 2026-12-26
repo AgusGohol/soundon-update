@@ -908,3 +908,10 @@ Hanya membaca halaman yang tampil; tidak mengubah apa pun di SoundOn.
   Bila Chrome akun berjendela masih berjalan (mis. diperkecil), jendelanya ditampilkan di depan.
   Bila Sinkron/login sedang memakai Chrome tanpa jendela itu, muncul pesan untuk menunggu atau Hentikan.
 - Sinkron/login yang gagal terhubung ke Chrome yang baru dibukanya kini menutup Chrome itu, agar tidak tertinggal.
+
+4.51.6: Atur saldo manual langsung dari kartu Pemilik.
+- Klik angka saldo (atau "saldo belum dibaca") di baris kartu Pemilik untuk membuka jendela "Atur saldo":
+  isi jumlah dan pilih Rp/IDR atau $/USD, lalu Simpan saldo. Total Saldo kartu ikut diperbarui.
+- Klik bagian lain baris tetap membuka rincian akun.
+- Sinkron berikutnya dengan "Baca juga Saldo" mengganti angka manual dengan saldo terbaru dari SoundOn.
+- Teks catatan di jendela Tambah akun tidak lagi terpotong.

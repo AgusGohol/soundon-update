@@ -497,6 +497,11 @@ body{background:#e8ebf7}
 .og .li .amt b{font-size:12.5px;font-weight:650;white-space:nowrap}
 .og .li .amt b.na{color:var(--muted);font-weight:500}
 .og .li .amt small{font-size:11px;white-space:nowrap}
+.og .li .balbtn{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:5px;border-radius:8px;padding:1px 5px;margin-right:-5px;font-size:12.5px;font-weight:650;white-space:nowrap}
+.og .li .balbtn.na{color:var(--muted);font-weight:500}
+.og .li .balbtn i{display:flex;opacity:0;color:var(--accent);transition:opacity .15s}
+.og .li .balbtn:hover,.og .li .balbtn:focus-visible{background:color-mix(in srgb,var(--accent) 14%,transparent)}
+.og .li .balbtn:hover i,.og .li .balbtn:focus-visible i{opacity:1}
 .og .li .go{opacity:0;color:var(--accent);display:flex;transition:opacity .15s}
 .og .li.open:hover .go{opacity:1}
 .iconbtn{width:30px;height:30px;border-radius:10px;display:inline-grid;place-items:center;color:var(--dim);flex:none}
@@ -1546,8 +1551,37 @@ function renderCountries() {
 
 // Saldo akun (+ keterangan kecil) di sisi kanan baris kartu Pemilik.
 function owAmt(acc, note) {
-  const bal = acc && acc.balance !== null && acc.balance !== undefined ? `<b>${money(acc.balance, acc.currency)}</b>` : '<b class="na">saldo belum dibaca</b>';
-  return `<div class="amt" title="Saldo akun ${esc(acc ? acc.name : '')}">${bal}${note ? `<small>${note}</small>` : ''}</div>`;
+  const has = acc && acc.balance !== null && acc.balance !== undefined;
+  const txt = has ? money(acc.balance, acc.currency) : 'saldo belum dibaca';
+  const bal = acc ? `<button class="balbtn${has ? '' : ' na'}" data-bal="${esc(acc.id)}" title="Atur saldo ${esc(acc.name)} secara manual">${txt}<i>${ic('pencil', 12, 2)}</i></button>` : `<b class="na">${txt}</b>`;
+  return `<div class="amt">${bal}${note ? `<small>${note}</small>` : ''}</div>`;
+}
+// Atur saldo akun secara manual (dari kartu Pemilik). Memakai aksi account_edit yang sama dengan "Edit akun".
+function openBalanceModal(acc, after) {
+  if (!APP || !APP.connected) { toast('Aplikasi utama tidak terhubung. Buka tampilan ini dari aplikasi.'); return; }
+  const cur = acc.currency === 'USD' ? 'USD' : 'IDR', has = acc.balance !== null && acc.balance !== undefined;
+  openModal(`<div class="mh"><span class="badge" style="background:var(--green-soft);color:var(--green)">${ic('wallet', 18, 2)}</span>
+      <div><h3>Atur saldo</h3><p>${esc(acc.name)} · #${esc(acc.id)}</p></div></div>
+    <div class="form"><div class="g2">
+      <label class="fld">Saldo tersedia<input id="blVal" inputmode="decimal" value="${esc(has ? amountText(acc.balance, cur) : '')}" placeholder="mis. 4.160.229 atau 12,50" autocomplete="off"></label>
+      <label class="fld">Mata uang<select id="blCur"><option value="IDR" ${cur === 'IDR' ? 'selected' : ''}>Rp · IDR</option><option value="USD" ${cur === 'USD' ? 'selected' : ''}>$ · USD</option></select></label>
+    </div></div>
+    <div class="facts"><div><span>${ic('alert', 15, 2)}</span><span style="color:inherit;margin:0;flex:1;min-width:0;line-height:1.45">Sinkron berikutnya (dengan "Baca juga Saldo") akan mengganti angka ini dengan saldo terbaru dari SoundOn.</span></div></div>
+    <div class="ferr" id="blErr"></div>
+    <div class="mact"><button class="btn ghost" id="blCancel">Batal</button>
+      <button class="btn primary" id="blGo">${ic('check', 15, 2)}Simpan saldo</button></div>`);
+  const inp = $('#blVal'); inp.focus(); inp.select();
+  $('#blCancel').onclick = closeModal;
+  const save = async () => {
+    const c = $('#blCur').value, v = parseAmount(inp.value, c);
+    if (v === null) { $('#blErr').textContent = 'Isi saldo. Isi 0 bila memang kosong.'; return; }
+    if (isNaN(v) || v < 0 || v > 1e12) { $('#blErr').textContent = 'Saldo harus angka. Contoh Rp: 4.160.229 · $: 12,50'; return; }
+    $('#blErr').textContent = '';
+    try { await doAction({action: 'account_edit', id: acc.id, balance: v, currency: c}, $('#blGo'), 'Menyimpan…'); closeModal(); STAMP = null; (after || load)(true); }
+    catch (e) { $('#blErr').textContent = e.message; }
+  };
+  $('#blGo').onclick = save;
+  inp.onkeydown = e => { if (e.key === 'Enter') save(); };
 }
 // Buka rincian akun dari halaman mana pun (data tabel Akun dimuat bila belum ada).
 async function openAccountById(id) {
@@ -2863,7 +2897,7 @@ function openAddModal() {
         <label class="fld">Kata sandi<span class="pwrow"><input id="adPw" type="password" maxlength="254" autocomplete="new-password" placeholder="opsional"><button class="btn ghost" id="adShow" type="button">${ic('eye', 15, 2)}</button></span></label>
       </div>
     </div>
-    <div class="facts"><div><span>${ic('check', 15, 2)}</span><span id="adNote" style="color:inherit;margin:0">Isi email + kata sandi SoundOn agar akun langsung login sendiri setelah ditambahkan.</span></div></div>
+    <div class="facts"><div><span>${ic('check', 15, 2)}</span><span id="adNote" style="color:inherit;margin:0;flex:1;min-width:0;line-height:1.45">Isi email + kata sandi SoundOn agar akun langsung login sendiri setelah ditambahkan.</span></div></div>
     <div class="ferr" id="adErr"></div>
     <div class="mact"><button class="btn ghost" id="adCancel">Batal</button>
       <button class="btn primary" id="adGo">${ic('plus', 15, 2)}Tambah akun</button></div>`);
@@ -3201,8 +3235,14 @@ function renderPemilik() {
     let f = 12.5;
     while (b.scrollWidth > b.clientWidth + 1 && f > 9.5) { f -= .5; b.style.fontSize = f + 'px'; }
   });
+  document.querySelectorAll('#owGrid [data-bal]').forEach(b => b.onclick = e => {
+    e.stopPropagation();
+    const g = OW.groups.find(x => x.owner === b.closest('.og').dataset.o);
+    const acc = g && g.accounts.find(x => String(x.id) === b.dataset.bal);
+    if (acc) openBalanceModal(acc, loadPemilik);
+  });
   document.querySelectorAll('#owGrid .li.open').forEach(li => li.onclick = e => {
-    if (e.target.closest('[data-un]')) return;
+    if (e.target.closest('[data-un],[data-bal]')) return;
     openAccountById(li.dataset.acc);
   });
   document.querySelectorAll('#owGrid [data-act]').forEach(b => b.onclick = () => {
